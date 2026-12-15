@@ -1,0 +1,632 @@
+// Prueba de humo en navegador real: título, menú, campaña completa y dos
+// pestañas compartiendo una sala local.
+//   npm run humo   (con el dev server abierto)
+import puppeteer from 'puppeteer-core';
+import fs from 'node:fs';
+
+const CANDIDATOS = [
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/microsoft-edge',
+];
+
+const navegador = CANDIDATOS.find((p) => fs.existsSync(p));
+if (!navegador) {
+  console.error('No se encontró Chrome ni Edge.');
+  process.exit(1);
+}
+
+let fallos = 0;
+function afirmar(cond, msg) {
+  if (cond) console.log('  ok  ' + msg);
+  else {
+    fallos += 1;
+    console.log('FALLO ' + msg);
+  }
+}
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const browser = await puppeteer.launch({
+  executablePath: navegador,
+  headless: true,
+  args: ['--hide-scrollbars', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
+
+try {
+  const pagina = await browser.newPage();
+  await pagina.setViewport({ width: 1280, height: 720 });
+  const errores = [];
+  pagina.on('pageerror', (e) => errores.push(String(e)));
+  pagina.on('console', (m) => {
+    if (m.type() === 'error') errores.push(m.text());
+  });
+
+  await pagina.goto('http://localhost:5173/', { waitUntil: 'networkidle0', timeout: 30000 });
+  await pagina.waitForFunction('window.__listo === true', { timeout: 15000 });
+
+  const titulo = await pagina.evaluate(`({
+    pantalla: juego.pantalla,
+    visible: !document.querySelector('.menu').classList.contains('oculto'),
+    logo: document.querySelector('.menu-logo').textContent,
+    boton: document.querySelector('.menu-jugar').textContent,
+  })`);
+  afirmar(
+    titulo.pantalla === 'titulo' && titulo.visible && titulo.logo === 'VATIO' && titulo.boton === 'Jugar',
+    'el juego arranca en la pantalla de título con el contexto'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-06-titulo.png' });
+
+  await pagina.evaluate(`document.querySelector('.menu-jugar').click()`);
+  await esperar(150);
+  const menuPrincipal = await pagina.evaluate(`({
+    pantalla: juego.pantalla,
+    visible: !document.querySelector('.menu').classList.contains('oculto'),
+    campana: document.querySelector('.menu-campana').textContent,
+    multi: document.querySelector('.menu-multijugador').textContent,
+  })`);
+  afirmar(
+    menuPrincipal.pantalla === 'menu' && menuPrincipal.visible &&
+      menuPrincipal.campana === 'CAMPAÑA' && menuPrincipal.multi === 'MULTIJUGADOR',
+    'Jugar abre el menú principal con Campaña y Multijugador'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-06-menu.png' });
+
+  await pagina.evaluate(`document.querySelector('.menu-campana').click()`);
+  await esperar(200);
+  const prologo = await pagina.evaluate(`({
+    enPrologo: juego.enPrologo,
+    pantalla: juego.pantalla,
+    menuOculto: document.querySelector('.menu').classList.contains('oculto'),
+    titulo: document.querySelector('.panel h1').textContent,
+    boton: document.querySelector('.panel button').textContent,
+  })`);
+  afirmar(
+    prologo.enPrologo && prologo.pantalla === 'prologo' && prologo.menuOculto &&
+      prologo.titulo === 'Unidad sin corriente' && prologo.boton === 'Aceptar el duelo',
+    'Campaña abre el prólogo antes de la misión 1'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-04-prologo.png' });
+
+  await pagina.evaluate(`document.querySelector('.panel button').click()`);
+  await esperar(200);
+  const briefing1 = await pagina.evaluate(`({
+    enPrologo: juego.enPrologo,
+    indice: juego.misionActual,
+    titulo: document.querySelector('.panel h1').textContent,
+    oculto: document.querySelector('.panel').closest('.capa').classList.contains('oculto'),
+  })`);
+  afirmar(
+    !briefing1.enPrologo && briefing1.indice === 0 && briefing1.titulo === 'Despierta' && !briefing1.oculto,
+    'aceptar el duelo abre el briefing de la misión 1'
+  );
+  await pagina.evaluate(`document.querySelector('.panel button').click()`);
+  await esperar(200);
+
+  // Q desliza, los gestos sacan el avatar y el clic derecho apunta.
+  await pagina.keyboard.down('KeyW');
+  await esperar(280);
+  await pagina.keyboard.down('KeyQ');
+  await esperar(90);
+  const deslizando = await pagina.evaluate('juego.estado.deslizando === true');
+  await pagina.keyboard.up('KeyQ');
+  await pagina.keyboard.up('KeyW');
+  afirmar(deslizando, 'Q inicia el slide mientras hay velocidad');
+  await pagina.evaluate('juego.saltarA(0, 0.5, 18)');
+  await esperar(150);
+
+  await pagina.keyboard.press('Digit1');
+  await esperar(180);
+  const gesto = await pagina.evaluate(`({
+    emote: juego.emote,
+    avatar: juego.avatarVisible,
+    cartel: document.querySelector('#hud-emote').classList.contains('visible'),
+  })`);
+  afirmar(
+    gesto.emote === 'saludar' && gesto.avatar && gesto.cartel,
+    'la tecla 1 activa el saludo con avatar y cartel en tercera persona'
+  );
+  await pagina.screenshot({ path: 'capturas/visual-emote.png' });
+  await pagina.keyboard.press('Digit1');
+  await esperar(120);
+  afirmar(await pagina.evaluate('juego.emote === null && juego.avatarVisible === false'), 'el gesto se cancela');
+
+  await pagina.mouse.click(640, 360);
+  await esperar(250);
+  if (await pagina.evaluate('document.pointerLockElement !== null')) {
+    const fovAntes = await pagina.evaluate('juego.fov');
+    await pagina.mouse.down({ button: 'right' });
+    await esperar(600);
+    const mirando = await pagina.evaluate(`({
+      apuntando: juego.apuntando,
+      fov: juego.fov,
+      clase: document.querySelector('#cruceta').classList.contains('mira'),
+    })`);
+    await pagina.screenshot({ path: 'capturas/visual-mira.png' });
+    await pagina.mouse.up({ button: 'right' });
+    afirmar(mirando.apuntando, 'el clic derecho activa la mira');
+    afirmar(mirando.fov < fovAntes - 5, 'la mira acerca la cámara');
+    afirmar(mirando.clase, 'la retícula cambia al apuntar');
+    await pagina.evaluate('document.exitPointerLock()');
+    await esperar(120);
+  } else {
+    console.log('  --  pointer lock no disponible en headless; se omite la prueba de mira');
+  }
+  await pagina.evaluate('juego.saltarA(0, 0.5, 18)');
+  await esperar(150);
+
+  const z0 = await pagina.evaluate('juego.estado.z');
+  await pagina.keyboard.down('KeyW');
+  await esperar(600);
+  await pagina.keyboard.up('KeyW');
+  const z1 = await pagina.evaluate('juego.estado.z');
+  afirmar(z1 < z0 - 1, `W avanza hacia delante (z ${z0.toFixed(1)} → ${z1.toFixed(1)})`);
+
+  await pagina.keyboard.press('Space');
+  await esperar(150);
+  const enAire = await pagina.evaluate('juego.estado.y > 0.3 || juego.estado.vy > 0');
+  afirmar(enAire, 'Espacio salta');
+
+  await pagina.evaluate('juego.saltarA(0, 12, -37)');
+  await esperar(250);
+  const completa = await pagina.evaluate('juego.mision.completa');
+  afirmar(completa, 'entrar en la zona de recarga completa la misión');
+  await pagina.screenshot({ path: 'capturas/sesion-02-completada.png' });
+
+  const resultado1 = await pagina.evaluate(`({
+    visible: !document.querySelector('.resultado').classList.contains('oculto'),
+    titulo: document.querySelector('.resultado h1').textContent,
+    boton: document.querySelector('.resultado button').textContent,
+  })`);
+  afirmar(
+    resultado1.visible && resultado1.titulo === 'Misión completada' && resultado1.boton === 'Siguiente misión',
+    'la misión 1 muestra el resultado con el botón Siguiente misión'
+  );
+  await pagina.evaluate(`document.querySelector('.resultado button').click()`);
+  await esperar(200);
+  const briefing2 = await pagina.evaluate(`({
+    indice: juego.misionActual,
+    titulo: document.querySelector('.panel h1').textContent,
+    oculto: document.querySelector('.panel').closest('.capa').classList.contains('oculto'),
+  })`);
+  afirmar(
+    briefing2.indice === 1 && briefing2.titulo === 'Primer contacto' && !briefing2.oculto,
+    'el botón Siguiente misión abre el briefing de la misión 2'
+  );
+
+  // Misión 2: combate real. Se apunta con la cámara y se dispara al bot.
+  await pagina.evaluate(`document.querySelector('.panel button').click()`);
+  await esperar(400);
+  await pagina.screenshot({ path: 'capturas/sesion-03-combate.png' });
+
+  // Para probar el disparo, el jugador no muere y el bot casi no acierta.
+  await pagina.evaluate(`
+    juego.jugador.vida = 100000;
+    juego.jugador.vidaMax = 100000;
+    juego.bots[0].error = 0.4;
+  `);
+  for (let i = 0; i < 20; i++) {
+    await pagina.evaluate(`(() => {
+      const b = juego.bots[0];
+      const e = juego.estado;
+      const dx = b.estado.x - e.x;
+      const dz = b.estado.z - e.z;
+      const dist = Math.hypot(dx, dz);
+      const tViaje = dist / 58;
+      // adelantar la puntería: el bot se mueve mientras la bala viaja
+      const px = b.estado.x + (b.estado.vx || 0) * tViaje;
+      const pz = b.estado.z + (b.estado.vz || 0) * tViaje;
+      const py = b.estado.y + 0.9 + (b.estado.vy || 0) * tViaje * 0.5;
+      const yaw = Math.atan2(-(px - e.x), -(pz - e.z));
+      const pitch = Math.atan2(py - (e.y + 1.52), Math.max(0.1, dist));
+      juego.saltarA(e.x, e.y, e.z, yaw, pitch);
+      juego.disparar();
+    })()`);
+    await esperar(150);
+  }
+  await esperar(300);
+  const info = await pagina.evaluate('({ vida: juego.bots[0].vida, vivo: juego.bots[0].vivo, tiempo: juego.mision.tiempo })');
+  const botFuera = await pagina.evaluate('!juego.bots[0].vivo || juego.mision.completa');
+  afirmar(botFuera, `disparar al bot de la misión 2 lo elimina (vida ${info.vida}, vivo ${info.vivo})`);
+  await pagina.screenshot({ path: 'capturas/sesion-03-completada.png' });
+
+  const resultado2 = await pagina.evaluate(`({
+    visible: !document.querySelector('.resultado').classList.contains('oculto'),
+    titulo: document.querySelector('.resultado h1').textContent,
+    boton: document.querySelector('.resultado button').textContent,
+  })`);
+  afirmar(
+    resultado2.visible && resultado2.titulo === 'Misión completada' && resultado2.boton === 'Siguiente misión',
+    'la misión 2 encadena con el botón Siguiente misión'
+  );
+  await pagina.evaluate(`document.querySelector('.resultado button').click()`);
+  await esperar(200);
+  const briefing3 = await pagina.evaluate(`({
+    indice: juego.misionActual,
+    titulo: document.querySelector('.panel h1').textContent,
+    oculto: document.querySelector('.panel').closest('.capa').classList.contains('oculto'),
+  })`);
+  afirmar(
+    briefing3.indice === 2 && briefing3.titulo === 'El rival' && !briefing3.oculto,
+    'el botón Siguiente misión abre el briefing de la misión 3'
+  );
+
+  // Misión 3: se acelera el reloj (la regla de los 45 s ya está probada en node).
+  await pagina.evaluate(`document.querySelector('.panel button').click()`);
+  await esperar(300);
+  await pagina.evaluate('juego.mision.tiempo = 44.99');
+  await esperar(250);
+  const resultado3 = await pagina.evaluate(`({
+    completa: juego.mision.completa && juego.mision.ganada,
+    titulo: document.querySelector('.resultado h1').textContent,
+  })`);
+  afirmar(
+    resultado3.completa && resultado3.titulo === 'Misión completada',
+    'la misión 3 se completa al llegar a los 45 s'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-04-m3-completada.png' });
+  await pagina.evaluate(`document.querySelector('.resultado button').click()`);
+  await esperar(200);
+  const briefing4 = await pagina.evaluate(`({
+    indice: juego.misionActual,
+    titulo: document.querySelector('.panel h1').textContent,
+    oculto: document.querySelector('.panel').closest('.capa').classList.contains('oculto'),
+  })`);
+  afirmar(
+    briefing4.indice === 3 && briefing4.titulo === 'El torneo' && !briefing4.oculto,
+    'el botón Siguiente misión abre el briefing del torneo'
+  );
+
+  // --- Torneo: cuenta atrás, marcador y victoria a 10 ---
+  await pagina.evaluate(`document.querySelector('.panel button').click()`);
+  await esperar(120);
+  const cuenta = await pagina.evaluate(`({
+    texto: document.getElementById('cuenta').textContent,
+    visible: !document.getElementById('cuenta').classList.contains('oculto'),
+  })`);
+  afirmar(
+    cuenta.visible && ['3', '2'].includes(cuenta.texto),
+    `la cuenta atrás aparece antes del torneo (${cuenta.texto})`
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-04-cuenta.png' });
+  await pagina.evaluate('juego.saltarCuentaAtras()');
+  await esperar(200);
+
+  const torneo = await pagina.evaluate(`({
+    tipo: juego.mision.tipo,
+    rival: juego.mision.puntosRival,
+    limite: juego.mision.limite,
+    marcador: !document.getElementById('hud-marcador').classList.contains('oculto'),
+  })`);
+  afirmar(
+    torneo.tipo === 'puntos' && torneo.limite === 10 && torneo.rival === 0 && torneo.marcador,
+    'misión 4: torneo a 10, rival a 0 y marcador visible'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-04-torneo.png' });
+
+  await pagina.evaluate('juego.anotarPuntos(9); juego.anotarRival(4)');
+  await esperar(200);
+  const enCurso = await pagina.evaluate('!juego.mision.completa && juego.mision.puntosJugador === 9');
+  afirmar(enCurso, 'el marcador suma sin terminar antes de tiempo');
+  await pagina.evaluate('juego.anotarPuntos(1)');
+  await esperar(350);
+  const ganoTorneo = await pagina.evaluate('juego.mision.completa && juego.mision.ganada');
+  afirmar(ganoTorneo, 'la décima baja gana el torneo');
+  await pagina.screenshot({ path: 'capturas/sesion-04-victoria.png' });
+
+  // --- Derrota: el rival llega a 10 y la pantalla ofrece reintentar ---
+  await pagina.evaluate('juego.irAMision(3); juego.saltarCuentaAtras(); juego.anotarRival(10)');
+  await esperar(500);
+  const derrota = await pagina.evaluate(`({
+    completa: juego.mision.completa && !juego.mision.ganada,
+    titulo: document.querySelector('.resultado h1').textContent,
+    boton: document.querySelector('.resultado button').textContent,
+  })`);
+  afirmar(
+    derrota.completa && derrota.titulo === 'Derrota' && derrota.boton === 'Reintentar',
+    'si el rival llega a 10 se muestra la derrota con reintento'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-04-derrota.png' });
+
+  // --- La final: 0-3, luces bajas y epílogo ---
+  await pagina.evaluate('juego.irAMision(4)');
+  await esperar(600);
+  const final = await pagina.evaluate(`({
+    rival: juego.mision.puntosRival,
+    limite: juego.mision.limite,
+    luces: juego.lucesBajas,
+  })`);
+  afirmar(
+    final.rival === 3 && final.limite === 15 && final.luces,
+    'misión 5: el rival empieza con 3, se juega a 15 y con luces bajas'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-04-final.png' });
+
+  await pagina.evaluate('juego.anotarPuntos(15)');
+  await esperar(400);
+  const epilogo = await pagina.evaluate(`({
+    completa: juego.mision.completa && juego.mision.ganada,
+    titulo: document.querySelector('.resultado h1').textContent,
+    visible: !document.querySelector('.resultado').classList.contains('oculto'),
+  })`);
+  afirmar(
+    epilogo.completa && epilogo.visible && epilogo.titulo === 'Campeón',
+    'ganar la final muestra el epílogo'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-04-epilogo.png' });
+
+  await pagina.evaluate(`document.querySelector('.resultado button').click()`);
+  await esperar(300);
+  const vuelta = await pagina.evaluate(`({
+    pantalla: juego.pantalla,
+    visible: !document.querySelector('.menu').classList.contains('oculto'),
+    boton: document.querySelector('.menu-campana').textContent,
+  })`);
+  afirmar(
+    vuelta.pantalla === 'menu' && vuelta.visible && vuelta.boton === 'CAMPAÑA',
+    'el botón Volver al menú regresa al menú principal'
+  );
+
+  // --- Multijugador II: vestíbulo, inicio del host, partida y ranking ---
+  const paginaB = await browser.newPage();
+  await paginaB.setViewport({ width: 1280, height: 720 });
+  const erroresB = [];
+  paginaB.on('pageerror', (e) => erroresB.push(String(e)));
+  paginaB.on('console', (m) => {
+    if (m.type() === 'error') erroresB.push(m.text());
+  });
+  await paginaB.goto('http://localhost:5173/', { waitUntil: 'networkidle0', timeout: 30000 });
+  await paginaB.waitForFunction('window.__listo === true', { timeout: 15000 });
+
+  await pagina.evaluate(`document.querySelector('.menu-multijugador').click()`);
+  await esperar(150);
+  const multi = await pagina.evaluate(`({
+    pantalla: juego.pantalla,
+    visible: !document.querySelector('.menu').classList.contains('oculto'),
+    crear: !!document.querySelector('.menu-crear'),
+    unirse: !!document.querySelector('.menu-unirse'),
+    ranking: !!document.querySelector('.menu-ranking-lista'),
+  })`);
+  afirmar(
+    multi.pantalla === 'multijugador' && multi.visible && multi.crear && multi.unirse && multi.ranking,
+    'Multijugador ofrece crear sala, unirse con código y ranking local'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-06-multijugador.png' });
+
+  await pagina.evaluate(`document.querySelector('.menu-crear').click()`);
+  await esperar(400);
+  const creada = await pagina.evaluate(`({
+    pantalla: juego.pantalla,
+    enSala: juego.enSala,
+    codigo: juego.codigoSala,
+    jugadores: document.querySelectorAll('.menu-lista li').length,
+    grande: document.querySelector('.menu-codigo-grande').textContent,
+  })`);
+  afirmar(
+    creada.pantalla === 'sala' && creada.enSala && /^[A-Z]{4}$/.test(creada.codigo) &&
+      creada.jugadores === 1 && creada.grande === creada.codigo,
+    `crear sala genera un código de 4 letras (${creada.codigo}) y muestra el vestíbulo`
+  );
+  const codigo = creada.codigo;
+
+  await paginaB.evaluate(`document.querySelector('.menu-jugar').click()`);
+  await esperar(100);
+  await paginaB.evaluate(`document.querySelector('.menu-multijugador').click()`);
+  await esperar(100);
+  await paginaB.type('.menu-codigo', codigo);
+  await paginaB.evaluate(`document.querySelector('.menu-unirse').click()`);
+  await esperar(500);
+  const unida = await paginaB.evaluate(`({
+    pantalla: juego.pantalla,
+    enSala: juego.enSala,
+    codigo: juego.codigoSala,
+    jugadores: juego.jugadoresRed.length,
+    lista: document.querySelectorAll('.menu-lista li').length,
+    anfitrion: juego.anfitrionRed,
+  })`);
+  const enA = await pagina.evaluate(`({
+    jugadores: juego.jugadoresRed.length,
+    lista: document.querySelectorAll('.menu-lista li').length,
+  })`);
+  afirmar(
+    unida.pantalla === 'sala' && unida.enSala && unida.codigo === codigo &&
+      unida.jugadores === 1 && unida.lista === 2 && enA.jugadores === 1 && enA.lista === 2,
+    'unirse con el código mete a las dos pestañas en el mismo vestíbulo'
+  );
+  afirmar(typeof unida.anfitrion === 'string' && unida.anfitrion.length > 0, 'el vestíbulo muestra un anfitrión');
+
+  const botonHost = await pagina.evaluate(`({
+    visible: getComputedStyle(document.querySelector('.menu-a-arena')).display !== 'none',
+    disabled: document.querySelector('.menu-a-arena').disabled,
+    texto: document.querySelector('.menu-a-arena').textContent,
+  })`);
+  const botonInvitado = await paginaB.evaluate(`({
+    visible: getComputedStyle(document.querySelector('.menu-a-arena')).display !== 'none',
+    espera: getComputedStyle(document.querySelector('.menu-espera')).display !== 'none',
+  })`);
+  afirmar(
+    botonHost.visible && !botonHost.disabled && botonHost.texto === 'EMPEZAR PARTIDA' &&
+      !botonInvitado.visible && botonInvitado.espera,
+    'solo el anfitrión puede empezar la partida; el invitado espera'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-06-vestibulo.png' });
+
+  await pagina.evaluate(`document.querySelector('.menu-a-arena').click()`);
+  await esperar(700);
+  const arenaA = await pagina.evaluate(`({
+    pantalla: juego.pantalla,
+    modo: juego.modo,
+    menuVisible: juego.menuVisible,
+    cuenta: juego.cuentaAtrasRed,
+  })`);
+  const arenaB = await paginaB.evaluate(`({
+    pantalla: juego.pantalla,
+    modo: juego.modo,
+    menuVisible: juego.menuVisible,
+    cuenta: juego.cuentaAtrasRed,
+  })`);
+  afirmar(
+    arenaA.pantalla === 'arena' && arenaA.modo === 'red' && !arenaA.menuVisible &&
+      arenaB.pantalla === 'arena' && arenaB.modo === 'red' && !arenaB.menuVisible,
+    'el host inicia y las dos pestañas entran en la arena'
+  );
+
+  await pagina.evaluate('juego.saltarCuentaAtrasRed()');
+  await paginaB.evaluate('juego.saltarCuentaAtrasRed()');
+  await esperar(400);
+  const partidaA = await pagina.evaluate(`({
+    estado: juego.partidaRed?.estado,
+    limite: juego.partidaRed?.limite,
+    jugadores: juego.partidaRed?.jugadores?.length,
+    host: juego.esAnfitrionRed,
+  })`);
+  const partidaB = await paginaB.evaluate(`({
+    estado: juego.snapshotRed?.estado,
+    limite: juego.snapshotRed?.limite,
+    jugadores: juego.snapshotRed?.jugadores?.length,
+    host: juego.esAnfitrionRed,
+    tabla: !document.getElementById('hud-tabla').classList.contains('oculto'),
+  })`);
+  afirmar(
+    partidaA.estado === 'jugando' && partidaA.limite === 10 && partidaA.jugadores === 2 &&
+      partidaA.host && partidaB.estado === 'jugando' && partidaB.limite === 10 &&
+      partidaB.jugadores === 2 && !partidaB.host && partidaB.tabla,
+    'la partida empieza a 10, con dos jugadores y tabla de red'
+  );
+  // Baja real: B se queda quieto delante de A; A dispara siete veces.
+  await paginaB.bringToFront();
+  await paginaB.evaluate('juego.saltarA(0, 0.02, 12, 0, 0)');
+  await esperar(250);
+  await pagina.bringToFront();
+  await pagina.evaluate('juego.saltarA(0, 0.02, 20, 0, 0)');
+  await esperar(150);
+  const posicionB = await pagina.evaluate(`juego.jugadoresRed[0]?.pos?.z`);
+  afirmar(
+    typeof posicionB === 'number' && Math.abs(posicionB - 12) < 0.6,
+    `el host ve la posición de B antes de disparar (z ${posicionB?.toFixed?.(1)})`
+  );
+  await pagina.bringToFront();
+  await esperar(300);
+  await pagina.screenshot({ path: 'capturas/sesion-06-arena.png' });
+
+  for (let i = 0; i < 7; i++) {
+    await pagina.evaluate('juego.disparar()');
+    await esperar(180);
+  }
+  await esperar(450);
+  const baja = await pagina.evaluate(`(() => {
+    const p = juego.partidaRed;
+    const yo = p?.jugadores?.find((j) => j.id === juego.yoRed.id);
+    const otro = p?.jugadores?.find((j) => j.id !== juego.yoRed.id);
+    return { puntos: yo?.puntos ?? 0, vivoOtro: otro?.vivo, muertesOtro: otro?.muertes ?? 0 };
+  })()`);
+  afirmar(
+    baja.puntos === 1 && baja.vivoOtro === false && baja.muertesOtro === 1,
+    `los disparos validados del host suman una baja real (${JSON.stringify(baja)})`
+  );
+
+  await pagina.evaluate('juego.anotarPuntosRed(9)');
+  await esperar(600);
+  const resultadoA = await pagina.evaluate(`({
+    pantalla: juego.pantalla,
+    titulo: document.querySelector('.resultado h1').textContent,
+    boton: document.querySelector('.resultado button').textContent,
+    visible: !document.querySelector('.resultado').classList.contains('oculto'),
+    ranking: juego.ranking.length,
+    filasRanking: document.querySelectorAll('.resultado .ranking .fila').length,
+  })`);
+  const resultadoB = await paginaB.evaluate(`({
+    pantalla: juego.pantalla,
+    titulo: document.querySelector('.resultado h1').textContent,
+    boton: document.querySelector('.resultado button').textContent,
+    visible: !document.querySelector('.resultado').classList.contains('oculto'),
+    filasRanking: document.querySelectorAll('.resultado .ranking .fila').length,
+  })`);
+  afirmar(
+    resultadoA.pantalla === 'resultadoRed' && resultadoA.visible && resultadoA.titulo === 'Victoria' &&
+      resultadoA.boton === 'Volver al vestíbulo' && resultadoA.ranking > 0 &&
+      resultadoA.filasRanking === 2 &&
+      resultadoB.pantalla === 'resultadoRed' && resultadoB.visible && resultadoB.titulo === 'Derrota' &&
+      resultadoB.boton === 'Volver al vestíbulo' && resultadoB.filasRanking === 2,
+    'la partida termina en las dos pestañas con la clasificación y guarda el ranking'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-06-resultado.png' });
+
+  await pagina.evaluate(`document.querySelector('.resultado button').click()`);
+  await paginaB.evaluate(`document.querySelector('.resultado button').click()`);
+  await esperar(350);
+  const lobbyVuelta = await pagina.evaluate(`({
+    pantalla: juego.pantalla,
+    visible: !document.querySelector('.menu').classList.contains('oculto'),
+    boton: document.querySelector('.menu-a-arena').textContent,
+  })`);
+  afirmar(
+    lobbyVuelta.pantalla === 'sala' && lobbyVuelta.visible && lobbyVuelta.boton === 'EMPEZAR PARTIDA',
+    'el botón Volver al vestíbulo devuelve a la sala para la revancha'
+  );
+
+  // Revancha: el host inicia otra partida y se va a mitad. El invitado debe
+  // heredar no solo la sala, sino la partida que estaba en marcha.
+  await pagina.evaluate(`document.querySelector('.menu-a-arena').click()`);
+  await esperar(700);
+  const revancha = await pagina.evaluate(`({
+    pantalla: juego.pantalla,
+    partida: juego.partidaRed?.estado,
+  })`);
+  const revanchaB = await paginaB.evaluate(`({ pantalla: juego.pantalla })`);
+  afirmar(
+    revancha.pantalla === 'arena' && revancha.partida === 'espera' && revanchaB.pantalla === 'arena',
+    'el host puede lanzar la revancha desde el vestíbulo'
+  );
+
+  await pagina.evaluate('juego.saltarCuentaAtrasRed()');
+  await paginaB.evaluate('juego.saltarCuentaAtrasRed()');
+  await esperar(450);
+  const revanchaJugando = await paginaB.evaluate(`juego.snapshotRed?.estado`);
+  afirmar(revanchaJugando === 'jugando', 'la revancha empieza en las dos pestañas');
+
+  await pagina.evaluate('juego.salirDeSala()');
+  await esperar(600);
+  const herencia = await paginaB.evaluate(`({
+    host: juego.esAnfitrionRed,
+    jugadores: juego.jugadoresRed.length,
+    pantalla: juego.pantalla,
+    partida: juego.partidaRed?.estado,
+    limite: juego.partidaRed?.limite,
+  })`);
+  afirmar(
+    herencia.host && herencia.jugadores === 0 && herencia.pantalla === 'arena' &&
+      herencia.partida === 'jugando' && herencia.limite === 10,
+    `al salir el anfitrión a mitad, el invitado hereda la partida (${JSON.stringify(herencia)})`
+  );
+  const rankingVisible = await pagina.evaluate(`({
+    pantalla: juego.pantalla,
+    filas: document.querySelectorAll('.menu-ranking-lista li').length,
+    entradas: juego.ranking,
+  })`);
+  afirmar(
+    rankingVisible.pantalla === 'multijugador' && rankingVisible.filas >= 2,
+    'el ranking local guarda a los dos jugadores de la partida'
+  );
+  afirmar(
+    rankingVisible.entradas[0]?.puntos === 10,
+    `el ganador encabeza el ranking con 10 puntos (${JSON.stringify(rankingVisible.entradas)})`
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-06-ranking.png' });
+
+  await paginaB.close();
+  afirmar(errores.length === 0, errores.length ? 'errores en consola: ' + errores.join(' | ') : 'sin errores en consola (A)');
+  afirmar(erroresB.length === 0, erroresB.length ? 'errores en consola B: ' + erroresB.join(' | ') : 'sin errores en consola (B)');
+} finally {
+  await browser.close();
+}
+
+if (fallos > 0) {
+  console.log(`\n${fallos} comprobación(es) fallida(s).`);
+  process.exit(1);
+}
+console.log('\nHumo: todo bien.');

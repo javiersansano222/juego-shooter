@@ -1,0 +1,1700 @@
+import * as THREE from 'three';
+import { crearEscena } from './render/escena.js';
+import { crearPixel, configurarRenderer } from './render/pixel.js';
+import { crearPrimeraPersona } from './render/primeraPersona.js';
+import { crearCombate } from './render/combate.js';
+import { crearArma } from './render/arma.js';
+import { crearAudio } from './audio/audio.js';
+import { animarRobot } from './render/robot.js';
+import { crearPanelF3 } from './ui/f3.js';
+import { crearHUD } from './ui/hud.js';
+import { crearMenu } from './ui/menu.js';
+import { crearMapa, crearEstado, paso } from './logic/movimiento.js';
+import { crearMision, pasoMision, anotarPunto } from './logic/mision.js';
+import { crearBot, pasoBot } from './logic/bots.js';
+import { ARMAS, crearProyectil, avanzarProyectiles, direccionDesdeAngulos } from './logic/proyectiles.js';
+import { CAJAS } from './mundo/arena1.js';
+import { CAMPANA } from './mundo/campana.js';
+import { MISIONES, PROLOGO, EPILOGO } from './historia/guion.js';
+import { generarCodigo, normalizarCodigo } from './logic/salas.js';
+import { crearSalaLocal } from './red/salaLocal.js';
+import {
+  LIMITE_RED,
+  APARICIONES_RED,
+  crearPartidaRed,
+  iniciarPartidaRed,
+  serializarPartidaRed,
+  partidaDesdeSnapshotRed,
+  registrarDisparoRed,
+  pasoPartidaRed,
+  agregarJugadorRed,
+  quitarJugadorRed,
+  resumenJugadorRed,
+  crearEntradaRankingRed,
+} from './logic/partidaRed.js';
+import { crearRankingLocal } from './red/rankingLocal.js';
+import {
+  configurarSupabase,
+  configurarSupabaseDesdeVentana,
+  anotarRankingSupabase,
+  puedeEscribirSupabase,
+} from './red/rankingSupabase.js';
+
+const lienzo = document.getElementById('lienzo');
+const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true });
+configurarRenderer(renderer);
+
+const { escena, camara, actualizar, ponerLucesBajas, avatarJugador } = crearEscena();
+const pixel = crearPixel(renderer);
+const vista = crearPrimeraPersona(lienzo);
+const combate = crearCombate(escena);
+const arma = crearArma();
+const audio = crearAudio();
+const f3 = crearPanelF3();
+const hud = crearHUD({ alMenu: volverAlMenu });
+const mapa = crearMapa(CAJAS);
+
+const FIXED = 1 / 120;
+const REAPARICION_BOT = 2.5;
+const PROTECCION = 1.2;
+
+const APARICION_ARENA = CAMPANA[3].aparicion;
+
+const EMOTES = {
+  Digit1: { id: 'saludar', etiqueta: 'SALUDO', duracion: 2.8 },
+  Digit2: { id: 'bailar', etiqueta: 'BAILE', duracion: Infinity },
+  Digit3: { id: 'celebrar', etiqueta: 'CELEBRACIÓN', duracion: 3.2 },
+  Digit4: { id: 'provocar', etiqueta: 'PROVOCACIÓN', duracion: 2.4 },
+};
+
+let indiceMision = 0;
+let estado = null;
+let mision = null;
+let bots = [];
+let proyectiles = [];
+let jugador = { vida: 100, vidaMax: 100, invulnerable: 0 };
+let jugando = false;
+let enPrologo = false;
+let lucesBajas = false;
+let pantalla = 'titulo';
+let modo = 'menu';
+let sala = null;
+let remotos = [];
+const remotosInfo = new Map();
+let redAcumulador = 0;
+let tiempoSala = 0;
+let esperaUnion = 0;
+let saltarPendiente = false;
+let disparoPendiente = false;
+let ratonAbajo = false;
+let ratonDerechoAbajo = false;
+let apuntando = false;
+let emote = null;
+let emoteTiempo = 0;
+let enfriamientoDisparo = 0;
+let ojoSuave = 1.52;
+let estabaDeslizando = false;
+let estabaEnPared = false;
+let acumulador = 0;
+let cuentaAtras = 0;
+let tiempo = 0;
+let estadisticas = { tiempo: 0, bajas: 0, derribos: 0, caidas: 0 };
+
+// Red de la sesión 6: el anfitrión simula reglas y balas; los clientes
+// mandan su posición y sus disparos, y pintan el estado que llega a 5 Hz.
+let partidaRed = null;
+let snapshotRed = null;
+let idAnfitrionRed = null;
+let redTickPartida = 0;
+let redCuentaAtras = 0;
+let redFinMostrado = false;
+let redPropioVivo = true;
+const rankingLocal = crearRankingLocal();
+configurarSupabaseDesdeVentana();
+
+// --- Entrada ------------------------------------------------------------
+const teclas = new Set();
+window.addEventListener('keydown', (e) => {
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  teclas.add(e.code);
+  if (e.code === 'Space' && !e.repeat) saltarPendiente = true;
+  if (e.code === 'KeyR' && mision && mision.completa) cargarMision(indiceMision);
+  if (e.code === 'Escape' && emote) terminarEmote();
+  if (!e.repeat && EMOTES[e.code] && jugando) {
+    e.preventDefault();
+    iniciarEmote(EMOTES[e.code].id);
+  }
+});
+window.addEventListener('keyup', (e) => teclas.delete(e.code));
+window.addEventListener('blur', () => {
+  teclas.clear();
+  ratonAbajo = false;
+  ratonDerechoAbajo = false;
+});
+lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
+lienzo.addEventListener('mousedown', (e) => {
+  if (e.button === 2) {
+    ratonDerechoAbajo = true;
+    return;
+  }
+  if (e.button !== 0) return;
+  ratonAbajo = true;
+  if (vista.control.bloqueado && jugando) disparoPendiente = true;
+});
+window.addEventListener('mouseup', (e) => {
+  if (e.button === 2) ratonDerechoAbajo = false;
+  else if (e.button === 0) ratonAbajo = false;
+});
+
+function leerInput() {
+  let x = 0;
+  let z = 0;
+  if (teclas.has('KeyW') || teclas.has('ArrowUp')) z += 1;
+  if (teclas.has('KeyS') || teclas.has('ArrowDown')) z -= 1;
+  if (teclas.has('KeyD') || teclas.has('ArrowRight')) x += 1;
+  if (teclas.has('KeyA') || teclas.has('ArrowLeft')) x -= 1;
+  if (apuntando) {
+    x *= 0.55;
+    z *= 0.55;
+  }
+  const input = {
+    x,
+    z,
+    yaw: vista.control.yaw,
+    saltar: saltarPendiente,
+    agacharse:
+      teclas.has('ShiftLeft') ||
+      teclas.has('ShiftRight') ||
+      teclas.has('KeyC') ||
+      teclas.has('KeyQ'),
+  };
+  saltarPendiente = false;
+  return input;
+}
+
+// --- Gestos y bailes -----------------------------------------------------
+function etiquetaDeEmote(id) {
+  return Object.values(EMOTES).find((e) => e.id === id)?.etiqueta ?? String(id).toUpperCase();
+}
+
+function iniciarEmote(id) {
+  if (!jugando || !estado) return;
+  if (emote === id) {
+    terminarEmote();
+    return;
+  }
+  emote = id;
+  emoteTiempo = 0;
+  disparoPendiente = false;
+  ratonDerechoAbajo = false;
+  apuntando = false;
+  hud.mostrarCruceta(false);
+  hud.ponerMira(false);
+  hud.mostrarEmote(`${etiquetaDeEmote(id)} · 1-4 cambia · dispara o muévete para salir`);
+  if (avatarJugador) {
+    avatarJugador.visible = true;
+    avatarJugador.position.set(estado.x, estado.y, estado.z);
+    avatarJugador.rotation.y = vista.control.yaw + Math.PI;
+  }
+}
+
+function terminarEmote() {
+  if (!emote) return;
+  emote = null;
+  emoteTiempo = 0;
+  if (avatarJugador) avatarJugador.visible = false;
+  hud.ocultarEmote();
+  if (jugando) hud.mostrarCruceta(true);
+}
+
+function actualizarEmote(dt) {
+  if (!emote || !estado) return;
+  emoteTiempo += dt;
+  const duracion = Object.values(EMOTES).find((e) => e.id === emote)?.duracion ?? 0;
+  const quiereMoverse =
+    teclas.has('KeyW') ||
+    teclas.has('KeyA') ||
+    teclas.has('KeyS') ||
+    teclas.has('KeyD') ||
+    teclas.has('ArrowUp') ||
+    teclas.has('ArrowDown') ||
+    teclas.has('ArrowLeft') ||
+    teclas.has('ArrowRight') ||
+    teclas.has('Space') ||
+    teclas.has('KeyQ') ||
+    teclas.has('ShiftLeft') ||
+    teclas.has('ShiftRight') ||
+    teclas.has('KeyC') ||
+    saltarPendiente ||
+    ratonAbajo;
+  if (quiereMoverse || (Number.isFinite(duracion) && emoteTiempo >= duracion)) {
+    terminarEmote();
+  }
+}
+
+// --- Disparo del jugador ------------------------------------------------
+function dispararJugador() {
+  if (enfriamientoDisparo > 0) return;
+  enfriamientoDisparo = 1 / ARMAS.rifle.cadencia;
+  arma.disparar();
+  audio.disparo();
+  const d = direccionDesdeAngulos(vista.control.yaw, vista.control.pitch);
+  const disp = ARMAS.rifle.dispersion * (apuntando ? 0.22 : 1);
+  d.x += (Math.random() - 0.5) * disp;
+  d.y += (Math.random() - 0.5) * disp;
+  d.z += (Math.random() - 0.5) * disp;
+  const l = Math.hypot(d.x, d.y, d.z);
+  d.x /= l;
+  d.y /= l;
+  d.z /= l;
+  const ojo = estado.y + (estado.deslizando ? 0.62 : 1.52);
+  proyectiles.push(
+    crearProyectil(estado.x + d.x * 0.6, ojo + d.y * 0.6, estado.z + d.z * 0.6, d, ARMAS.rifle, 'jugador')
+  );
+}
+
+// --- Pantallas, menú y sala --------------------------------------------
+function colocarEnArena() {
+  terminarEmote();
+  const a = APARICION_ARENA;
+  enPrologo = false;
+  estado = crearEstado(a.x, a.y, a.z, a.yaw);
+  vista.control.yaw = a.yaw;
+  vista.control.pitch = 0;
+  ojoSuave = 1.52;
+  proyectiles = [];
+  jugador = { vida: 100, vidaMax: 100, invulnerable: 0 };
+  bots = [];
+  mision = null;
+  tiempoSala = 0;
+  redAcumulador = 0;
+  remotos = [];
+  remotosInfo.clear();
+  estabaDeslizando = false;
+  estabaEnPared = false;
+  ponerLucesBajas(false);
+}
+
+// --- Red de la sesión 6 ------------------------------------------------
+function jugadoresDeSala() {
+  return sala ? [sala.yo, ...sala.jugadores] : [];
+}
+
+function spawnDeJugador(id = sala?.id) {
+  const lista = jugadoresDeSala();
+  const indice = lista.findIndex((j) => j.id === id);
+  return APARICIONES_RED[(indice >= 0 ? indice : 0) % APARICIONES_RED.length];
+}
+
+function colocarEnArenaRed() {
+  terminarEmote();
+  const a = spawnDeJugador();
+  enPrologo = false;
+  estado = crearEstado(a.x, a.y, a.z, a.yaw);
+  vista.control.yaw = a.yaw;
+  vista.control.pitch = 0;
+  ojoSuave = 1.52;
+  proyectiles = [];
+  jugador = { vida: 100, vidaMax: 100, invulnerable: 0 };
+  bots = [];
+  mision = null;
+  remotos = [];
+  remotosInfo.clear();
+  ponerLucesBajas(false);
+  tiempoSala = 0;
+  redAcumulador = 0;
+  redTickPartida = 0;
+  redPropioVivo = true;
+}
+
+function renacerPropio(indice = 0) {
+  const a = APARICIONES_RED[Math.abs(Number(indice) || 0) % APARICIONES_RED.length];
+  estado = crearEstado(a.x, a.y, a.z, a.yaw);
+  vista.control.yaw = a.yaw;
+  vista.control.pitch = 0;
+  jugador.vida = jugador.vidaMax;
+  ojoSuave = 1.52;
+  hud.ponerVida(jugador.vida, jugador.vidaMax);
+  hud.avisar('De vuelta en la arena', 900);
+}
+
+function estadoPropioRed() {
+  // El host manda: su copia de la partida es la verdad. Los clientes usan el
+  // último snapshot que les llegó del anfitrión.
+  const lista =
+    partidaRed && sala?.esAnfitrion
+      ? serializarPartidaRed(partidaRed).jugadores
+      : (snapshotRed?.jugadores ?? []);
+  return lista.find((j) => String(j.id) === String(sala?.id)) ?? null;
+}
+
+function actualizarHudRed(snapshot) {
+  if (!snapshot || !Array.isArray(snapshot.jugadores)) return;
+  const yo = snapshot.jugadores.find((j) => String(j.id) === String(sala?.id)) ?? null;
+  const orden = [...snapshot.jugadores].sort(
+    (a, b) =>
+      (b.puntos ?? 0) - (a.puntos ?? 0) ||
+      (a.muertes ?? 0) - (b.muertes ?? 0) ||
+      String(a.nombre).localeCompare(String(b.nombre))
+  );
+  const rival = orden.find((j) => String(j.id) !== String(sala?.id)) ?? null;
+  if (yo) {
+    jugador.vida = yo.vida;
+    jugador.vidaMax = yo.vidaMax || 100;
+    redPropioVivo = yo.vivo;
+    hud.ponerVida(jugador.vida, jugador.vidaMax);
+  }
+  hud.ponerMarcador(yo?.puntos ?? 0, rival?.puntos ?? 0, snapshot.limite ?? LIMITE_RED, rival?.nombre ?? 'LÍDER');
+  hud.mostrarTablaRed(snapshot.jugadores, sala?.id);
+  hud.actualizarTiempo(snapshot.tiempo ?? 0);
+  hud.ponerObjetivo(
+    `ELIMINACIÓN · PRIMERO A ${snapshot.limite ?? LIMITE_RED}`,
+    `ARENA · SALA ${sala?.codigo ?? ''}`
+  );
+  tiempoSala = snapshot.tiempo ?? tiempoSala;
+}
+
+function aplicarSnapshotRed(snapshot) {
+  if (!snapshot || !Array.isArray(snapshot.jugadores)) return;
+  const anteriorVivo = redPropioVivo;
+  snapshotRed = snapshot;
+  const yo = snapshot.jugadores.find((j) => String(j.id) === String(sala?.id)) ?? null;
+  actualizarHudRed(snapshot);
+  if (yo && yo.vivo && !anteriorVivo) renacerPropio(yo.aparicion ?? 0);
+  if (yo && !yo.vivo && anteriorVivo) hud.avisar('Te derribaron · vuelves en unos segundos', 1500);
+  if (snapshot.estado === 'terminada') terminarPartidaRed(snapshot);
+}
+
+function manejarEventoRed(evento) {
+  if (!evento) return;
+  if (evento.tipo === 'golpe') {
+    const golpe = evento.golpe;
+    if (!golpe) return;
+    combate.impacto(golpe.x, golpe.y, golpe.z);
+    if (golpe.tipo === 'entidad' && (golpe.dueno === 'jugador' || String(golpe.dueno) === String(sala?.id))) hud.marcarGolpe();
+    if (golpe.tipo === 'entidad' && String(golpe.id) === String(sala?.id)) {
+      hud.avisar(`Te dieron · ${Math.max(0, Math.round(golpe.vida ?? 0))} de vida`, 700);
+    }
+    return;
+  }
+  if (evento.tipo === 'baja') {
+    const baja = evento.baja;
+    if (!baja) return;
+    if (String(baja.victima) === String(sala?.id)) {
+      hud.avisar(`Te derribó ${baja.nombreAtacante}`, 1700);
+    } else {
+      hud.avisar(`${baja.nombreVictima} fuera · ${baja.nombreAtacante} ${baja.puntos}/${baja.limite}`, 1400);
+    }
+    return;
+  }
+  if (evento.tipo === 'renacer') {
+    const r = evento.renacer;
+    if (r && String(r.id) === String(sala?.id)) renacerPropio(r.aparicion ?? 0);
+    return;
+  }
+  if (evento.tipo === 'fin') {
+    if (snapshotRed) terminarPartidaRed(snapshotRed);
+    else if (partidaRed) terminarPartidaRed(serializarPartidaRed(partidaRed));
+  }
+}
+
+function procesarEventosHost(eventos) {
+  if (!sala || !eventos) return;
+  for (const golpe of eventos.golpes) {
+    const ev = { tipo: 'golpe', golpe };
+    sala.enviarEvento(ev);
+    manejarEventoRed(ev);
+  }
+  for (const baja of eventos.bajas) {
+    const ev = { tipo: 'baja', baja };
+    sala.enviarEvento(ev);
+    manejarEventoRed(ev);
+  }
+  for (const renacer of eventos.renacimientos) {
+    const ev = { tipo: 'renacer', renacer };
+    sala.enviarEvento(ev);
+    manejarEventoRed(ev);
+  }
+  if (eventos.fin) {
+    const snapshot = serializarPartidaRed(partidaRed);
+    snapshotRed = snapshot;
+    sala.enviarPartida(snapshot);
+    sala.enviarEvento({ tipo: 'fin', fin: eventos.fin });
+    manejarEventoRed({ tipo: 'fin', fin: eventos.fin });
+  }
+}
+
+function sincronizarPartidaRed() {
+  if (!partidaRed) return;
+  const todos = jugadoresDeSala();
+  const ids = new Set(todos.map((j) => String(j.id)));
+  for (const j of todos) agregarJugadorRed(partidaRed, j, Date.now());
+  for (const id of Object.keys(partidaRed.jugadores)) {
+    if (!ids.has(id)) quitarJugadorRed(partidaRed, id);
+  }
+}
+
+function comprobarAnfitrionRed() {
+  if (!sala) return;
+  const nuevo = sala.anfitrion?.id;
+  if (!nuevo || nuevo === idAnfitrionRed) return;
+  idAnfitrionRed = nuevo;
+  if (nuevo === sala.id) {
+    if (!partidaRed && snapshotRed && snapshotRed.estado !== 'terminada') {
+      partidaRed = partidaDesdeSnapshotRed(snapshotRed);
+      sincronizarPartidaRed();
+      redCuentaAtras = partidaRed.estado === 'espera' ? Math.max(redCuentaAtras, 2.5) : 0;
+      if (pantalla === 'arena') hud.avisar('Heredaste el anfitrión: la partida sigue', 2200);
+    }
+  } else {
+    partidaRed = null;
+    if (pantalla === 'arena') hud.avisar('El anfitrión cambió; esperando estado…', 1800);
+  }
+  f3.poner('anfitrion', sala.anfitrion.nombre);
+}
+
+function alCambiarSala() {
+  refrescarVestibulo();
+  comprobarAnfitrionRed();
+  if (sala?.esAnfitrion && partidaRed) {
+    sincronizarPartidaRed();
+    const snapshot = serializarPartidaRed(partidaRed);
+    snapshotRed = snapshot;
+    sala.enviarPartida(snapshot);
+  }
+}
+
+function agregarProyectilVisual(tiro) {
+  if (!tiro) return;
+  if (![tiro.x, tiro.y, tiro.z, tiro.vx, tiro.vy, tiro.vz].every((n) => Number.isFinite(n))) return;
+  proyectiles.push({ ...tiro, visual: true });
+  if (!sala || String(tiro.dueno) !== String(sala.id)) {
+    combate.disparo(tiro.x, tiro.y, tiro.z, 0xff7a5c);
+    const dist = estado ? Math.hypot(tiro.x - estado.x, tiro.y - (estado.y + 1.2), tiro.z - estado.z) : 0;
+    audio.disparo(Math.max(0.12, 0.5 - dist * 0.012));
+  }
+}
+
+function procesarDisparoEntrante(id, disparo) {
+  if (!partidaRed) return;
+  const resultado = registrarDisparoRed(partidaRed, id, disparo, Date.now());
+  if (!resultado.ok) return;
+  agregarProyectilVisual(resultado.bala);
+  sala.enviarTiro(resultado.bala);
+}
+
+function alEventoSala(datos) {
+  if (!sala || !datos) return;
+  const anfitrionActual = sala.anfitrion?.id;
+  if (datos.tipo === 'empezar') {
+    if (datos.id !== anfitrionActual) return;
+    entrarArenaRed({ inicio: datos.inicio, desdeEvento: true });
+    return;
+  }
+  if (datos.tipo === 'partida') {
+    if (datos.id !== anfitrionActual) return;
+    aplicarSnapshotRed(datos.snapshot);
+    return;
+  }
+  if (datos.tipo === 'tiro') {
+    if (datos.id !== anfitrionActual) return;
+    if (datos.tiro && String(datos.tiro.dueno) !== String(sala.id)) {
+      agregarProyectilVisual(datos.tiro);
+    }
+    return;
+  }
+  if (datos.tipo === 'evento') {
+    if (datos.id !== anfitrionActual) return;
+    manejarEventoRed(datos.evento);
+    return;
+  }
+  if (datos.tipo === 'disparo') {
+    if (!sala.esAnfitrion || !partidaRed) return;
+    procesarDisparoEntrante(datos.id, datos.disparo);
+  }
+}
+
+function pasoPartidaHost() {
+  if (!sala?.esAnfitrion || !partidaRed) return;
+  sincronizarPartidaRed();
+  const posiciones = {
+    [sala.id]: {
+      x: estado.x,
+      y: estado.y,
+      z: estado.z,
+      vx: estado.vx,
+      vy: estado.vy,
+      vz: estado.vz,
+      yaw: vista.control.yaw,
+    },
+  };
+  for (const j of sala.jugadores) if (j.pos) posiciones[j.id] = j.pos;
+
+  const eventos = pasoPartidaRed(partidaRed, FIXED, {
+    cajas: mapa.cajas,
+    posiciones,
+    ahora: Date.now(),
+  });
+  procesarEventosHost(eventos);
+
+  redTickPartida += FIXED;
+  if (redTickPartida >= 0.2) {
+    redTickPartida = 0;
+    const snapshot = serializarPartidaRed(partidaRed);
+    snapshotRed = snapshot;
+    sala.enviarPartida(snapshot);
+    actualizarHudRed(snapshot);
+  }
+}
+
+function dispararJugadorRed() {
+  if (enfriamientoDisparo > 0 || redCuentaAtras > 0 || !sala) return;
+  const propio = estadoPropioRed();
+  if (propio && !propio.vivo) return;
+
+  const d = direccionDesdeAngulos(vista.control.yaw, vista.control.pitch);
+  const disp = ARMAS.rifle.dispersion * (apuntando ? 0.22 : 1);
+  d.x += (Math.random() - 0.5) * disp;
+  d.y += (Math.random() - 0.5) * disp;
+  d.z += (Math.random() - 0.5) * disp;
+  const largo = Math.hypot(d.x, d.y, d.z);
+  d.x /= largo;
+  d.y /= largo;
+  d.z /= largo;
+  const ojo = estado.y + (estado.deslizando ? 0.62 : 1.52);
+  const disparo = {
+    x: estado.x + d.x * 0.6,
+    y: ojo + d.y * 0.6,
+    z: estado.z + d.z * 0.6,
+    dir: d,
+  };
+
+  if (sala.esAnfitrion) {
+    const resultado = registrarDisparoRed(partidaRed, sala.id, disparo, Date.now());
+    if (!resultado.ok) return;
+    enfriamientoDisparo = 1 / ARMAS.rifle.cadencia;
+    arma.disparar();
+    audio.disparo();
+    agregarProyectilVisual(resultado.bala);
+    sala.enviarTiro(resultado.bala);
+    return;
+  }
+
+  enfriamientoDisparo = 1 / ARMAS.rifle.cadencia;
+  arma.disparar();
+  audio.disparo();
+  proyectiles.push(crearProyectil(disparo.x, disparo.y, disparo.z, d, ARMAS.rifle, sala.id));
+  sala.enviarDisparo(disparo);
+}
+
+function terminarPartidaRed(fuente) {
+  if (redFinMostrado) return;
+  const snapshot = fuente && Array.isArray(fuente.jugadores) ? fuente : snapshotRed;
+  if (!snapshot) return;
+  redFinMostrado = true;
+  jugando = false;
+  pantalla = 'resultadoRed';
+  modo = 'red';
+  if (document.pointerLockElement) document.exitPointerLock();
+
+  const resumen = resumenJugadorRed(snapshot, sala?.id);
+  const gano = !!(snapshot.ganador && sala && String(snapshot.ganador.id) === String(sala.id));
+  if (sala) {
+    // El ranking local lo escribe solo el anfitrión, con todos los jugadores
+    // del snapshot final. Así dos pestañas no hacen un read-modify-write a la
+    // vez sobre la misma clave de localStorage y se pierde una entrada.
+    if (sala.esAnfitrion) {
+      const ahora = Date.now();
+      for (const jugador of snapshot.jugadores) {
+        rankingLocal.anotar(crearEntradaRankingRed(snapshot, jugador.id, { ahora }));
+      }
+    }
+    // Supabase sí es por jugador: cada sesión inserta su propia fila (RLS).
+    configurarSupabaseDesdeVentana();
+    if (puedeEscribirSupabase()) {
+      const entrada = crearEntradaRankingRed(snapshot, sala.id, { ahora: Date.now() });
+      anotarRankingSupabase(entrada).catch(() => {});
+    }
+  }
+  menu.mostrarRanking(rankingLocal.leer());
+
+  const clasificacion = [...snapshot.jugadores]
+    .sort(
+      (a, b) =>
+        (b.puntos ?? 0) - (a.puntos ?? 0) ||
+        (a.muertes ?? 0) - (b.muertes ?? 0) ||
+        String(a.nombre).localeCompare(String(b.nombre))
+    )
+    .map((j) => ({ nombre: j.nombre, puntos: j.puntos ?? 0 }));
+
+  hud.mostrarResultado(
+    {
+      sistema: `ARENA · SALA ${sala?.codigo ?? ''}`,
+      titulo: gano ? 'Victoria' : 'Derrota',
+      clase: gano ? 'victoria' : 'derrota',
+      clasificacion,
+      datos: [
+        ['Puesto', resumen.puesto ? `${resumen.puesto} de ${resumen.total}` : '—'],
+        ['Puntos', `${resumen.puntos} / ${resumen.limite}`],
+        ['Muertes', String(resumen.muertes)],
+        ['Tiempo', formatearTiempo(resumen.tiempo)],
+        ['Ganador', snapshot.ganador?.nombre ?? '—'],
+      ],
+      boton: 'Volver al vestíbulo',
+    },
+    () => volverAlVestibuloRed()
+  );
+}
+
+function volverAlVestibuloRed() {
+  if (document.pointerLockElement) document.exitPointerLock();
+  jugando = false;
+  pantalla = 'sala';
+  modo = 'red';
+  partidaRed = null;
+  snapshotRed = null;
+  redFinMostrado = false;
+  redCuentaAtras = 0;
+  colocarEnArena();
+  hud.ocultarResultado();
+  hud.ocultarMarcador();
+  hud.ocultarTablaRed();
+  hud.ocultarCuentaAtras();
+  hud.ocultarPartida();
+  hud.actualizarTiempo(0);
+  hud.ponerVida(100, 100);
+  f3.mostrar(false);
+  if (sala) {
+    sala.volverAlVestibulo();
+    refrescarVestibulo();
+  } else {
+    menu.mostrarPrincipal();
+  }
+}
+
+function empezarPartidaRed() {
+  if (!sala || !sala.esAnfitrion) return;
+  const total = 1 + sala.jugadores.length;
+  if (total < 2) {
+    menu.error('Falta otro jugador para empezar.', 'vestibulo');
+    return;
+  }
+  const ahora = Date.now();
+  partidaRed = crearPartidaRed({
+    limite: LIMITE_RED,
+    jugadores: [sala.yo, ...sala.jugadores],
+    ahora,
+  });
+  redFinMostrado = false;
+  sala.iniciarPartida({ limite: LIMITE_RED, inicio: ahora + 3350 });
+  entrarArenaRed({ inicio: ahora + 3350 });
+}
+
+function cerrarSalaSilenciosa() {
+  if (sala) {
+    sala.salir();
+    sala = null;
+  }
+  remotos = [];
+  remotosInfo.clear();
+  partidaRed = null;
+  snapshotRed = null;
+  idAnfitrionRed = null;
+  redCuentaAtras = 0;
+  redFinMostrado = false;
+  redPropioVivo = true;
+}
+
+function prepararFondo() {
+  pantalla = 'titulo';
+  modo = 'menu';
+  jugando = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  colocarEnArena();
+  hud.ocultarResultado();
+  hud.ocultarMarcador();
+  hud.ocultarCuentaAtras();
+  hud.ocultarPartida();
+  hud.actualizarTiempo(0);
+  hud.ponerVida(100, 100);
+  f3.mostrar(false);
+  menu.mostrarTitulo();
+}
+
+function mostrarPrincipal() {
+  cerrarSalaSilenciosa();
+  pantalla = 'menu';
+  modo = 'menu';
+  jugando = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  colocarEnArena();
+  hud.ocultarResultado();
+  hud.ocultarMarcador();
+  hud.ocultarCuentaAtras();
+  hud.ocultarPartida();
+  hud.actualizarTiempo(0);
+  hud.ponerVida(100, 100);
+  f3.mostrar(false);
+  menu.mostrarPrincipal();
+}
+
+function iniciarCampana() {
+  cerrarSalaSilenciosa();
+  modo = 'campana';
+  menu.ocultar();
+  hud.mostrarPartida();
+  cargarPrologo();
+}
+
+function abrirMultijugador() {
+  cerrarSalaSilenciosa();
+  pantalla = 'multijugador';
+  modo = 'menu';
+  jugando = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  colocarEnArena();
+  hud.ocultarPartida();
+  hud.ocultarTablaRed();
+  f3.mostrar(false);
+  menu.mostrarRanking(rankingLocal.leer());
+  menu.mostrarMultijugador();
+}
+
+function refrescarVestibulo() {
+  if (!sala) return;
+  // Si ya estamos en la arena, los cambios de los demás no reabren el vestíbulo.
+  if (pantalla !== 'sala' || jugando) return;
+  menu.mostrarVestibulo({
+    codigo: sala.codigo,
+    yo: sala.yo,
+    jugadores: sala.jugadores,
+    anfitrion: sala.anfitrion,
+    esAnfitrion: sala.esAnfitrion,
+  });
+}
+
+function conectarSala(codigo, nombre) {
+  cerrarSalaSilenciosa();
+  const nueva = crearSalaLocal({
+    codigo,
+    nombre,
+    alCambiar: alCambiarSala,
+    alEvento: alEventoSala,
+  });
+  sala = nueva;
+  idAnfitrionRed = nueva.anfitrion.id;
+  pantalla = 'sala';
+  modo = 'red';
+  jugando = false;
+  partidaRed = null;
+  snapshotRed = null;
+  redFinMostrado = false;
+  redCuentaAtras = 0;
+  colocarEnArena();
+  hud.ocultarPartida();
+  refrescarVestibulo();
+  nueva.entrar();
+}
+
+function crearSalaCon(nombre) {
+  conectarSala(generarCodigo(), nombre);
+}
+
+function unirseSalaCon(nombre, codigo) {
+  const limpio = normalizarCodigo(codigo);
+  conectarSala(limpio, nombre);
+  const recienLlegada = sala;
+  // Si nadie contesta al saludo, el código no existe en esta máquina.
+  setTimeout(() => {
+    if (sala === recienLlegada && sala.jugadores.length === 0) {
+      cerrarSalaSilenciosa();
+      pantalla = 'multijugador';
+      modo = 'menu';
+      colocarEnArena();
+      menu.mostrarMultijugador();
+      menu.error('No hay ninguna sala con ese código. Revisa las letras.');
+    }
+  }, 2200);
+}
+
+function entrarArenaRed({ inicio = null, desdeEvento = false } = {}) {
+  if (!sala) return;
+  jugando = true;
+  pantalla = 'arena';
+  modo = 'red';
+  redFinMostrado = false;
+  redTickPartida = 0;
+  redCuentaAtras = inicio
+    ? Math.max(0.2, (Number(inicio) - Date.now()) / 1000)
+    : 3.35;
+  colocarEnArenaRed();
+  menu.ocultar();
+  hud.ocultarResultado();
+  hud.ocultarCuentaAtras();
+  hud.ocultarTablaRed();
+  hud.mostrarPartida();
+  hud.mostrarMarcador(0, 0, LIMITE_RED, 'LÍDER');
+  hud.ponerObjetivo(`ELIMINACIÓN · PRIMERO A ${LIMITE_RED}`, `ARENA · SALA ${sala.codigo}`);
+  hud.actualizarTiempo(0);
+  hud.ponerVida(100, 100);
+  hud.ponerCuentaAtras('3');
+  f3.mostrar(false);
+  f3.poner('anfitrion', sala.anfitrion.nombre);
+  sala.irALaArena();
+  if (sala.esAnfitrion && partidaRed) {
+    const snapshot = serializarPartidaRed(partidaRed);
+    snapshotRed = snapshot;
+    actualizarHudRed(snapshot);
+    sala.enviarPartida(snapshot);
+  }
+  vista.pedirBloqueo();
+}
+
+function salirDeSala() {
+  cerrarSalaSilenciosa();
+  if (document.pointerLockElement) document.exitPointerLock();
+  jugando = false;
+  pantalla = 'multijugador';
+  modo = 'menu';
+  colocarEnArena();
+  hud.ocultarResultado();
+  hud.ocultarPartida();
+  hud.ocultarTablaRed();
+  hud.ocultarCuentaAtras();
+  f3.mostrar(false);
+  menu.mostrarRanking(rankingLocal.leer());
+  menu.mostrarMultijugador();
+}
+
+function volverAlMenu() {
+  cerrarSalaSilenciosa();
+  if (document.pointerLockElement) document.exitPointerLock();
+  jugando = false;
+  modo = 'menu';
+  pantalla = 'menu';
+  colocarEnArena();
+  hud.ocultarResultado();
+  hud.ocultarMarcador();
+  hud.ocultarTablaRed();
+  hud.ocultarCuentaAtras();
+  hud.ocultarPartida();
+  hud.actualizarTiempo(0);
+  hud.ponerVida(100, 100);
+  f3.mostrar(false);
+  menu.mostrarPrincipal();
+}
+
+function colorJugador(id) {
+  const paleta = [0x29e6ff, 0xffd166, 0x8a5cf6, 0x3df0a8, 0xff9b7a, 0x7db4ff];
+  let hash = 0;
+  for (const letra of String(id)) hash = (hash * 31 + letra.charCodeAt(0)) >>> 0;
+  return paleta[hash % paleta.length];
+}
+
+function actualizarRemotos(dt) {
+  const vistos = new Set();
+  if (sala) {
+    for (const jugadorRed of sala.jugadores) {
+      if (!jugadorRed.enArena || !jugadorRed.pos) continue;
+      vistos.add(jugadorRed.id);
+      let remoto = remotosInfo.get(jugadorRed.id);
+      if (!remoto) {
+        remoto = {
+          id: `remoto-${jugadorRed.id}`,
+          nombre: jugadorRed.nombre,
+          color: colorJugador(jugadorRed.id),
+          vivo: true,
+          estado: {
+            x: jugadorRed.pos.x,
+            y: jugadorRed.pos.y,
+            z: jugadorRed.pos.z,
+            yaw: jugadorRed.pos.yaw ?? 0,
+          },
+          gesto: jugadorRed.pos.gesto ?? null,
+          objetivo: { x: 0, y: 0, z: 0, yaw: 0 },
+        };
+        remotosInfo.set(jugadorRed.id, remoto);
+      }
+      remoto.nombre = jugadorRed.nombre;
+      remoto.gesto = jugadorRed.pos.gesto ?? null;
+      remoto.objetivo.x = jugadorRed.pos.x;
+      remoto.objetivo.y = jugadorRed.pos.y;
+      remoto.objetivo.z = jugadorRed.pos.z;
+      remoto.objetivo.yaw = jugadorRed.pos.yaw ?? 0;
+    }
+  }
+  for (const id of [...remotosInfo.keys()]) {
+    if (!vistos.has(id)) remotosInfo.delete(id);
+  }
+  const k = Math.min(1, dt * 16);
+  for (const remoto of remotosInfo.values()) {
+    remoto.estado.x += (remoto.objetivo.x - remoto.estado.x) * k;
+    remoto.estado.y += (remoto.objetivo.y - remoto.estado.y) * k;
+    remoto.estado.z += (remoto.objetivo.z - remoto.estado.z) * k;
+    const giro =
+      ((remoto.objetivo.yaw - remoto.estado.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    remoto.estado.yaw += giro * k;
+  }
+  remotos = [...remotosInfo.values()];
+}
+
+// --- Historia -----------------------------------------------------------
+function cargarPrologo() {
+  terminarEmote();
+  enPrologo = true;
+  jugando = false;
+  pantalla = 'prologo';
+  modo = 'campana';
+  menu.ocultar();
+  hud.mostrarPartida();
+  f3.mostrar(false);
+  if (document.pointerLockElement) document.exitPointerLock();
+  mision = null;
+  bots = [];
+  proyectiles = [];
+  cuentaAtras = 0;
+  indiceMision = 0;
+  lucesBajas = false;
+  ponerLucesBajas(false);
+  estado = crearEstado(
+    CAMPANA[0].aparicion.x,
+    CAMPANA[0].aparicion.y,
+    CAMPANA[0].aparicion.z,
+    CAMPANA[0].aparicion.yaw
+  );
+  vista.control.yaw = CAMPANA[0].aparicion.yaw;
+  vista.control.pitch = 0;
+  estadisticas = { tiempo: 0, bajas: 0, derribos: 0, caidas: 0 };
+  hud.ocultarResultado();
+  hud.ocultarMarcador();
+  hud.ocultarCuentaAtras();
+  hud.ponerObjetivo('Registro de energía', 'ESTACIÓN RELÁMPAGO');
+  hud.actualizarTiempo(0);
+  hud.ponerVida(100, 100);
+  hud.mostrarBriefing(PROLOGO, () => cargarMision(0));
+}
+
+function cargarMision(indice) {
+  terminarEmote();
+  enPrologo = false;
+  jugando = false;
+  pantalla = 'mision';
+  modo = 'campana';
+  menu.ocultar();
+  hud.mostrarPartida();
+  f3.mostrar(false);
+  if (document.pointerLockElement) document.exitPointerLock();
+  indiceMision = indice;
+  const cfg = CAMPANA[indice];
+  const guion = MISIONES[cfg.id];
+
+  estado = crearEstado(cfg.aparicion.x, cfg.aparicion.y, cfg.aparicion.z, cfg.aparicion.yaw);
+  vista.control.yaw = cfg.aparicion.yaw;
+  vista.control.pitch = 0;
+  mision = crearMision({ ...cfg, aparicion: cfg.aparicion });
+  bots = cfg.bots.map((b, j) => crearBot(`bot${j}`, b.x, b.y, b.z, b));
+  proyectiles = [];
+  jugador = { vida: 100, vidaMax: 100, invulnerable: 0 };
+  enfriamientoDisparo = 0;
+  ojoSuave = 1.52;
+  acumulador = 0;
+  cuentaAtras = 0;
+  lucesBajas = !!cfg.lucesBajas;
+  ponerLucesBajas(lucesBajas);
+
+  hud.ponerObjetivo(guion.objetivo, `MISIÓN ${guion.numero} · ${guion.titulo.toUpperCase()}`);
+  hud.actualizarTiempo(0);
+  hud.ponerVida(100, 100);
+  hud.ocultarResultado();
+  hud.ocultarCuentaAtras();
+  if (cfg.tipo === 'puntos') hud.mostrarMarcador(mision.puntosJugador, mision.puntosRival, cfg.limite);
+  else hud.ocultarMarcador();
+  hud.mostrarBriefing(guion, empezar);
+}
+
+function empezar() {
+  hud.ocultarBriefing();
+  jugando = true;
+  acumulador = 0;
+  vista.pedirBloqueo();
+  const cfg = CAMPANA[indiceMision];
+  if (cfg.tipo === 'puntos') {
+    cuentaAtras = 3.35;
+    hud.ponerCuentaAtras('3');
+  }
+}
+
+function formatearTiempo(seg) {
+  const m = Math.floor(seg / 60);
+  const s = Math.floor(seg % 60);
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
+function datosDeMision() {
+  const cfg = CAMPANA[indiceMision];
+  const datos = [['Tiempo', formatearTiempo(mision.tiempo)]];
+  if (cfg.tipo === 'puntos') {
+    datos.unshift(['Marcador', `TÚ ${mision.puntosJugador} — ${mision.puntosRival} RIVAL`]);
+  }
+  if (mision.bajas > 0) datos.push(['Bajas', String(mision.bajas)]);
+  if (mision.derribos > 0) datos.push(['Derribos', String(mision.derribos)]);
+  if (mision.caidas > 0) datos.push(['Caídas', String(mision.caidas)]);
+  return datos;
+}
+
+function completar() {
+  if (!jugando) return;
+  jugando = false;
+  mision.completa = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+
+  const cfg = CAMPANA[indiceMision];
+  const esFinal = indiceMision === CAMPANA.length - 1;
+  const gano = mision.ganada;
+
+  if (gano) {
+    estadisticas.tiempo += mision.tiempo;
+    estadisticas.bajas += mision.bajas;
+    estadisticas.derribos += mision.derribos;
+    estadisticas.caidas += mision.caidas;
+  }
+
+  if (!gano) {
+    hud.mostrarResultado(
+      {
+        sistema: 'ESTACIÓN RELÁMPAGO · TORNEO',
+        titulo: 'Derrota',
+        clase: 'derrota',
+        datos: datosDeMision(),
+        boton: esFinal ? 'Reintentar la final' : 'Reintentar',
+      },
+      () => cargarMision(indiceMision)
+    );
+    return;
+  }
+
+  if (esFinal) {
+    hud.mostrarResultado(
+      {
+        sistema: EPILOGO.sistema,
+        titulo: EPILOGO.titulo,
+        clase: 'epilogo',
+        parrafos: EPILOGO.parrafos,
+        datos: [
+          ['Tiempo total', formatearTiempo(estadisticas.tiempo)],
+          ['Bajas', String(estadisticas.bajas)],
+          ['Derribos', String(estadisticas.derribos)],
+          ['Caídas', String(estadisticas.caidas)],
+        ],
+        boton: EPILOGO.boton,
+      },
+      () => mostrarPrincipal()
+    );
+    return;
+  }
+
+  hud.mostrarResultado(
+    {
+      sistema: 'ESTACIÓN RELÁMPAGO · MISIÓN SUPERADA',
+      titulo: 'Misión completada',
+      datos: datosDeMision(),
+      boton: 'Siguiente misión',
+    },
+    () => cargarMision(indiceMision + 1)
+  );
+}
+
+function reiniciarMisionActual() {
+  const cfg = CAMPANA[indiceMision];
+  estado = crearEstado(cfg.aparicion.x, cfg.aparicion.y, cfg.aparicion.z, cfg.aparicion.yaw);
+  vista.control.yaw = cfg.aparicion.yaw;
+  vista.control.pitch = 0;
+  mision = crearMision({ ...cfg, aparicion: cfg.aparicion });
+  bots = cfg.bots.map((b, j) => crearBot(`bot${j}`, b.x, b.y, b.z, b));
+  proyectiles = [];
+  jugador = { vida: 100, vidaMax: 100, invulnerable: 0 };
+  enfriamientoDisparo = 0;
+  cuentaAtras = 0;
+  hud.ponerVida(jugador.vida, jugador.vidaMax);
+  hud.ocultarCuentaAtras();
+  hud.ponerObjetivo(MISIONES[cfg.id].objetivo);
+  if (cfg.tipo === 'puntos') hud.mostrarMarcador(mision.puntosJugador, mision.puntosRival, cfg.limite);
+  else hud.ocultarMarcador();
+}
+
+function respawnJugador() {
+  const cfg = CAMPANA[indiceMision];
+  estado = crearEstado(cfg.aparicion.x, cfg.aparicion.y, cfg.aparicion.z, cfg.aparicion.yaw);
+  vista.control.yaw = cfg.aparicion.yaw;
+  vista.control.pitch = 0;
+  jugador.vida = jugador.vidaMax;
+  jugador.invulnerable = PROTECCION;
+  proyectiles = proyectiles.filter((p) => p.dueno === 'jugador');
+  ojoSuave = 1.52;
+  hud.ponerVida(jugador.vida, jugador.vidaMax);
+}
+
+function derribado() {
+  const cfg = CAMPANA[indiceMision];
+  if (cfg.tipo === 'puntos') {
+    mision.derribos += 1;
+    anotarPunto(mision, 'rival');
+    hud.avisar(`Te derribaron · el rival suma (${mision.puntosRival})`, 1800);
+    respawnJugador();
+    return;
+  }
+  hud.avisar('Te han derribado. Repites la misión.', 2400);
+  reiniciarMisionActual();
+}
+
+function alMorirBot(bot) {
+  bot.vivo = false;
+  bot.tiempoRespawn = REAPARICION_BOT;
+  mision.bajas += 1;
+  if (mision.tipo === 'puntos') {
+    anotarPunto(mision, 'jugador');
+    hud.avisar(`Baja · ${mision.puntosJugador}/${mision.limite}`, 900);
+  }
+}
+
+// --- Bucle --------------------------------------------------------------
+const reloj = new THREE.Clock();
+let frames = 0;
+let acumMs = 0;
+
+function redimensionar() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camara.aspect = innerWidth / innerHeight;
+  camara.updateProjectionMatrix();
+  pixel.ajustar(camara.aspect);
+  arma.redimensionar(camara.aspect);
+}
+window.addEventListener('resize', redimensionar);
+redimensionar();
+
+function pasoLogica(dt) {
+  estado = paso(estado, leerInput(), mapa, FIXED);
+
+  if (jugador.invulnerable > 0) {
+    jugador.invulnerable = Math.max(0, jugador.invulnerable - FIXED);
+  }
+
+  if (ratonAbajo && vista.control.bloqueado) disparoPendiente = true;
+  if (disparoPendiente && !emote) {
+    dispararJugador();
+    disparoPendiente = false;
+  }
+  enfriamientoDisparo = Math.max(0, enfriamientoDisparo - FIXED);
+
+  // Bots: decidir, moverse, disparar y reaparecer si la partida lo permite.
+  const reaparecen = mision.tipo === 'sobrevivir' || mision.tipo === 'puntos';
+  for (const b of bots) {
+    if (!b.vivo) {
+      if (reaparecen && b.tiempoRespawn > 0) {
+        b.tiempoRespawn -= FIXED;
+        if (b.tiempoRespawn <= 0) {
+          b.vivo = true;
+          b.vida = b.vidaMax;
+          b.estado = crearEstado(b.aparicion.x, b.aparicion.y, b.aparicion.z, 0);
+          b.enfriamiento = 1;
+        }
+      }
+      continue;
+    }
+    const objetivo = { x: estado.x, y: estado.y, z: estado.z, vida: jugador.vida };
+    const decision = pasoBot(b, objetivo, mapa, ARMAS.rifle, FIXED);
+    b.estado = paso(b.estado, decision.input, mapa, FIXED);
+    if (b.estado.y < -10) {
+      b.estado = crearEstado(b.aparicion.x, b.aparicion.y, b.aparicion.z, 0);
+    }
+    if (decision.disparo) {
+      const d = direccionDesdeAngulos(decision.disparo.yaw, decision.disparo.pitch);
+      const armaBot = { ...ARMAS.rifle, dano: ARMAS.rifle.dano * b.danoFactor };
+      proyectiles.push(
+        crearProyectil(
+          decision.disparo.x + d.x * 0.5,
+          decision.disparo.y + d.y * 0.5,
+          decision.disparo.z + d.z * 0.5,
+          d,
+          armaBot,
+          b.id
+        )
+      );
+      combate.disparo(
+        decision.disparo.x + d.x * 0.5,
+        decision.disparo.y + d.y * 0.5,
+        decision.disparo.z + d.z * 0.5,
+        0xff9b5a
+      );
+      const dist = Math.hypot(
+        decision.disparo.x - estado.x,
+        decision.disparo.y - (estado.y + 1.2),
+        decision.disparo.z - estado.z
+      );
+      audio.disparo(Math.max(0.1, 0.5 - dist * 0.014));
+    }
+  }
+
+  // Proyectiles contra el mundo y contra las entidades.
+  const objetivos = [
+    {
+      id: 'jugador',
+      x: estado.x,
+      y: estado.y,
+      z: estado.z,
+      altura: 1.7,
+      vivo: jugador.vida > 0 && jugador.invulnerable <= 0,
+    },
+    ...bots.filter((b) => b.vivo).map((b) => ({
+      id: b.id,
+      x: b.estado.x,
+      y: b.estado.y,
+      z: b.estado.z,
+      altura: 1.7,
+      vivo: true,
+    })),
+  ];
+  const resultado = avanzarProyectiles(proyectiles, { cajas: mapa.cajas, objetivos }, FIXED);
+  proyectiles = resultado.proyectiles;
+
+  for (const golpe of resultado.golpes) {
+    combate.impacto(golpe.x, golpe.y, golpe.z);
+    if (golpe.tipo === 'entidad' && (golpe.dueno === 'jugador' || String(golpe.dueno) === String(sala?.id))) hud.marcarGolpe();
+    if (golpe.tipo !== 'entidad') continue;
+    if (golpe.id === 'jugador') {
+      jugador.vida = Math.max(0, jugador.vida - golpe.dano);
+      hud.ponerVida(jugador.vida, jugador.vidaMax);
+      if (jugador.vida <= 0) {
+        derribado();
+        return;
+      }
+    } else {
+      const bot = bots.find((b) => b.id === golpe.id);
+      if (bot && bot.vivo) {
+        bot.vida -= golpe.dano;
+        if (bot.vida <= 0) alMorirBot(bot);
+      }
+    }
+  }
+
+  // Reglas de la misión.
+  const evento = pasoMision(estado, mision, FIXED, { bots, jugador });
+  if (evento === 'derrota') {
+    completar();
+    return;
+  }
+  if (evento === 'respawn') {
+    if (mision.tipo === 'puntos') {
+      const cfg = CAMPANA[indiceMision];
+      vista.control.yaw = cfg.aparicion.yaw;
+      vista.control.pitch = 0;
+      jugador.invulnerable = PROTECCION;
+      hud.avisar(`Te has caído · el rival suma (${mision.puntosRival})`, 1800);
+    } else {
+      hud.avisar('Te has caído. Vuelves al último punto.');
+    }
+  }
+  if (mision.completa) {
+    completar();
+    return;
+  }
+  if (mision.tipo === 'puntos') hud.ponerMarcador(mision.puntosJugador, mision.puntosRival);
+}
+
+function pasoLogicaRed() {
+  const propio = estadoPropioRed();
+  const puedeJugar = redCuentaAtras <= 0 && (!propio || propio.vivo);
+  if (puedeJugar) {
+    estado = paso(estado, leerInput(), mapa, FIXED);
+    if (ratonAbajo && vista.control.bloqueado) disparoPendiente = true;
+    if (disparoPendiente && !emote) {
+      dispararJugadorRed();
+      disparoPendiente = false;
+    }
+    if (estado.y < -12) {
+      renacerPropio(propio?.aparicion ?? 0);
+    }
+  } else {
+    disparoPendiente = false;
+  }
+  enfriamientoDisparo = Math.max(0, enfriamientoDisparo - FIXED);
+
+  // Las balas visuales solo chocan con el mundo. El daño lo decide el host.
+  const resultado = avanzarProyectiles(proyectiles, { cajas: mapa.cajas, objetivos: [] }, FIXED);
+  proyectiles = resultado.proyectiles;
+  for (const golpe of resultado.golpes) combate.impacto(golpe.x, golpe.y, golpe.z);
+
+  redAcumulador += FIXED;
+  if (redAcumulador >= 1 / 15) {
+    redAcumulador = 0;
+    if (sala) {
+      sala.mover({
+        x: estado.x,
+        y: estado.y,
+        z: estado.z,
+        vx: estado.vx,
+        vy: estado.vy,
+        vz: estado.vz,
+        yaw: vista.control.yaw,
+        gesto: emote,
+      });
+    }
+  }
+
+  if (sala?.esAnfitrion) pasoPartidaHost();
+}
+
+function bucle() {
+  const dt = Math.min(reloj.getDelta(), 0.1);
+  tiempo += dt;
+
+  const enMenu = !jugando && ['titulo', 'menu', 'multijugador', 'sala'].includes(pantalla);
+  audio.musicaMenu(enMenu);
+  actualizarEmote(dt);
+  apuntando = jugando && ratonDerechoAbajo && vista.control.bloqueado && !emote;
+  hud.ponerMira(apuntando);
+
+  if (jugando) {
+    if (modo === 'red') {
+      if (redCuentaAtras > 0) {
+        redCuentaAtras -= dt;
+        if (redCuentaAtras > 0.35) hud.ponerCuentaAtras(String(Math.ceil(redCuentaAtras - 0.35)));
+        else if (redCuentaAtras > 0) hud.ponerCuentaAtras('¡YA!');
+        if (redCuentaAtras <= 0) {
+          hud.ocultarCuentaAtras();
+          if (sala?.esAnfitrion && partidaRed && partidaRed.estado === 'espera') {
+            iniciarPartidaRed(partidaRed, Date.now());
+            const snapshot = serializarPartidaRed(partidaRed);
+            snapshotRed = snapshot;
+            sala.enviarPartida(snapshot);
+          }
+        }
+      }
+
+      acumulador += dt;
+      let pasos = 0;
+      while (acumulador >= FIXED && pasos < 16 && jugando) {
+        pasoLogicaRed();
+        acumulador -= FIXED;
+        pasos += 1;
+      }
+      if (partidaRed) tiempoSala = partidaRed.tiempo;
+      else if (snapshotRed) tiempoSala = snapshotRed.tiempo;
+      hud.actualizarTiempo(tiempoSala);
+      hud.ponerRatonVisible(!vista.control.bloqueado);
+    } else if (cuentaAtras > 0) {
+      cuentaAtras -= dt;
+      if (cuentaAtras > 0.35) hud.ponerCuentaAtras(String(Math.ceil(cuentaAtras - 0.35)));
+      else if (cuentaAtras > 0) hud.ponerCuentaAtras('¡YA!');
+      if (cuentaAtras <= 0) hud.ocultarCuentaAtras();
+    } else {
+      acumulador += dt;
+      let pasos = 0;
+      while (acumulador >= FIXED && pasos < 16 && jugando) {
+        pasoLogica(FIXED);
+        acumulador -= FIXED;
+        pasos += 1;
+      }
+    }
+
+    if (modo !== 'red' && mision) {
+      if (mision.tipo === 'sobrevivir') {
+        const quedan = Math.max(0, Math.ceil(mision.duracion - mision.tiempo));
+        hud.ponerObjetivo(`${MISIONES[CAMPANA[indiceMision].id].objetivo} · quedan ${quedan} s`);
+      }
+      hud.actualizarTiempo(mision.tiempo);
+      hud.ponerRatonVisible(!vista.control.bloqueado);
+    }
+  } else {
+    acumulador = 0;
+    hud.ponerRatonVisible(false);
+  }
+
+  if (estado) {
+    if (estado.deslizando && !estabaDeslizando) audio.deslizarse();
+    if (estado.enPared && !estabaEnPared) audio.pared();
+    estabaDeslizando = !!estado.deslizando;
+    estabaEnPared = !!estado.enPared;
+  }
+
+  const alturaOjo = estado && estado.deslizando ? 0.62 : 1.52;
+  ojoSuave += (alturaOjo - ojoSuave) * Math.min(1, dt * 14);
+  const enTitulo = enMenu && pantalla === 'titulo';
+
+  if (avatarJugador) {
+    if (emote && estado && !enMenu) {
+      avatarJugador.visible = true;
+      avatarJugador.position.set(estado.x, estado.y, estado.z);
+      avatarJugador.rotation.y = vista.control.yaw + Math.PI;
+      animarRobot(avatarJugador, dt, 0, emote);
+    } else {
+      avatarJugador.visible = false;
+    }
+  }
+
+  if (enTitulo) {
+    // Cámara de presentación: la vitrina del título se ve detrás del menú.
+    const vaiven = Math.sin(tiempo * 0.16) * 0.9;
+    camara.position.set(-1.5 + vaiven, 3.25 + Math.sin(tiempo * 0.23) * 0.12, 19);
+    camara.lookAt(0.5 + vaiven * 0.2, 4.05, 12);
+  } else if (enMenu) {
+    // Vista general de la arena para el resto de menús.
+    const ang = tiempo * 0.07;
+    camara.position.set(Math.sin(ang) * 4.5, 8.6, 33);
+    camara.lookAt(0, 4.2, -6);
+  } else if (emote && estado) {
+    // Tercera persona en tres cuartos desde delante para que se vean los gestos.
+    const orbita = emote === 'bailar' ? Math.sin(tiempo * 0.55) * 0.35 : 0;
+    const ang = vista.control.yaw + Math.PI + 0.5 + orbita;
+    camara.position.set(
+      estado.x + Math.sin(ang) * 3.7,
+      estado.y + 2.15,
+      estado.z + Math.cos(ang) * 3.7
+    );
+    camara.lookAt(estado.x, estado.y + 1.3, estado.z);
+  } else if (estado) {
+    camara.position.set(estado.x, estado.y + ojoSuave, estado.z);
+    camara.rotation.set(vista.control.pitch, vista.control.yaw, 0);
+  }
+
+  const fovObjetivo = apuntando ? 58 : 76;
+  if (Math.abs(camara.fov - fovObjetivo) > 0.02) {
+    camara.fov += (fovObjetivo - camara.fov) * Math.min(1, dt * 12);
+    camara.updateProjectionMatrix();
+  }
+
+  actualizar(dt, { vitrinaVisible: enTitulo, enMenu });
+  actualizarRemotos(dt);
+  combate.actualizar({
+    bots: modo === 'red' ? remotos : bots,
+    proyectiles,
+    dt,
+    duenoLocal: modo === 'red' ? sala?.id : 'jugador',
+  });
+
+  const armaVisible = jugando && jugador.vida > 0 && (modo !== 'red' || redPropioVivo) && !emote;
+  arma.mostrar(armaVisible);
+  arma.actualizar(dt, {
+    velocidad: estado ? Math.hypot(estado.vx, estado.vz) : 0,
+    enSuelo: estado ? estado.enSuelo : true,
+    apuntando,
+  });
+
+  const metricas = pixel.render(escena, camara);
+  arma.render(renderer);
+
+  frames += 1;
+  acumMs += dt * 1000;
+  if (acumMs >= 500) {
+    const velocidad = estado ? Math.hypot(estado.vx, estado.vz) : 0;
+    const sitio = !estado
+      ? '—'
+      : estado.deslizando
+        ? 'slide'
+        : estado.enPared
+          ? 'pared'
+          : estado.enSuelo
+            ? 'suelo'
+            : 'aire';
+    f3.poner('fps', (frames * 1000 / acumMs).toFixed(0));
+    f3.poner('ms', (acumMs / frames).toFixed(1) + ' ms');
+    f3.poner('llamadas', metricas.llamadas);
+    f3.poner('triangulos', metricas.triangulos.toLocaleString('es'));
+    f3.poner('vel', velocidad.toFixed(1) + ' m/s');
+    f3.poner('sitio', sitio);
+    f3.poner('vida', `${jugador.vida}/${jugador.vidaMax}`);
+    f3.poner('bots', modo === 'red' ? remotos.length : bots.filter((b) => b.vivo).length);
+    const redYo = modo === 'red' ? estadoPropioRed() : null;
+    f3.poner(
+      'puntos',
+      modo === 'red'
+        ? `${redYo?.puntos ?? 0} / ${snapshotRed?.limite ?? LIMITE_RED}`
+        : mision && mision.tipo === 'puntos'
+          ? `${mision.puntosJugador} — ${mision.puntosRival}`
+          : '—'
+    );
+    f3.poner(
+      'mision',
+      modo === 'red'
+        ? `sala ${sala ? sala.codigo : '—'}`
+        : mision
+          ? mision.completa
+            ? 'completada'
+            : formatearTiempo(mision.tiempo)
+          : '—'
+    );
+    f3.poner('tick', modo === 'red' ? '15 Hz' : '—');
+    f3.poner('rtt', modo === 'red' ? 'local' : '—');
+    f3.poner('buffer', modo === 'red' ? `${remotos.length} remoto(s)` : '—');
+    f3.poner('anfitrion', modo === 'red' && sala ? sala.anfitrion.nombre : '—');
+    f3.poner('red', modo === 'red' && sala ? (sala.esAnfitrion ? 'host' : 'cliente') : '—');
+    f3.poner(
+      'partida',
+      modo === 'red' ? (snapshotRed?.estado ?? partidaRed?.estado ?? '—') : '—'
+    );
+    frames = 0;
+    acumMs = 0;
+  }
+
+  if (!window.__listo) window.__listo = true;
+  requestAnimationFrame(bucle);
+}
+
+const menu = crearMenu({
+  alJugar: mostrarPrincipal,
+  alCampana: iniciarCampana,
+  alMultijugador: abrirMultijugador,
+  alCrear: crearSalaCon,
+  alUnirse: unirseSalaCon,
+  alEntrarArena: empezarPartidaRed,
+  alSalirSala: salirDeSala,
+});
+
+prepararFondo();
+requestAnimationFrame(bucle);
+
+// --- API de depuración (la usan tools/captura.mjs y tools/humo-navegador.mjs) ---
+window.juego = {
+  get estado() { return estado; },
+  get mision() { return mision; },
+  get bots() { return bots; },
+  get proyectiles() { return proyectiles; },
+  get jugador() { return jugador; },
+  get misionActual() { return indiceMision; },
+  get enPrologo() { return enPrologo; },
+  get cuentaAtras() { return cuentaAtras; },
+  get lucesBajas() { return lucesBajas; },
+  get pantalla() { return pantalla; },
+  get modo() { return modo; },
+  get enSala() { return !!sala; },
+  get codigoSala() { return sala ? sala.codigo : null; },
+  get jugadoresRed() { return sala ? sala.jugadores : []; },
+  get yoRed() { return sala ? sala.yo : null; },
+  get anfitrionRed() { return sala ? sala.anfitrion.nombre : null; },
+  get remotosRed() { return remotos.length; },
+  get partidaRed() { return partidaRed ? serializarPartidaRed(partidaRed) : null; },
+  get snapshotRed() { return snapshotRed; },
+  get esAnfitrionRed() { return !!sala?.esAnfitrion; },
+  get cuentaAtrasRed() { return redCuentaAtras; },
+  get ranking() { return rankingLocal.leer(); },
+  get audio() { return audio; },
+  get apuntando() { return apuntando; },
+  get emote() { return emote; },
+  get fov() { return camara.fov; },
+  get avatarVisible() { return !!avatarJugador?.visible; },
+  configurarSupabase(config) {
+    return configurarSupabase(config);
+  },
+  get menuVisible() { return !document.querySelector('.menu').classList.contains('oculto'); },
+  cerrarBriefing() {
+    if (!mision) {
+      iniciarCampana();
+      return;
+    }
+    if (enPrologo) cargarMision(0);
+    hud.ocultarBriefing();
+    empezar();
+  },
+  volverAlMenu() {
+    volverAlMenu();
+  },
+  irACampana() {
+    iniciarCampana();
+  },
+  irAMultijugador() {
+    abrirMultijugador();
+  },
+  crearSala(codigo = null) {
+    if (codigo) conectarSala(normalizarCodigo(codigo), menu.nombre);
+    else crearSalaCon(menu.nombre);
+  },
+  unirseSala(codigo) {
+    unirseSalaCon(menu.nombre, codigo);
+  },
+  entrarArena() {
+    if (!sala) return;
+    if (!partidaRed && sala.esAnfitrion) {
+      partidaRed = crearPartidaRed({
+        limite: LIMITE_RED,
+        jugadores: [sala.yo, ...sala.jugadores],
+        ahora: Date.now(),
+      });
+    }
+    entrarArenaRed();
+  },
+  iniciarPartidaRed() {
+    empezarPartidaRed();
+  },
+  saltarCuentaAtrasRed() {
+    redCuentaAtras = 0;
+    hud.ocultarCuentaAtras();
+    if (sala?.esAnfitrion && partidaRed && partidaRed.estado === 'espera') {
+      iniciarPartidaRed(partidaRed, Date.now());
+      const snapshot = serializarPartidaRed(partidaRed);
+      snapshotRed = snapshot;
+      sala.enviarPartida(snapshot);
+    }
+  },
+  volverAlVestibuloRed() {
+    volverAlVestibuloRed();
+  },
+  anotarPuntosRed(n = 1) {
+    if (!sala?.esAnfitrion || !partidaRed || partidaRed.estado !== 'jugando') return;
+    const yo = partidaRed.jugadores[sala.id];
+    if (!yo) return;
+    yo.puntos = Math.min(partidaRed.limite, yo.puntos + Math.max(0, Math.floor(n)));
+    if (yo.puntos >= partidaRed.limite) {
+      partidaRed.estado = 'terminada';
+      partidaRed.ganador = { id: yo.id, nombre: yo.nombre, puntos: yo.puntos };
+      const snapshot = serializarPartidaRed(partidaRed);
+      snapshotRed = snapshot;
+      sala.enviarPartida(snapshot);
+      manejarEventoRed({ tipo: 'fin' });
+    } else {
+      const snapshot = serializarPartidaRed(partidaRed);
+      snapshotRed = snapshot;
+      sala.enviarPartida(snapshot);
+      actualizarHudRed(snapshot);
+    }
+  },
+  salirDeSala() {
+    salirDeSala();
+  },
+  saltarCuentaAtras() {
+    cuentaAtras = 0;
+    hud.ocultarCuentaAtras();
+  },
+  disparar() {
+    disparoPendiente = true;
+  },
+  anotarPuntos(n = 1) {
+    if (!mision || mision.tipo !== 'puntos') return;
+    mision.puntosJugador = Math.min(mision.limite, mision.puntosJugador + n);
+    hud.ponerMarcador(mision.puntosJugador, mision.puntosRival);
+  },
+  anotarRival(n = 1) {
+    if (!mision || mision.tipo !== 'puntos') return;
+    mision.puntosRival = Math.min(mision.limite, mision.puntosRival + n);
+    hud.ponerMarcador(mision.puntosJugador, mision.puntosRival);
+  },
+  irAMision(indice) {
+    cargarMision(indice);
+    hud.ocultarBriefing();
+    empezar();
+    cuentaAtras = 0;
+    hud.ocultarCuentaAtras();
+  },
+  reiniciarMision() {
+    cargarMision(indiceMision);
+  },
+  saltarA(x, y, z, yaw, pitch) {
+    estado.x = x;
+    estado.y = y;
+    estado.z = z;
+    estado.vx = 0;
+    estado.vy = 0;
+    estado.vz = 0;
+    if (typeof yaw === 'number') vista.control.yaw = yaw;
+    if (typeof pitch === 'number') vista.control.pitch = pitch;
+  },
+};

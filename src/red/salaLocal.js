@@ -1,0 +1,210 @@
+// Sala multijugador local: BroadcastChannel entre pestañas del mismo navegador.
+// La interfaz es la que usará Supabase Realtime en la sesión 6/7:
+// entrar / mover / irALaArena / disparar / enviarPartida / salir.
+import { crearListaJugadores, normalizarCodigo, validarCodigo } from '../logic/salas.js';
+
+const PREFIJO = 'vatio:sala:';
+
+function nuevoId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return `j${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
+}
+
+export function crearSalaLocal({ codigo, nombre, alCambiar = null, alEvento = null }) {
+  const codigoLimpio = normalizarCodigo(codigo);
+  if (!validarCodigo(codigoLimpio)) throw new Error('Código de sala no válido');
+
+  const id = nuevoId();
+  const desde = Date.now();
+  const lista = crearListaJugadores();
+  const canal = new BroadcastChannel(PREFIJO + codigoLimpio);
+
+  let nombreActual = String(nombre || 'UNIDAD').trim() || 'UNIDAD';
+  let enArena = false;
+  let cerrada = false;
+  let ultimaPartida = null;
+  let posicion = { x: 0, y: 0.02, z: 22, vx: 0, vy: 0, vz: 0, yaw: 0 };
+
+  function enviar(tipo, extra = {}) {
+    if (cerrada) return;
+    canal.postMessage({
+      tipo,
+      id,
+      nombre: nombreActual,
+      desde,
+      enArena,
+      pos: posicion,
+      ...extra,
+    });
+  }
+
+  function anfitrion() {
+    const todos = ordenar([{ id, nombre: nombreActual, desde }]);
+    return todos[0];
+  }
+
+  function ordenar(todos) {
+    return [...todos, ...lista.listar()].sort(
+      (a, b) => a.desde - b.desde || String(a.id).localeCompare(String(b.id))
+    );
+  }
+
+  function notificar() {
+    if (!alCambiar || cerrada) return;
+    alCambiar({
+      jugadores: lista.listar(),
+      anfitrion: anfitrion(),
+      esAnfitrion: anfitrion()?.id === id,
+    });
+  }
+
+  function esDelAnfitrion(datos) {
+    return datos.id === anfitrion()?.id;
+  }
+
+  function recibir(evento) {
+    const datos = evento.data;
+    if (!datos || datos.id === id || !datos.tipo) return;
+
+    if (datos.tipo === 'adios') {
+      if (lista.quitar(datos.id)) notificar();
+      return;
+    }
+
+    if (datos.tipo === 'hola' || datos.tipo === 'estado') {
+      if (!datos.pos) return;
+      const previo = lista.obtener(datos.id);
+      const eraNuevo = !previo;
+      lista.tocar(
+        {
+          id: datos.id,
+          nombre: datos.nombre,
+          desde: datos.desde,
+          enArena: !!datos.enArena,
+          pos: datos.pos,
+        },
+        Date.now()
+      );
+
+      // Al recibir un saludo se responde para que el recién llegado nos vea.
+      if (datos.tipo === 'hola' && eraNuevo) enviar('hola');
+
+      const cambioVisible =
+        eraNuevo || previo.enArena !== !!datos.enArena || previo.nombre !== datos.nombre;
+      if (cambioVisible) notificar();
+      return;
+    }
+
+    if (datos.tipo === 'empezar') {
+      if (!esDelAnfitrion(datos)) return;
+      if (alEvento) alEvento(datos);
+      return;
+    }
+
+    if (datos.tipo === 'partida') {
+      if (!esDelAnfitrion(datos)) return;
+      ultimaPartida = datos.snapshot ?? null;
+      if (alEvento) alEvento(datos);
+      return;
+    }
+
+    if (datos.tipo === 'tiro' || datos.tipo === 'evento') {
+      if (!esDelAnfitrion(datos)) return;
+      if (alEvento) alEvento(datos);
+      return;
+    }
+
+    if (datos.tipo === 'disparo') {
+      if (alEvento) alEvento(datos);
+    }
+  }
+
+  function salir() {
+    if (cerrada) return;
+    enviar('adios');
+    cerrada = true;
+    clearInterval(latido);
+    clearInterval(limpieza);
+    canal.close();
+    if (typeof window !== 'undefined') window.removeEventListener('pagehide', alSalirPagina);
+  }
+
+  function alSalirPagina() {
+    salir();
+  }
+
+  canal.onmessage = recibir;
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', alSalirPagina);
+
+  const latido = setInterval(() => enviar('estado'), 250);
+  const limpieza = setInterval(() => {
+    if (lista.purgar(Date.now()) > 0) notificar();
+  }, 1000);
+
+  return {
+    id,
+    nombre: nombreActual,
+    codigo: codigoLimpio,
+    entrar() {
+      enviar('hola');
+      notificar();
+    },
+    mover(nueva) {
+      posicion = {
+        x: nueva.x,
+        y: nueva.y,
+        z: nueva.z,
+        vx: nueva.vx ?? 0,
+        vy: nueva.vy ?? 0,
+        vz: nueva.vz ?? 0,
+        yaw: nueva.yaw ?? 0,
+        gesto: nueva.gesto ?? null,
+      };
+      enviar('estado');
+    },
+    irALaArena() {
+      enArena = true;
+      enviar('estado');
+      notificar();
+    },
+    volverAlVestibulo() {
+      enArena = false;
+      enviar('estado');
+      notificar();
+    },
+    iniciarPartida({ limite = 10, inicio = Date.now() + 3350 } = {}) {
+      enviar('empezar', { limite, inicio });
+    },
+    enviarDisparo(disparo) {
+      enviar('disparo', { disparo });
+    },
+    enviarTiro(tiro) {
+      enviar('tiro', { tiro });
+    },
+    enviarPartida(snapshot) {
+      enviar('partida', { snapshot });
+    },
+    enviarEvento(evento) {
+      enviar('evento', { evento });
+    },
+    get enArena() {
+      return enArena;
+    },
+    get jugadores() {
+      return lista.listar();
+    },
+    get anfitrion() {
+      return anfitrion();
+    },
+    get esAnfitrion() {
+      return !cerrada && anfitrion()?.id === id;
+    },
+    get ultimaPartida() {
+      return ultimaPartida;
+    },
+    get yo() {
+      return { id, nombre: nombreActual, desde, enArena };
+    },
+    salir,
+  };
+}

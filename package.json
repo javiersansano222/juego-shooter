@@ -1,0 +1,21 @@
+{
+  "name": "vatio",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "description": "Vatio (título provisional) — FPS arena con wall-run. Campaña completa y multijugador local con ranking (sesión 6 de 8).",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "captura": "node tools/captura.mjs",
+    "pruebas": "node tools/prueba-movimiento.mjs && node tools/prueba-combate.mjs && node tools/prueba-salas.mjs && node tools/prueba-red.mjs",
+    "humo": "node tools/humo-navegador.mjs",
+    "simular": "node tools/simular.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^25.19.0",
+    "three": "^0.187.0",
+    "vite": "^8.4.0"
+  }
+}

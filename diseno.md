@@ -1,0 +1,152 @@
+# VATIO — diseño en una página
+
+**Título provisional.** Versión 0.6.0 · sesión 6 de 8.
+*Un juego pequeño que se acaba, porque lo que queda fuera se decide el primer día.*
+
+**Regla central:** *Eliminación a N puntos — cada baja suma un punto, primero a N gana la partida. El movimiento es el arma.*
+
+---
+
+## Lo que entra (filtro de alcance)
+
+- **Movimiento:** doble salto, wall-run, slide — como lógica pura, testeable sin navegador.
+- **1 arena vertical**, hecha para el wall-run (paredes largas; el diseño se justifica por la historia).
+- **1 arma con proyectiles** (rifle; el diseño admitía 2-3, se recortó a una para llegar a 1.0 sin romper el alcance).
+- **1-7 bots** con steering y puntería errática.
+- **Historia:** prólogo + 5 misiones + epílogo, **un jugador contra bots**, con briefings de texto. La historia es la puerta de entrada al juego.
+- **Multijugador:** sala de código de 4 letras, host autoritativo (15 Hz input / 5 Hz estado / interpolación 100 ms), herencia de anfitrión, ranking local y adaptador de BD con RLS preparado.
+- **Arena neón ilustrada:** low-poly con colores saturados, cielo con degradado, planeta anillado, ciudad lejana, carteles, cristales flotantes y rejilla de energía. Render a resolución completa con antialias, tonemapping, sombras suaves y viñeta. Armas y balas visibles (trazadoras cian propias / naranjas rivales), mira al apuntar y gestos/bailes en tercera persona.
+- **Menú, cuenta atrás, marcador, pantalla final, ajustes, sonido.**
+
+## Lo que queda fuera (y sigue fuera)
+
+- ❌ **Gancho (grapple)** — doble salto + wall-run + slide ya dan la firma.
+- ❌ **Titan como sistema** con rodeo y arsenal (revisión en sesión 7 solo si sobra margen).
+- ❌ Grunts con IA táctica, segunda arena, más de 3 armas, clases, desbloqueos.
+- ❌ Ramas de diálogo, cutscenes 3D, voces grabadas, más de 5 misiones, misiones en red.
+- ❌ Controles táctiles (sí gamepad si sobra tiempo).
+- ❌ Lag compensation de hitscan.
+- Si algo de esta lista llama durante el desarrollo, se decide en el postmortem, no en caliente.
+
+---
+
+## La historia
+
+**Premisa.** En la frontera del mundo de Chispa hay estaciones de recarga que pagan energía a quien gana sus torneos. Tu robot lleva 400 ciclos sin corriente; la Estación Relámpago le ofrece una última oportunidad: cinco duelos, y si los gana, batería para un año. El torneo *es* la regla central: cada baja suma energía.
+
+**Personajes**
+
+- **Centinela** — la voz de la estación. Guía, fría, humor seco. Habla en los briefings.
+- **Trueno** — el rival fijo. Aparece en la misión 3, se inscribe en la 5 y cierra el arco.
+- **Estación Relámpago** — mensajes de sistema ambientales (avisos, errores, chicha de fondo).
+
+**Prólogo** *(pantalla de inicio, antes de la misión 1)*
+
+> **ESTACIÓN RELÁMPAGO — REGISTRO DE ENERGÍA**
+> Unidad sin corriente detectada. Última recarga: hace 400 ciclos.
+> Oferta única: cinco duelos. Ganas energía. Pierdes, y quedas como estás.
+> — ¿Entrás o mirás?
+
+**Misión 1 — *Despierta*** · objetivo `alcanzar` la zona de recarga · enseña: doble salto, wall-run, slide
+
+> **CENTINELA:** El suelo está cargado, pero no te alcanza. Corre, salta dos veces, pégate a las paredes y baja deslizándote. La zona de recarga está arriba. Arriba, no al lado.
+
+**Misión 2 — *Primer contacto*** · objetivo `eliminar` a 1 bot · enseña: disparar
+
+> **CENTINELA:** Unidad de prueba enviada. Dispara: las balas tardan, así que adivina dónde va a estar. Primera baja, un punto. Así se gana el torneo.
+
+**Misión 3 — *El rival*** · objetivo `sobrevivir` 45 segundos
+
+> **CENTINELA:** Aparece una unidad con licencia de torneo. No busca puntos. Te busca a ti.
+> **TRUENO:** Vos sos el que lleva 400 ciclos parado. Vení, que te enseño a caer.
+
+**Misión 4 — *El torneo*** · objetivo `puntos`: primero a 10, contra 3 bots
+
+> **CENTINELA:** Torneo oficial. Tres unidades, reglas de siempre: cada baja, un punto, primero a diez. Trueno no está inscrito. Todavía.
+
+**Misión 5 — *La final*** · objetivo `puntos`: primero a 15, Trueno + 2 bots · modificador: empiezas 0–3 y luces bajas
+
+> **CENTINELA:** Trueno se inscribió al final. Ventaja de tres puntos por haber llegado antes. Y sí, él pidió la arena con las luces bajas.
+> **TRUENO:** Tres puntos de ventaja. Si los remontás, la corriente es tuya.
+
+**Epílogo** *(tras la misión 5)*
+
+> **ESTACIÓN RELÁMPAGO — CARGA COMPLETA**
+> Unidad con corriente. Torneo cerrado.
+> Trueno no volvió a inscribirse.
+> — Recarga aplicada. Hasta la próxima, campeón.
+
+*La historia es un jugador contra bots. El online es eliminación a N puntos, sin misiones ni briefings en red.*
+
+---
+
+## Arquitectura
+
+```
+src/
+  logic/       SIN three, SIN DOM, SIN red (regla 2)
+    movimiento.js   mover(estado, input, mapa) → estado     ← wall-run aquí
+    proyectiles.js  avanzarBalas(estado, dt) → golpes
+    bots.js         pasoBot(bot, jugador, mapa, arma, dt) → input/disparo
+    mision.js       objetivos, puntos, respawn y fin de misión
+    salas.js        códigos, nombres y lista de jugadores
+    partidaRed.js   host autoritativo, validación de disparos, herencia
+    ranking.js      entradas y orden del ranking
+  historia/    guion.js — misiones, briefings, líneas (dato, no lógica)
+  audio/       audio.js — música y efectos procedurales con Web Audio
+  render/      escena, cámara, pixel (render directo), robot, arma, combate, texturas
+  red/         salaLocal.js (BroadcastChannel), rankingLocal.js y rankingSupabase.js
+  ui/          menú, HUD, panel F3 y briefings
+tools/
+  captura.mjs        captura sin pantalla → PNG para que el agente "mire"
+  humo-navegador.mjs campaña completa + dos pestañas jugando en red
+  simular.mjs        partidas enteras headless: balance antes/después de cada cambio
+```
+
+El personaje colisiona con AABB puros dentro de `logic/`; no se añadió un motor
+de física aparte. `three` solo se usa en `render/` y en el bucle de `main.js`.
+
+## La red, en cuatro líneas
+
+1. **Cada jugador** simula su robot y envía posición + input **15 veces por segundo**.
+2. **El anfitrión** (el más antiguo de la sala) ejecuta reglas y proyectiles y envía estado **5 veces por segundo**. Si se va, hereda el siguiente.
+3. **Los demás robots** se pintan interpolados, **100 ms en el pasado**. Los disparos viajan como eventos validados por el host.
+4. **Al acabar**, cada jugador apunta su resultado en la base de datos; las políticas impiden escribir el de otro.
+
+## Las 8 sesiones
+
+| # | Sesión | Entregable |
+|---|---|---|
+| 1 | **Diseño + historia + escena** | Esta página con el guion completo, escena base, panel F3 y captura sin pantalla |
+| 2 | **El movimiento** | Doble salto + wall-run + slide. **Misión 1 jugable con su briefing** |
+| 3 | **Armas, bots y misiones** | Proyectiles, bots de steering, misiones 2 y 3 con sus briefings |
+| 4 | **Hito 1: la historia se puede terminar** | Misiones 4 y 5, prólogo y epílogo, cuenta atrás, marcador, pantalla final. Balance con `simular.js` |
+| 5 | **Multijugador I** | «Crear sala» de 4 letras, todos se ven moverse |
+| 6 | **Multijugador II** ✅ | Vestíbulo, partidas completas en red, disparos validados, herencia de anfitrión, ranking local + SQL con RLS listo. **Rediseño visual:** arena neón, robots, arma en primera persona y balas visibles. **Ampliación:** música procedural, mira con clic derecho, slide con Q y gestos/bailes |
+| 7 | **Juego completo** | Estados, ajustes, ayuda y acabado de briefings |
+| 8 | **Release y defensa** | 1.0 publicada con documentación |
+
+## La presentación
+
+La primera versión pintaba a 180p con `NearestFilter`. El efecto buscaba pixel art, pero en la práctica
+ocultaba las armas y las balas y dejaba la arena sin color. La presentación se rehízo sin tocar reglas ni red:
+
+- **Escena:** atardecer espacial con cielo degradado, estrellas, planeta anillado, ciudad lejana, rejilla de
+  energía, neones, carteles y haces de luz. La pantalla de título añade una vitrina con el robot protagonista.
+- **Avatares:** robots low-poly reutilizables, con visor encendido, anillo en los pies, arma y placa de nombre.
+- **Primera persona:** rifle con manos, mira, retroceso, balanceo y fogonazo, pintado en una escena superpuesta.
+- **Balas:** núcleo blanco, halo, cola y trazadora; cian para el jugador y naranja para los rivales. Chispas al impactar.
+- **Interfaz:** HUD y menús translúcidos con la misma paleta cian/naranja, sin pixelar el texto.
+- **Render:** resolución completa, antialias, `ACESFilmicToneMapping` y sombras suaves, con la exposición
+  y las luces bajadas para que el neón no deslumbre.
+- **Audio procedural:** música de menú y efectos de disparo, slide y pared sintetizados con Web Audio
+  (sin archivos). Arranca tras el primer gesto del usuario, como exige el navegador.
+
+## Las reglas del proyecto
+
+1. **Diseño en una página, con filtro de alcance.** Mínimo jugable, versión 1.0 y fuera.
+2. **Reglas como lógica pura, testeable sin navegador.** Sin three, sin DOM, sin red.
+3. **Herramientas para que el agente vea.** Captura sin pantalla, panel F3 (oculto hasta pulsar F3) y `juego.saltarA()`: "creo que funciona" → "mira".
+4. **Medir antes de tocar el balance.** Simular partidas enteras y contar bajas, rachas y diferencias, antes y después de cada cambio.
+
+**Si se empezara otra vez:** (1) el anfitrión y los mensajes dibujados en la sesión 1 aunque no se programen hasta la 5; (2) la prueba de dos navegadores el mismo día que el primer mensaje por la red; (3) el panel F3 desde la primera escena — *hecho, está en esta sesión*.
