@@ -2,6 +2,7 @@
 // Lógica pura (sin three, sin DOM, sin red) para que el anfitrión y las
 // pruebas de node ejecuten exactamente las mismas reglas.
 import { ARMAS, crearProyectil, avanzarProyectiles } from './proyectiles.js';
+import { APARICIONES_RED } from '../mundo/ciudad.js';
 
 export const LIMITE_RED = 10;
 export const VIDA_RED = 100;
@@ -9,18 +10,9 @@ export const REAPARICION_RED = 2.5;
 export const PROTECCION_RED = 1.0;
 export const ALCANCE_ORIGEN_RED = 3;
 
-// La plataforma de inicio mide 14 × 12 m. Estos puntos reparten a los
-// jugadores sin sacarlos del suelo ni meterlos en una pared.
-export const APARICIONES_RED = [
-  { x: 0, y: 0.02, z: 22, yaw: 0 },
-  { x: -4, y: 0.02, z: 21, yaw: 0 },
-  { x: 4, y: 0.02, z: 21, yaw: 0 },
-  { x: -4.5, y: 0.02, z: 15, yaw: 0 },
-  { x: 4.5, y: 0.02, z: 15, yaw: 0 },
-  { x: 0, y: 0.02, z: 14, yaw: 0 },
-  { x: -2, y: 0.02, z: 18, yaw: 0 },
-  { x: 2, y: 0.02, z: 18, yaw: 0 },
-];
+// Las apariciones viven en el mapa (mundo/ciudad.js): calles despejadas del
+// Distrito 09, repartidas por los cuatro lados de la plaza central.
+export { APARICIONES_RED };
 
 function crearJugador(id, nombre, indice) {
   return {

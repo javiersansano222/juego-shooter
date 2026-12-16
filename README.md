@@ -1,6 +1,6 @@
 # Vatio (título provisional)
 
-FPS arena 3D con wall-run, en una arena neón de atardecer espacial. Multijugador con salas e historia corta contra bots.
+FPS 3D con wall-run: campaña en una arena neón de atardecer espacial y multijugador en el Distrito 09, una ciudad de calles, azoteas y pasarelas. Incluye salas por código e historia corta contra bots.
 Mundo de Chispa. **8 sesiones, versión 1.0 al final.** Ahora: **0.6.0 — multijugador completo y ranking**.
 
 El diseño completo (qué entra, qué queda fuera y el guion de la historia): **[diseno.md](diseno.md)**.
@@ -76,9 +76,15 @@ node tools/captura.mjs http://localhost:5173/ capturas/loquesea.png
 
 ## Presentación visual
 
-La arena es una estación de neón en un atardecer espacial: cielo con degradado, estrellas, un planeta anillado,
-ciudad lejana, rejilla de energía, haces de luz, carteles y cristales flotantes. Los avatares son robots low-poly
-con visor, anillo en los pies, arma y placa de nombre; el jugador lleva un rifle en primera persona con retroceso,
+La campaña ocurre en una estación de neón en un atardecer espacial: cielo con degradado, estrellas, un planeta
+anillado, ciudad lejana, rejilla de energía, haces de luz, carteles y cristales flotantes.
+
+El multijugador se juega en el **Distrito 09**: cuatro manzanas de edificios alrededor de dos avenidas en cruz,
+una plaza central con un faro holográfico, callejones para wall-run, escalerillas a las azoteas, una pasarela
+elevada, contenedores, coches y farolas. El horizonte lo cierra una silueta de rascacielos con ventanas encendidas.
+
+Los avatares son robots con placas de blindaje, hombreras redondeadas, articulaciones hidráulicas, manos, visor
+encendido, anillo en los pies, fusil y placa de nombre; el jugador lleva un rifle en primera persona con retroceso,
 balanceo, fogonazo y una pose de mira al apuntar.
 
 Las balas se ven: núcleo blanco, halo, cola y una trazadora de energía. Las propias son cian y las rivales
@@ -137,6 +143,7 @@ Reglas de las partidas por puntos:
 
 | Pieza | Valor |
 |---|---|
+| Mapa | Distrito 09 (ciudad, calles en cruz, azoteas y pasarela) |
 | Modo | Todos contra todos |
 | Victoria | Primero a 10 bajas |
 | Vida | 100 por jugador |
@@ -180,7 +187,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - [x] **Sesión 3** — armas con proyectiles, bots de steering, vida y misiones 2 (eliminar) y 3 (sobrevivir) con briefing
 - [x] **Sesión 4** — hito 1: prólogo, misiones 4-5, cuenta atrás, marcador, derrota/epílogo y balance con partidas simuladas
 - [x] **Sesión 5** — título con contexto, menú, crear/unirse a sala por código, vestíbulo y avatares que se mueven entre pestañas
-- [x] **Sesión 6** — multijugador II: partidas a 10 en red, host autoritativo, disparos validados, respawn, herencia de anfitrión, ranking local y adaptador Supabase + SQL con RLS. Incluye el **rediseño visual**: arena neón, robots, arma en primera persona, balas visibles, música procedural, mira y gestos/bailes
+- [x] **Sesión 6** — multijugador II: partidas a 10 en red, host autoritativo, disparos validados, respawn, herencia de anfitrión, ranking local y adaptador Supabase + SQL con RLS. Incluye el **rediseño visual**: arena neón para la campaña, Distrito 09 para el multijugador, robots con blindaje y articulaciones, arma en primera persona, balas visibles, música procedural, mira y gestos/bailes
 - [ ] Sesión 7 — juego completo: estados, ajustes, ayuda y acabado
 - [ ] Sesión 8 — release y defensa (1.0)
 
@@ -188,10 +195,11 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 
 - `capturas/visual-titulo.png` — título con la vitrina del robot y el letrero CHISPA
 - `capturas/visual-menu.png` — menú principal sobre la arena
+- `capturas/visual-ciudad.png` — Distrito 09 visto desde el menú de multijugador
 - `capturas/visual-vestibulo.png` — vestíbulo con el código y la lista de jugadores
 - `capturas/visual-arena.png` — partida de campaña con HUD, arma y trazadoras
 - `capturas/visual-bala.png` — detalle de una bala de energía y su estela
-- `capturas/visual-bot.png` — avatar robot de cerca
+- `capturas/visual-bot.png` — robot del Distrito 09 de cerca, con el visor y el fusil
 - `capturas/visual-emote.png` — gesto de saludo con el avatar en tercera persona
 - `capturas/visual-mira.png` — vista de mira con el arma centrada y el FOV reducido
 - `capturas/sesion-06-titulo.png` — pantalla de título con el contexto

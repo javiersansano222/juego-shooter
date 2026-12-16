@@ -10,6 +10,7 @@ import {
   texturaGlow,
 } from './texturas.js';
 import { crearRobot, animarRobot } from './robot.js';
+import { crearCiudad } from './ciudad.js';
 
 export function crearEscena() {
   const escena = new THREE.Scene();
@@ -18,6 +19,13 @@ export function crearEscena() {
 
   const camara = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.05, 400);
   camara.rotation.order = 'YXZ';
+
+  // Dos entornos conviven en la misma escena: la estación de la campaña y el
+  // Distrito 09 del multijugador. Solo uno está visible a la vez.
+  const grupoArena = new THREE.Group();
+  escena.add(grupoArena);
+  const ciudad = crearCiudad();
+  escena.add(ciudad.grupo);
 
   // --- Cielo ilustrado: degradado de atardecer espacial -------------------
   const cieloMat = new THREE.ShaderMaterial({
@@ -125,10 +133,10 @@ export function crearEscena() {
   anillos.rotation.set(-1.18, 0.18, 0.34);
   planeta.add(anillos);
   planeta.position.set(-105, 78, -205);
-  escena.add(planeta);
+  grupoArena.add(planeta);
 
-  // Silueta de ciudad lejana para llenar el horizonte.
-  const ciudad = new THREE.Group();
+  // Silueta de ciudad lejana para llenar el horizonte de la arena.
+  const ciudadLejana = new THREE.Group();
   for (let i = 0; i < 26; i++) {
     const alto = 8 + Math.random() * 42;
     const ancho = 5 + Math.random() * 12;
@@ -143,7 +151,7 @@ export function crearEscena() {
       })
     );
     torre.position.set(-90 + Math.random() * 180, -20 + alto / 2, -105 - Math.random() * 70);
-    ciudad.add(torre);
+    ciudadLejana.add(torre);
 
     if (i % 3 === 0) {
       const ventana = new THREE.Mesh(
@@ -156,10 +164,10 @@ export function crearEscena() {
         })
       );
       ventana.position.set(torre.position.x, torre.position.y + alto * 0.22, torre.position.z + ancho * 0.42);
-      ciudad.add(ventana);
+      ciudadLejana.add(ventana);
     }
   }
-  escena.add(ciudad);
+  grupoArena.add(ciudadLejana);
 
   // Rejilla de energía en el vacío: referencia de profundidad.
   const suelo = new THREE.Mesh(
@@ -175,11 +183,11 @@ export function crearEscena() {
   );
   suelo.rotation.x = -Math.PI / 2;
   suelo.position.y = -24;
-  escena.add(suelo);
+  grupoArena.add(suelo);
 
   // --- Luces -------------------------------------------------------------
   const cieloLuz = new THREE.HemisphereLight(0xffd8b8, 0x2a1040, 1.0);
-  escena.add(cieloLuz);
+  grupoArena.add(cieloLuz);
 
   const sol = new THREE.DirectionalLight(0xffc48a, 2.5);
   sol.position.set(28, 42, 18);
@@ -191,24 +199,24 @@ export function crearEscena() {
   sol.shadow.camera.bottom = -60;
   sol.shadow.camera.far = 160;
   sol.shadow.bias = -0.0004;
-  escena.add(sol, sol.target);
+  grupoArena.add(sol, sol.target);
   sol.target.position.set(0, 2, -8);
 
   const relleno = new THREE.DirectionalLight(0x58d8ff, 1.15);
   relleno.position.set(-34, 18, -46);
-  escena.add(relleno);
+  grupoArena.add(relleno);
 
   const rim = new THREE.DirectionalLight(0xff5fa2, 0.8);
   rim.position.set(34, 12, 34);
-  escena.add(rim);
+  grupoArena.add(rim);
 
   const contraluz = new THREE.PointLight(0xff9b5a, 34, 55, 1.7);
   contraluz.position.set(0, 12, 2);
-  escena.add(contraluz);
+  grupoArena.add(contraluz);
 
   const luzCian = new THREE.PointLight(0x4de8ff, 40, 60, 1.8);
   luzCian.position.set(-13, 9, -15);
-  escena.add(luzCian);
+  grupoArena.add(luzCian);
 
   // --- Materiales de la arena -------------------------------------------
   const matTapa = new THREE.MeshStandardMaterial({
@@ -243,7 +251,7 @@ export function crearEscena() {
   function cinta(ancho, alto, fondo, material, x, y, z) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(ancho, alto, fondo), material);
     m.position.set(x, y, z);
-    escena.add(m);
+    grupoArena.add(m);
     return m;
   }
 
@@ -263,11 +271,11 @@ export function crearEscena() {
     malla.position.set(cx, cy, cz);
     malla.castShadow = true;
     malla.receiveShadow = true;
-    escena.add(malla);
+    grupoArena.add(malla);
 
     const bordes = new THREE.LineSegments(new THREE.EdgesGeometry(geo), bordesMat);
     bordes.position.copy(malla.position);
-    escena.add(bordes);
+    grupoArena.add(bordes);
 
     if (esPlataforma) {
       const y = caja.max[1] + 0.025;
@@ -300,7 +308,7 @@ export function crearEscena() {
       })
     );
     malla.position.set(x, y, z);
-    escena.add(malla);
+    grupoArena.add(malla);
     return malla;
   }
 
@@ -322,7 +330,7 @@ export function crearEscena() {
     );
     anillo.position.set(0, 8.5 + i * 1.1, -30);
     anillo.rotation.set(Math.PI / 2 + i * 0.18, 0, i * 0.4);
-    escena.add(anillo);
+    grupoArena.add(anillo);
     anillosHolo.push(anillo);
   }
 
@@ -345,7 +353,7 @@ export function crearEscena() {
       })
     );
     haz.position.set(x, 12, z);
-    escena.add(haz);
+    grupoArena.add(haz);
     haces.push(haz);
   }
 
@@ -361,7 +369,7 @@ export function crearEscena() {
     })
   );
   pad.position.set(0, ZONA.min[1] + 0.08, (ZONA.min[2] + ZONA.max[2]) / 2);
-  escena.add(pad);
+  grupoArena.add(pad);
 
   const columna = new THREE.Mesh(
     new THREE.CylinderGeometry(1.3, 1.6, 5.5, 18, 1, true),
@@ -376,7 +384,7 @@ export function crearEscena() {
     })
   );
   columna.position.set(0, ZONA.min[1] + 2.8, (ZONA.min[2] + ZONA.max[2]) / 2);
-  escena.add(columna);
+  grupoArena.add(columna);
 
   const anillo = new THREE.Mesh(
     new THREE.TorusGeometry(1.35, 0.07, 6, 30),
@@ -384,11 +392,11 @@ export function crearEscena() {
   );
   anillo.rotation.x = -Math.PI / 2;
   anillo.position.set(0, ZONA.min[1] + 0.45, (ZONA.min[2] + ZONA.max[2]) / 2);
-  escena.add(anillo);
+  grupoArena.add(anillo);
 
   const luzZona = new THREE.PointLight(0x29e6ff, 45, 24, 1.8);
   luzZona.position.set(0, ZONA.min[1] + 1.4, (ZONA.min[2] + ZONA.max[2]) / 2);
-  escena.add(luzZona);
+  grupoArena.add(luzZona);
 
   // --- Discos de checkpoint ---------------------------------------------
   const discos = CHECKPOINTS.slice(1).map((cp) => {
@@ -409,7 +417,7 @@ export function crearEscena() {
       cp.min[1] + 0.04,
       (cp.min[2] + cp.max[2]) / 2
     );
-    escena.add(disco);
+    grupoArena.add(disco);
     return disco;
   });
 
@@ -482,7 +490,7 @@ export function crearEscena() {
   vitrina.add(rimVitrina);
   vitrina.position.set(2.2, 0, 12.5);
   vitrina.visible = true;
-  escena.add(vitrina);
+  grupoArena.add(vitrina);
 
   // --- Motas de energía flotando ----------------------------------------
   const motasPos = [];
@@ -507,7 +515,7 @@ export function crearEscena() {
       toneMapped: false,
     })
   );
-  escena.add(motas);
+  grupoArena.add(motas);
 
   // --- Cristales flotantes: dan profundidad y color al fondo --------------
   const cristales = [];
@@ -532,14 +540,57 @@ export function crearEscena() {
     malla.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
     const s = 0.45 + Math.random() * 1.4;
     malla.scale.set(s * 0.55, s * 2.1, s * 0.55);
-    escena.add(malla);
+    grupoArena.add(malla);
     cristales.push({ malla, baseY: y, fase: Math.random() * 6.28, giro: 0.12 + Math.random() * 0.24 });
   }
 
-  // --- Animación ---------------------------------------------------------
+  // --- Animación y entornos ---------------------------------------------
   let t = 0;
-  function actualizar(dt, { vitrinaVisible = false, enMenu = false } = {}) {
+  let entornoActivo = 'arena';
+  let lucesBajasActivo = false;
+
+  function aplicarEntorno() {
+    const esCiudad = entornoActivo === 'ciudad';
+    grupoArena.visible = !esCiudad;
+    ciudad.grupo.visible = esCiudad;
+
+    if (esCiudad) {
+      escena.background.setHex(0x0a0c17);
+      escena.fog.color.setHex(0x1b2032);
+      escena.fog.near = 55;
+      escena.fog.far = 235;
+      cieloMat.uniforms.arriba.value.setHex(0x04060f);
+      cieloMat.uniforms.medio.value.setHex(0x222a48);
+      cieloMat.uniforms.abajo.value.setHex(0xc07048);
+      return;
+    }
+
+    escena.background.setHex(lucesBajasActivo ? 0x08040f : 0x130726);
+    escena.fog.color.setHex(lucesBajasActivo ? 0x120720 : 0x2c1248);
+    escena.fog.near = 70;
+    escena.fog.far = 240;
+    cieloMat.uniforms.arriba.value.setHex(lucesBajasActivo ? 0x03020a : 0x0b0620);
+    cieloMat.uniforms.medio.value.setHex(lucesBajasActivo ? 0x180a2a : 0x54205f);
+    cieloMat.uniforms.abajo.value.setHex(lucesBajasActivo ? 0x3a1430 : 0xff7c58);
+    ciudadLejana.visible = !lucesBajasActivo;
+    suelo.material.opacity = lucesBajasActivo ? 0.3 : 0.72;
+  }
+
+  function ponerEntorno(nuevo) {
+    const limpio = nuevo === 'ciudad' ? 'ciudad' : 'arena';
+    if (limpio === entornoActivo) return;
+    entornoActivo = limpio;
+    aplicarEntorno();
+  }
+
+  function actualizar(dt, { vitrinaVisible = false, enMenu = false, entorno = 'arena' } = {}) {
+    ponerEntorno(entorno);
     t += dt;
+
+    if (ciudad.grupo.visible) ciudad.actualizar(dt);
+
+    if (!grupoArena.visible) return;
+
     letreroPrincipal.visible = !enMenu;
     const pulso = 0.5 + 0.5 * Math.sin(t * 2.4);
     luzZona.intensity = 16 + pulso * 9;
@@ -573,20 +624,17 @@ export function crearEscena() {
 
   // La final se juega con las luces bajas: más contraste, neón intacto.
   function ponerLucesBajas(activo) {
+    lucesBajasActivo = activo;
     cieloLuz.intensity = activo ? 0.42 : 1.0;
     sol.intensity = activo ? 0.8 : 2.5;
     relleno.intensity = activo ? 0.4 : 1.15;
     rim.intensity = activo ? 0.5 : 0.8;
     contraluz.intensity = activo ? 16 : 34;
     luzCian.intensity = activo ? 22 : 40;
-    escena.background.setHex(activo ? 0x08040f : 0x130726);
-    escena.fog.color.setHex(activo ? 0x120720 : 0x2c1248);
-    cieloMat.uniforms.arriba.value.setHex(activo ? 0x03020a : 0x0b0620);
-    cieloMat.uniforms.medio.value.setHex(activo ? 0x180a2a : 0x54205f);
-    cieloMat.uniforms.abajo.value.setHex(activo ? 0x3a1430 : 0xff7c58);
-    ciudad.visible = !activo;
-    suelo.material.opacity = activo ? 0.3 : 0.72;
+    if (entornoActivo === 'arena') aplicarEntorno();
   }
 
-  return { escena, camara, actualizar, ponerLucesBajas, avatarJugador };
+  aplicarEntorno();
+
+  return { escena, camara, actualizar, ponerLucesBajas, ponerEntorno, avatarJugador };
 }

@@ -262,6 +262,114 @@ export function texturaGlow(interior = 'rgba(255,255,255,1)', exterior = 'rgba(2
   return t;
 }
 
+// --- Ciudad -------------------------------------------------------------
+
+export function texturaAsfalto() {
+  const { c, ctx } = lienzo(512, 512);
+  ctx.fillStyle = '#26282e';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Manchas de aceite y parches de hormigón.
+  for (let i = 0; i < 26; i++) {
+    ctx.globalAlpha = 0.08 + Math.random() * 0.12;
+    ctx.fillStyle = i % 3 === 0 ? '#0d0e12' : '#454951';
+    ctx.beginPath();
+    ctx.ellipse(
+      Math.random() * 512,
+      Math.random() * 512,
+      8 + Math.random() * 46,
+      6 + Math.random() * 30,
+      Math.random() * Math.PI,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Grietas.
+  ctx.strokeStyle = 'rgba(10,11,15,0.55)';
+  ctx.lineWidth = 1.4;
+  for (let i = 0; i < 14; i++) {
+    let x = Math.random() * 512;
+    let y = Math.random() * 512;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    for (let j = 0; j < 5; j++) {
+      x += (Math.random() - 0.5) * 44;
+      y += (Math.random() - 0.5) * 44;
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+
+  ruido(ctx, 512, 512, 900, 'rgba(255,255,255,ALFA)', 0.05);
+  ruido(ctx, 512, 512, 900, 'rgba(0,0,0,ALFA)', 0.18);
+  return aTextura(c, 18);
+}
+
+export function texturaEdificio({
+  base = '#343844',
+  base2 = '#252934',
+  ventana = '#ffcf8a',
+  acento = '#7fdcff',
+} = {}) {
+  const { c, ctx } = lienzo(256, 512);
+  const grad = ctx.createLinearGradient(0, 0, 256, 512);
+  grad.addColorStop(0, base);
+  grad.addColorStop(0.55, base2);
+  grad.addColorStop(1, base);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 256, 512);
+
+  // Forjados y juntas verticales.
+  ctx.fillStyle = 'rgba(8,10,16,0.42)';
+  for (let y = 0; y < 512; y += 64) ctx.fillRect(0, y, 256, 6);
+  ctx.fillStyle = 'rgba(255,255,255,0.05)';
+  for (let y = 6; y < 512; y += 64) ctx.fillRect(0, y, 256, 2);
+  ctx.strokeStyle = 'rgba(10,12,18,0.34)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(126, 0);
+  ctx.lineTo(126, 512);
+  ctx.stroke();
+
+  // Ventanas: unas encendidas, otras apagadas, con persianas.
+  for (let fila = 0; fila < 7; fila++) {
+    for (let col = 0; col < 4; col++) {
+      const x = 18 + col * 58;
+      const y = 18 + fila * 72;
+      const encendida = Math.random() < 0.42;
+      ctx.fillStyle = encendida ? (Math.random() < 0.2 ? acento : ventana) : '#0b0e15';
+      ctx.globalAlpha = encendida ? 0.86 : 0.92;
+      ctx.fillRect(x, y, 42, 38);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(8,10,16,0.9)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x, y, 42, 38);
+      if (encendida) {
+        ctx.fillStyle = 'rgba(255,255,255,0.18)';
+        ctx.fillRect(x + 3, y + 3, 16, 32);
+      }
+      // Alfeizar.
+      ctx.fillStyle = 'rgba(190,198,210,0.18)';
+      ctx.fillRect(x - 3, y + 38, 48, 3);
+    }
+  }
+
+  // Placa de acento y desconchones.
+  ctx.fillStyle = acento;
+  ctx.globalAlpha = 0.22;
+  ctx.fillRect(0, 494, 256, 8);
+  ctx.globalAlpha = 1;
+  ruido(ctx, 256, 512, 420, 'rgba(0,0,0,ALFA)', 0.22);
+  ruido(ctx, 256, 512, 120, 'rgba(255,255,255,ALFA)', 0.08);
+
+  const t = aTextura(c);
+  t.repeat.set(1, 1);
+  return t;
+}
+
 export function texturaEtiqueta(nombre, color = '#8ffcff') {
   const { c, ctx } = lienzo(512, 128);
   ctx.clearRect(0, 0, 512, 128);

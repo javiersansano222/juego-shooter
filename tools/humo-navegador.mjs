@@ -513,17 +513,22 @@ try {
   await esperar(300);
   await pagina.screenshot({ path: 'capturas/sesion-06-arena.png' });
 
-  for (let i = 0; i < 7; i++) {
-    await pagina.evaluate('juego.disparar()');
-    await esperar(180);
-  }
-  await esperar(450);
-  const baja = await pagina.evaluate(`(() => {
+  // El render por software de la ciudad va más lento que el reloj real, así
+  // que se dispara hasta confirmar la baja en vez de contar siete tiros fijos.
+  const leerBaja = () => pagina.evaluate(`(() => {
     const p = juego.partidaRed;
     const yo = p?.jugadores?.find((j) => j.id === juego.yoRed.id);
     const otro = p?.jugadores?.find((j) => j.id !== juego.yoRed.id);
     return { puntos: yo?.puntos ?? 0, vivoOtro: otro?.vivo, muertesOtro: otro?.muertes ?? 0 };
   })()`);
+  let baja = await leerBaja();
+  for (let i = 0; i < 18 && baja.muertesOtro === 0; i++) {
+    await pagina.evaluate('juego.disparar()');
+    await esperar(220);
+    baja = await leerBaja();
+  }
+  await esperar(450);
+  baja = await leerBaja();
   afirmar(
     baja.puntos === 1 && baja.vivoOtro === false && baja.muertesOtro === 1,
     `los disparos validados del host suman una baja real (${JSON.stringify(baja)})`

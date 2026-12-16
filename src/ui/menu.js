@@ -334,7 +334,7 @@ export function crearMenu(acciones = {}) {
         }
         const estado = document.createElement('span');
         estado.className = `estado${jugador.enArena ? ' arena' : ''}`;
-        estado.textContent = jugador.enArena ? 'EN LA ARENA' : 'EN EL VESTÍBULO';
+        estado.textContent = jugador.enArena ? 'EN EL DISTRITO' : 'EN EL VESTÍBULO';
         li.appendChild(estado);
         listaJugadores.appendChild(li);
       }

@@ -15,6 +15,7 @@
 - **1-7 bots** con steering y puntería errática.
 - **Historia:** prólogo + 5 misiones + epílogo, **un jugador contra bots**, con briefings de texto. La historia es la puerta de entrada al juego.
 - **Multijugador:** sala de código de 4 letras, host autoritativo (15 Hz input / 5 Hz estado / interpolación 100 ms), herencia de anfitrión, ranking local y adaptador de BD con RLS preparado.
+- **Distrito 09 (multijugador):** mapa urbano con dos avenidas en cruz, plaza central, cuatro manzanas de edificios, callejones para wall-run, azoteas conectadas por escalerillas y una pasarela elevada. La campaña conserva la arena vertical.
 - **Arena neón ilustrada:** low-poly con colores saturados, cielo con degradado, planeta anillado, ciudad lejana, carteles, cristales flotantes y rejilla de energía. Render a resolución completa con antialias, tonemapping, sombras suaves y viñeta. Armas y balas visibles (trazadoras cian propias / naranjas rivales), mira al apuntar y gestos/bailes en tercera persona.
 - **Menú, cuenta atrás, marcador, pantalla final, ajustes, sonido.**
 
@@ -22,7 +23,7 @@
 
 - ❌ **Gancho (grapple)** — doble salto + wall-run + slide ya dan la firma.
 - ❌ **Titan como sistema** con rodeo y arsenal (revisión en sesión 7 solo si sobra margen).
-- ❌ Grunts con IA táctica, segunda arena, más de 3 armas, clases, desbloqueos.
+- ❌ Grunts con IA táctica, más mapas de campaña, más de 3 armas, clases, desbloqueos.
 - ❌ Ramas de diálogo, cutscenes 3D, voces grabadas, más de 5 misiones, misiones en red.
 - ❌ Controles táctiles (sí gamepad si sobra tiempo).
 - ❌ Lag compensation de hitscan.
@@ -122,7 +123,7 @@ de física aparte. `three` solo se usa en `render/` y en el bucle de `main.js`.
 | 3 | **Armas, bots y misiones** | Proyectiles, bots de steering, misiones 2 y 3 con sus briefings |
 | 4 | **Hito 1: la historia se puede terminar** | Misiones 4 y 5, prólogo y epílogo, cuenta atrás, marcador, pantalla final. Balance con `simular.js` |
 | 5 | **Multijugador I** | «Crear sala» de 4 letras, todos se ven moverse |
-| 6 | **Multijugador II** ✅ | Vestíbulo, partidas completas en red, disparos validados, herencia de anfitrión, ranking local + SQL con RLS listo. **Rediseño visual:** arena neón, robots, arma en primera persona y balas visibles. **Ampliación:** música procedural, mira con clic derecho, slide con Q y gestos/bailes |
+| 6 | **Multijugador II** ✅ | Vestíbulo, partidas completas en red, disparos validados, herencia de anfitrión, ranking local + SQL con RLS listo. **Rediseño visual:** arena neón para la campaña, Distrito 09 para el multijugador, robots con blindaje y articulaciones, arma en primera persona y balas visibles. **Ampliación:** música procedural, mira con clic derecho, slide con Q y gestos/bailes |
 | 7 | **Juego completo** | Estados, ajustes, ayuda y acabado de briefings |
 | 8 | **Release y defensa** | 1.0 publicada con documentación |
 

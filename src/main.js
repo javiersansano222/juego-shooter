@@ -14,13 +14,13 @@ import { crearMision, pasoMision, anotarPunto } from './logic/mision.js';
 import { crearBot, pasoBot } from './logic/bots.js';
 import { ARMAS, crearProyectil, avanzarProyectiles, direccionDesdeAngulos } from './logic/proyectiles.js';
 import { CAJAS } from './mundo/arena1.js';
+import { CIUDAD, APARICIONES_RED } from './mundo/ciudad.js';
 import { CAMPANA } from './mundo/campana.js';
 import { MISIONES, PROLOGO, EPILOGO } from './historia/guion.js';
 import { generarCodigo, normalizarCodigo } from './logic/salas.js';
 import { crearSalaLocal } from './red/salaLocal.js';
 import {
   LIMITE_RED,
-  APARICIONES_RED,
   crearPartidaRed,
   iniciarPartidaRed,
   serializarPartidaRed,
@@ -53,6 +53,7 @@ const audio = crearAudio();
 const f3 = crearPanelF3();
 const hud = crearHUD({ alMenu: volverAlMenu });
 const mapa = crearMapa(CAJAS);
+const mapaRed = crearMapa(CIUDAD);
 
 const FIXED = 1 / 120;
 const REAPARICION_BOT = 2.5;
@@ -315,7 +316,7 @@ function renacerPropio(indice = 0) {
   jugador.vida = jugador.vidaMax;
   ojoSuave = 1.52;
   hud.ponerVida(jugador.vida, jugador.vidaMax);
-  hud.avisar('De vuelta en la arena', 900);
+  hud.avisar('De vuelta al distrito', 900);
 }
 
 function estadoPropioRed() {
@@ -349,7 +350,7 @@ function actualizarHudRed(snapshot) {
   hud.actualizarTiempo(snapshot.tiempo ?? 0);
   hud.ponerObjetivo(
     `ELIMINACIÓN · PRIMERO A ${snapshot.limite ?? LIMITE_RED}`,
-    `ARENA · SALA ${sala?.codigo ?? ''}`
+    `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
   );
   tiempoSala = snapshot.tiempo ?? tiempoSala;
 }
@@ -531,7 +532,7 @@ function pasoPartidaHost() {
   for (const j of sala.jugadores) if (j.pos) posiciones[j.id] = j.pos;
 
   const eventos = pasoPartidaRed(partidaRed, FIXED, {
-    cajas: mapa.cajas,
+    cajas: mapaRed.cajas,
     posiciones,
     ahora: Date.now(),
   });
@@ -629,7 +630,7 @@ function terminarPartidaRed(fuente) {
 
   hud.mostrarResultado(
     {
-      sistema: `ARENA · SALA ${sala?.codigo ?? ''}`,
+      sistema: `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`,
       titulo: gano ? 'Victoria' : 'Derrota',
       clase: gano ? 'victoria' : 'derrota',
       clasificacion,
@@ -834,7 +835,7 @@ function entrarArenaRed({ inicio = null, desdeEvento = false } = {}) {
   hud.ocultarTablaRed();
   hud.mostrarPartida();
   hud.mostrarMarcador(0, 0, LIMITE_RED, 'LÍDER');
-  hud.ponerObjetivo(`ELIMINACIÓN · PRIMERO A ${LIMITE_RED}`, `ARENA · SALA ${sala.codigo}`);
+  hud.ponerObjetivo(`ELIMINACIÓN · PRIMERO A ${LIMITE_RED}`, `DISTRITO 09 · SALA ${sala.codigo}`);
   hud.actualizarTiempo(0);
   hud.ponerVida(100, 100);
   hud.ponerCuentaAtras('3');
@@ -1305,7 +1306,7 @@ function pasoLogicaRed() {
   const propio = estadoPropioRed();
   const puedeJugar = redCuentaAtras <= 0 && (!propio || propio.vivo);
   if (puedeJugar) {
-    estado = paso(estado, leerInput(), mapa, FIXED);
+    estado = paso(estado, leerInput(), mapaRed, FIXED);
     if (ratonAbajo && vista.control.bloqueado) disparoPendiente = true;
     if (disparoPendiente && !emote) {
       dispararJugadorRed();
@@ -1320,7 +1321,7 @@ function pasoLogicaRed() {
   enfriamientoDisparo = Math.max(0, enfriamientoDisparo - FIXED);
 
   // Las balas visuales solo chocan con el mundo. El daño lo decide el host.
-  const resultado = avanzarProyectiles(proyectiles, { cajas: mapa.cajas, objetivos: [] }, FIXED);
+  const resultado = avanzarProyectiles(proyectiles, { cajas: mapaRed.cajas, objetivos: [] }, FIXED);
   proyectiles = resultado.proyectiles;
   for (const golpe of resultado.golpes) combate.impacto(golpe.x, golpe.y, golpe.z);
 
@@ -1420,6 +1421,7 @@ function bucle() {
   const alturaOjo = estado && estado.deslizando ? 0.62 : 1.52;
   ojoSuave += (alturaOjo - ojoSuave) * Math.min(1, dt * 14);
   const enTitulo = enMenu && pantalla === 'titulo';
+  const enCiudad = modo === 'red' || pantalla === 'multijugador' || pantalla === 'sala';
 
   if (avatarJugador) {
     if (emote && estado && !enMenu) {
@@ -1438,10 +1440,17 @@ function bucle() {
     camara.position.set(-1.5 + vaiven, 3.25 + Math.sin(tiempo * 0.23) * 0.12, 19);
     camara.lookAt(0.5 + vaiven * 0.2, 4.05, 12);
   } else if (enMenu) {
-    // Vista general de la arena para el resto de menús.
-    const ang = tiempo * 0.07;
-    camara.position.set(Math.sin(ang) * 4.5, 8.6, 33);
-    camara.lookAt(0, 4.2, -6);
+    if (enCiudad) {
+      // Vista aérea del Distrito 09 detrás de los menús de multijugador.
+      const ang = tiempo * 0.045;
+      camara.position.set(Math.sin(ang) * 64, 46, Math.cos(ang) * 64);
+      camara.lookAt(0, 2, 0);
+    } else {
+      // Vista general de la arena para el resto de menús.
+      const ang = tiempo * 0.07;
+      camara.position.set(Math.sin(ang) * 4.5, 8.6, 33);
+      camara.lookAt(0, 4.2, -6);
+    }
   } else if (emote && estado) {
     // Tercera persona en tres cuartos desde delante para que se vean los gestos.
     const orbita = emote === 'bailar' ? Math.sin(tiempo * 0.55) * 0.35 : 0;
@@ -1463,7 +1472,11 @@ function bucle() {
     camara.updateProjectionMatrix();
   }
 
-  actualizar(dt, { vitrinaVisible: enTitulo, enMenu });
+  actualizar(dt, {
+    vitrinaVisible: enTitulo,
+    enMenu,
+    entorno: enCiudad ? 'ciudad' : 'arena',
+  });
   actualizarRemotos(dt);
   combate.actualizar({
     bots: modo === 'red' ? remotos : bots,
