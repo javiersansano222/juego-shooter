@@ -13,6 +13,14 @@ export function crearAudio() {
   let musicaNodos = null;
   let desbloqueado = false;
 
+  // Voz de radio del despliegue: Web Speech si existe + locución procedural
+  // (portadora modulada con sílabas de ruido) para que siempre haya audio.
+  let vozActiva = false;
+  let vozClip = null;
+  let vozReproducciones = 0;
+  let vozTimer = null;
+  let ultimaVoz = null;
+
   function crearContexto() {
     if (ctx) return ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -122,6 +130,68 @@ export function crearAudio() {
 
   function pared() {
     ruido(0.28, 'bandpass', 320, 1400, 0.11);
+  }
+
+  function sonarVozRadio(duracion = 2) {
+    const c = crearContexto();
+    if (!c || c.state !== 'running' || !desbloqueado) return false;
+    const t = c.currentTime + 0.04;
+    const pasos = Math.max(6, Math.round(duracion / 0.17));
+    const patron = [0, 2, 1, 3, 0, 1, 2, 0, 3, 1];
+    for (let i = 0; i < pasos; i++) {
+      const when = t + i * 0.17;
+      const base = 155 + patron[i % patron.length] * 31;
+      notaEn(c, base, when, 0.12, 0.034, 'sawtooth', efectos, 0.009);
+      notaEn(c, base * 2.02, when + 0.02, 0.075, 0.011, 'square', efectos, 0.005);
+      ruidoEn(c, when, 0.05, 'bandpass', 1250 + (i % 5) * 140, 0.017, efectos);
+    }
+    return true;
+  }
+
+  function detenerVoz() {
+    if (vozTimer) {
+      window.clearTimeout(vozTimer);
+      vozTimer = null;
+    }
+    vozActiva = false;
+    try {
+      if (window.speechSynthesis?.cancel) window.speechSynthesis.cancel();
+    } catch {
+      // sin síntesis de voz disponible
+    }
+  }
+
+  function vozDespliegue(clip = 'despliegue', opciones = {}) {
+    detenerVoz();
+    const duracion = 2;
+    vozActiva = true;
+    vozClip = String(clip);
+    vozReproducciones += 1;
+    const faccion = opciones.faccion ?? '';
+    const texto = opciones.texto ?? `Despliegue autorizado. ${faccion}`.trim();
+    ultimaVoz = { clip: vozClip, faccion, texto };
+    const conRadio = sonarVozRadio(duracion);
+    let conVoz = false;
+    try {
+      const synth = window.speechSynthesis;
+      const Utterance = window.SpeechSynthesisUtterance;
+      if (synth && Utterance && typeof synth.speak === 'function') {
+        const locucion = new Utterance(texto);
+        locucion.lang = 'es-ES';
+        locucion.rate = 1.02;
+        locucion.pitch = 0.82;
+        locucion.volume = 0.92;
+        synth.speak(locucion);
+        conVoz = true;
+      }
+    } catch {
+      // La voz queda solo en el estado y el audio procedural.
+    }
+    vozTimer = window.setTimeout(() => {
+      vozTimer = null;
+      vozActiva = false;
+    }, duracion * 1000);
+    return { clip: vozClip, duracion, radio: conRadio, voz: conVoz };
   }
 
   // --- Música de menú ----------------------------------------------------
@@ -269,8 +339,22 @@ export function crearAudio() {
     pared,
     musicaMenu,
     desbloquear,
+    vozDespliegue,
+    detenerVoz,
     get musicaActiva() {
       return musicaActiva;
+    },
+    get vozActiva() {
+      return vozActiva;
+    },
+    get vozClip() {
+      return vozClip;
+    },
+    get vozReproducciones() {
+      return vozReproducciones;
+    },
+    get ultimaVoz() {
+      return ultimaVoz;
     },
     get listo() {
       return !!ctx && ctx.state === 'running' && desbloqueado;

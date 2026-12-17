@@ -9,11 +9,17 @@ import { animarRobot } from './render/robot.js';
 import { crearPanelF3 } from './ui/f3.js';
 import { crearHUD } from './ui/hud.js';
 import { crearMenu } from './ui/menu.js';
+import {
+  crearDespliegue,
+  DATOS_DESPLIEGUE,
+  FASES_DESPLIEGUE,
+  DURACION_DESPLIEGUE,
+} from './ui/despliegue.js';
 import { crearMapa, crearEstado, paso } from './logic/movimiento.js';
 import { crearMision, pasoMision, anotarPunto } from './logic/mision.js';
 import { crearBot, pasoBot } from './logic/bots.js';
 import { ARMAS, crearProyectil, avanzarProyectiles, direccionDesdeAngulos } from './logic/proyectiles.js';
-import { CAJAS } from './mundo/arena1.js';
+import { APARICION, CAJAS } from './mundo/arena1.js';
 import { CIUDAD, APARICIONES_RED } from './mundo/ciudad.js';
 import { CAMPANA } from './mundo/campana.js';
 import { MISIONES, PROLOGO, EPILOGO } from './historia/guion.js';
@@ -52,12 +58,20 @@ const arma = crearArma();
 const audio = crearAudio();
 const f3 = crearPanelF3();
 const hud = crearHUD({ alMenu: volverAlMenu });
+const despliegue = crearDespliegue({
+  alFase: entrarFaseDespliegue,
+  alTerminar: terminarDespliegue,
+});
 const mapa = crearMapa(CAJAS);
 const mapaRed = crearMapa(CIUDAD);
 
 const FIXED = 1 / 120;
 const REAPARICION_BOT = 2.5;
 const PROTECCION = 1.2;
+const INTRO_RED_MS = (FASES_DESPLIEGUE.faccion + FASES_DESPLIEGUE.camara) * 1000;
+const _eulerDespliegue = new THREE.Euler(0, 0, 0, 'YXZ');
+const _quatInicio = new THREE.Quaternion();
+const _quatFin = new THREE.Quaternion();
 
 const APARICION_ARENA = CAMPANA[3].aparicion;
 
@@ -100,6 +114,10 @@ let acumulador = 0;
 let cuentaAtras = 0;
 let tiempo = 0;
 let estadisticas = { tiempo: 0, bajas: 0, derribos: 0, caidas: 0 };
+let despliegueTipo = null;
+let despliegueDatos = null;
+let despliegueInicioCamara = null;
+let despliegueObjetivoCamara = null;
 
 // Red de la sesión 6: el anfitrión simula reglas y balas; los clientes
 // mandan su posición y sus disparos, y pintan el estado que llega a 5 Hz.
@@ -115,8 +133,27 @@ configurarSupabaseDesdeVentana();
 
 // --- Entrada ------------------------------------------------------------
 const teclas = new Set();
+
+function controlesBloqueados() {
+  return !!despliegue && despliegue.activo && despliegue.fase < 2;
+}
+
+function hudOcultoPorDespliegue() {
+  return !!despliegue && despliegue.activo && despliegue.fase < 2;
+}
+
+function limpiarEntrada() {
+  teclas.clear();
+  saltarPendiente = false;
+  disparoPendiente = false;
+  ratonAbajo = false;
+  ratonDerechoAbajo = false;
+  apuntando = false;
+}
+
 window.addEventListener('keydown', (e) => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (controlesBloqueados()) return;
   teclas.add(e.code);
   if (e.code === 'Space' && !e.repeat) saltarPendiente = true;
   if (e.code === 'KeyR' && mision && mision.completa) cargarMision(indiceMision);
@@ -134,6 +171,7 @@ window.addEventListener('blur', () => {
 });
 lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
 lienzo.addEventListener('mousedown', (e) => {
+  if (controlesBloqueados()) return;
   if (e.button === 2) {
     ratonDerechoAbajo = true;
     return;
@@ -148,6 +186,10 @@ window.addEventListener('mouseup', (e) => {
 });
 
 function leerInput() {
+  if (controlesBloqueados()) {
+    saltarPendiente = false;
+    return { x: 0, z: 0, yaw: vista.control.yaw, saltar: false, agacharse: false };
+  }
   let x = 0;
   let z = 0;
   if (teclas.has('KeyW') || teclas.has('ArrowUp')) z += 1;
@@ -256,6 +298,7 @@ function dispararJugador() {
 
 // --- Pantallas, menú y sala --------------------------------------------
 function colocarEnArena() {
+  cancelarDespliegue();
   terminarEmote();
   const a = APARICION_ARENA;
   enPrologo = false;
@@ -288,6 +331,7 @@ function spawnDeJugador(id = sala?.id) {
 }
 
 function colocarEnArenaRed() {
+  cancelarDespliegue();
   terminarEmote();
   const a = spawnDeJugador();
   enPrologo = false;
@@ -331,6 +375,7 @@ function estadoPropioRed() {
 
 function actualizarHudRed(snapshot) {
   if (!snapshot || !Array.isArray(snapshot.jugadores)) return;
+  const oculto = hudOcultoPorDespliegue();
   const yo = snapshot.jugadores.find((j) => String(j.id) === String(sala?.id)) ?? null;
   const orden = [...snapshot.jugadores].sort(
     (a, b) =>
@@ -343,15 +388,17 @@ function actualizarHudRed(snapshot) {
     jugador.vida = yo.vida;
     jugador.vidaMax = yo.vidaMax || 100;
     redPropioVivo = yo.vivo;
-    hud.ponerVida(jugador.vida, jugador.vidaMax);
+    if (!oculto) hud.ponerVida(jugador.vida, jugador.vidaMax);
   }
-  hud.ponerMarcador(yo?.puntos ?? 0, rival?.puntos ?? 0, snapshot.limite ?? LIMITE_RED, rival?.nombre ?? 'LÍDER');
-  hud.mostrarTablaRed(snapshot.jugadores, sala?.id);
-  hud.actualizarTiempo(snapshot.tiempo ?? 0);
-  hud.ponerObjetivo(
-    `ELIMINACIÓN · PRIMERO A ${snapshot.limite ?? LIMITE_RED}`,
-    `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
-  );
+  if (!oculto) {
+    hud.ponerMarcador(yo?.puntos ?? 0, rival?.puntos ?? 0, snapshot.limite ?? LIMITE_RED, rival?.nombre ?? 'LÍDER');
+    hud.mostrarTablaRed(snapshot.jugadores, sala?.id);
+    hud.actualizarTiempo(snapshot.tiempo ?? 0);
+    hud.ponerObjetivo(
+      `ELIMINACIÓN · PRIMERO A ${snapshot.limite ?? LIMITE_RED}`,
+      `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
+    );
+  }
   tiempoSala = snapshot.tiempo ?? tiempoSala;
 }
 
@@ -362,7 +409,9 @@ function aplicarSnapshotRed(snapshot) {
   const yo = snapshot.jugadores.find((j) => String(j.id) === String(sala?.id)) ?? null;
   actualizarHudRed(snapshot);
   if (yo && yo.vivo && !anteriorVivo) renacerPropio(yo.aparicion ?? 0);
-  if (yo && !yo.vivo && anteriorVivo) hud.avisar('Te derribaron · vuelves en unos segundos', 1500);
+  if (yo && !yo.vivo && anteriorVivo && !hudOcultoPorDespliegue()) {
+    hud.avisar('Te derribaron · vuelves en unos segundos', 1500);
+  }
   if (snapshot.estado === 'terminada') terminarPartidaRed(snapshot);
 }
 
@@ -590,6 +639,7 @@ function dispararJugadorRed() {
 
 function terminarPartidaRed(fuente) {
   if (redFinMostrado) return;
+  cancelarDespliegue();
   const snapshot = fuente && Array.isArray(fuente.jugadores) ? fuente : snapshotRed;
   if (!snapshot) return;
   redFinMostrado = true;
@@ -687,8 +737,8 @@ function empezarPartidaRed() {
     ahora,
   });
   redFinMostrado = false;
-  sala.iniciarPartida({ limite: LIMITE_RED, inicio: ahora + 3350 });
-  entrarArenaRed({ inicio: ahora + 3350 });
+  sala.iniciarPartida({ limite: LIMITE_RED, inicio: ahora + INTRO_RED_MS });
+  entrarArenaRed({ inicio: ahora + INTRO_RED_MS });
 }
 
 function cerrarSalaSilenciosa() {
@@ -741,6 +791,7 @@ function mostrarPrincipal() {
 
 function iniciarCampana() {
   cerrarSalaSilenciosa();
+  cancelarDespliegue();
   modo = 'campana';
   menu.ocultar();
   hud.mostrarPartida();
@@ -820,35 +871,32 @@ function unirseSalaCon(nombre, codigo) {
 
 function entrarArenaRed({ inicio = null, desdeEvento = false } = {}) {
   if (!sala) return;
-  jugando = true;
+  jugando = false;
   pantalla = 'arena';
   modo = 'red';
   redFinMostrado = false;
   redTickPartida = 0;
   redCuentaAtras = inicio
-    ? Math.max(0.2, (Number(inicio) - Date.now()) / 1000)
-    : 3.35;
+    ? Math.max(0, (Number(inicio) - Date.now()) / 1000)
+    : INTRO_RED_MS / 1000;
   colocarEnArenaRed();
   menu.ocultar();
   hud.ocultarResultado();
   hud.ocultarCuentaAtras();
   hud.ocultarTablaRed();
-  hud.mostrarPartida();
-  hud.mostrarMarcador(0, 0, LIMITE_RED, 'LÍDER');
+  hud.ocultarPartida();
   hud.ponerObjetivo(`ELIMINACIÓN · PRIMERO A ${LIMITE_RED}`, `DISTRITO 09 · SALA ${sala.codigo}`);
   hud.actualizarTiempo(0);
   hud.ponerVida(100, 100);
-  hud.ponerCuentaAtras('3');
   f3.mostrar(false);
   f3.poner('anfitrion', sala.anfitrion.nombre);
   sala.irALaArena();
   if (sala.esAnfitrion && partidaRed) {
     const snapshot = serializarPartidaRed(partidaRed);
     snapshotRed = snapshot;
-    actualizarHudRed(snapshot);
     sala.enviarPartida(snapshot);
   }
-  vista.pedirBloqueo();
+  iniciarDespliegue('red');
 }
 
 function salirDeSala() {
@@ -976,6 +1024,7 @@ function cargarPrologo() {
 }
 
 function cargarMision(indice) {
+  cancelarDespliegue();
   terminarEmote();
   enPrologo = false;
   jugando = false;
@@ -1015,14 +1064,161 @@ function cargarMision(indice) {
 
 function empezar() {
   hud.ocultarBriefing();
+  iniciarDespliegue('campana');
+}
+
+// --- Ceremonia de despliegue -------------------------------------------
+function resolverInicioCamara(cp, objetivo, yaw) {
+  const dx = Number(cp?.x) || 0;
+  const dz = Number(cp?.z) || 0;
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  const suelo = estado ? estado.y : objetivo.y - 1.52;
+  return {
+    x: objetivo.x + dx * cos + dz * sin,
+    y: suelo + (Number(cp?.y) || 0),
+    z: objetivo.z - dx * sin + dz * cos,
+    yaw: yaw + (Number(cp?.yaw) || 0),
+    pitch: Number(cp?.pitch) || 0,
+  };
+}
+
+function iniciarDespliegue(tipo) {
+  if (!estado) return;
+  const datos = DATOS_DESPLIEGUE[tipo];
+  if (!datos) return;
+  cancelarDespliegue();
+  despliegueTipo = tipo;
+  despliegueDatos = datos;
+  despliegueObjetivoCamara = {
+    x: estado.x,
+    y: estado.y + 1.52,
+    z: estado.z,
+    yaw: vista.control.yaw,
+    pitch: 0,
+  };
+  despliegueInicioCamara = resolverInicioCamara(
+    datos.cameraStartPoint,
+    despliegueObjetivoCamara,
+    despliegueObjetivoCamara.yaw
+  );
+  jugando = false;
+  acumulador = 0;
+  limpiarEntrada();
+  if (document.pointerLockElement && document.pointerLockElement !== lienzo) {
+    document.exitPointerLock();
+  }
+  hud.ocultarCuentaAtras();
+  hud.ocultarResultado();
+  hud.ocultarPartida();
+  hud.ocultarMarcador();
+  hud.ocultarTablaRed();
+  despliegue.iniciar(tipo, datos);
+  aplicarCamaraDespliegue();
+  audio.vozDespliegue(datos.voiceClip, {
+    faccion: datos.factionName,
+    texto: datos.voiceText ?? datos.tagline,
+  });
+  vista.pedirBloqueo();
+}
+
+function entrarFaseDespliegue(fase) {
+  if (fase !== 2) return;
+  const tipo = despliegue.tipo;
   jugando = true;
   acumulador = 0;
-  vista.pedirBloqueo();
-  const cfg = CAMPANA[indiceMision];
-  if (cfg.tipo === 'puntos') {
-    cuentaAtras = 3.35;
-    hud.ponerCuentaAtras('3');
+  if (estado) {
+    camara.position.set(estado.x, estado.y + 1.52, estado.z);
+    camara.rotation.set(vista.control.pitch, vista.control.yaw, 0);
   }
+  if (tipo === 'campana') {
+    if (!mision) return;
+    const cfg = CAMPANA[indiceMision];
+    const guion = MISIONES[cfg.id];
+    hud.mostrarPartida();
+    hud.ponerObjetivo(guion.objetivo, `MISIÓN ${guion.numero} · ${guion.titulo.toUpperCase()}`);
+    hud.ponerVida(jugador.vida, jugador.vidaMax);
+    hud.actualizarTiempo(mision.tiempo);
+    if (cfg.tipo === 'puntos') {
+      cuentaAtras = FASES_DESPLIEGUE.control;
+      hud.mostrarMarcador(mision.puntosJugador, mision.puntosRival, cfg.limite);
+      hud.ponerCuentaAtras(String(Math.ceil(cuentaAtras - 0.35)));
+    } else {
+      hud.ocultarMarcador();
+      hud.ocultarCuentaAtras();
+    }
+    return;
+  }
+  if (tipo === 'red') {
+    redCuentaAtras = 0;
+    redAcumulador = 0;
+    hud.ocultarCuentaAtras();
+    hud.mostrarPartida();
+    hud.ponerObjetivo(
+      `ELIMINACIÓN · PRIMERO A ${LIMITE_RED}`,
+      `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
+    );
+    hud.ponerVida(jugador.vida, jugador.vidaMax);
+    hud.actualizarTiempo(0);
+    if (sala?.esAnfitrion && partidaRed && partidaRed.estado === 'espera') {
+      iniciarPartidaRed(partidaRed, Date.now());
+      const snapshot = serializarPartidaRed(partidaRed);
+      snapshotRed = snapshot;
+      sala.enviarPartida(snapshot);
+    }
+    if (snapshotRed) actualizarHudRed(snapshotRed);
+    else {
+      hud.mostrarMarcador(0, 0, LIMITE_RED, 'LÍDER');
+      hud.mostrarTablaRed([], sala?.id);
+    }
+    f3.poner('anfitrion', sala?.anfitrion.nombre ?? '—');
+  }
+}
+
+function terminarDespliegue() {
+  // El HUD y el control ya se entregaron al entrar en la fase de control.
+}
+
+function cancelarDespliegue() {
+  if (!despliegue) return;
+  if (despliegue.activo) despliegue.ocultar();
+  despliegueTipo = null;
+  despliegueDatos = null;
+  despliegueInicioCamara = null;
+  despliegueObjetivoCamara = null;
+  audio.detenerVoz();
+  limpiarEntrada();
+}
+
+function aplicarCamaraDespliegue() {
+  if (!despliegueInicioCamara || !despliegueObjetivoCamara) return;
+  const inicio = despliegueInicioCamara;
+  const fin = despliegueObjetivoCamara;
+  vista.control.yaw = fin.yaw;
+  vista.control.pitch = fin.pitch;
+  if (despliegue.fase <= 0) {
+    camara.position.set(inicio.x, inicio.y, inicio.z);
+    _eulerDespliegue.set(inicio.pitch, inicio.yaw, 0, 'YXZ');
+    _quatInicio.setFromEuler(_eulerDespliegue);
+    camara.quaternion.copy(_quatInicio);
+    return;
+  }
+  const u = Math.max(
+    0,
+    Math.min(1, (despliegue.tiempo - FASES_DESPLIEGUE.faccion) / FASES_DESPLIEGUE.camara)
+  );
+  const suave = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+  camara.position.set(
+    inicio.x + (fin.x - inicio.x) * suave,
+    inicio.y + (fin.y - inicio.y) * suave,
+    inicio.z + (fin.z - inicio.z) * suave
+  );
+  _eulerDespliegue.set(inicio.pitch, inicio.yaw, 0, 'YXZ');
+  _quatInicio.setFromEuler(_eulerDespliegue);
+  _eulerDespliegue.set(fin.pitch, fin.yaw, 0, 'YXZ');
+  _quatFin.setFromEuler(_eulerDespliegue);
+  _quatInicio.slerp(_quatFin, suave);
+  camara.quaternion.copy(_quatInicio);
 }
 
 function formatearTiempo(seg) {
@@ -1045,6 +1241,7 @@ function datosDeMision() {
 
 function completar() {
   if (!jugando) return;
+  cancelarDespliegue();
   jugando = false;
   mision.completa = true;
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1348,6 +1545,10 @@ function pasoLogicaRed() {
 function bucle() {
   const dt = Math.min(reloj.getDelta(), 0.1);
   tiempo += dt;
+  despliegue.actualizar(dt);
+  if (despliegue.activo && despliegue.fase < 2 && modo === 'red' && redCuentaAtras > 0) {
+    redCuentaAtras = Math.max(0, redCuentaAtras - dt);
+  }
 
   const enMenu = !jugando && ['titulo', 'menu', 'multijugador', 'sala'].includes(pantalla);
   audio.musicaMenu(enMenu);
@@ -1383,18 +1584,22 @@ function bucle() {
       else if (snapshotRed) tiempoSala = snapshotRed.tiempo;
       hud.actualizarTiempo(tiempoSala);
       hud.ponerRatonVisible(!vista.control.bloqueado);
-    } else if (cuentaAtras > 0) {
-      cuentaAtras -= dt;
-      if (cuentaAtras > 0.35) hud.ponerCuentaAtras(String(Math.ceil(cuentaAtras - 0.35)));
-      else if (cuentaAtras > 0) hud.ponerCuentaAtras('¡YA!');
-      if (cuentaAtras <= 0) hud.ocultarCuentaAtras();
     } else {
-      acumulador += dt;
-      let pasos = 0;
-      while (acumulador >= FIXED && pasos < 16 && jugando) {
-        pasoLogica(FIXED);
-        acumulador -= FIXED;
-        pasos += 1;
+      if (cuentaAtras > 0) {
+        cuentaAtras = Math.max(0, cuentaAtras - dt);
+        if (cuentaAtras > 0.35) hud.ponerCuentaAtras(String(Math.ceil(cuentaAtras - 0.35)));
+        else if (cuentaAtras > 0) hud.ponerCuentaAtras('¡YA!');
+        if (cuentaAtras <= 0) hud.ocultarCuentaAtras();
+      }
+      const enControlDespliegue = despliegue.activo && despliegue.fase === 2;
+      if (cuentaAtras <= 0 || enControlDespliegue) {
+        acumulador += dt;
+        let pasos = 0;
+        while (acumulador >= FIXED && pasos < 16 && jugando) {
+          pasoLogica(FIXED);
+          acumulador -= FIXED;
+          pasos += 1;
+        }
       }
     }
 
@@ -1434,7 +1639,9 @@ function bucle() {
     }
   }
 
-  if (enTitulo) {
+  if (despliegue.activo && despliegue.fase < 2) {
+    aplicarCamaraDespliegue();
+  } else if (enTitulo) {
     // Cámara de presentación: la vitrina del título se ve detrás del menú.
     const vaiven = Math.sin(tiempo * 0.16) * 0.9;
     camara.position.set(-1.5 + vaiven, 3.25 + Math.sin(tiempo * 0.23) * 0.12, 19);
@@ -1577,6 +1784,36 @@ window.juego = {
   get enPrologo() { return enPrologo; },
   get cuentaAtras() { return cuentaAtras; },
   get lucesBajas() { return lucesBajas; },
+  get jugando() { return jugando; },
+  get controlesBloqueados() { return controlesBloqueados(); },
+  get hudVisible() {
+    const el = document.getElementById('hud-objetivo');
+    return !!el && !el.classList.contains('oculto');
+  },
+  get camara() {
+    return {
+      x: camara.position.x,
+      y: camara.position.y,
+      z: camara.position.z,
+      yaw: vista.control.yaw,
+      pitch: vista.control.pitch,
+    };
+  },
+  get despliegue() {
+    return {
+      activo: despliegue.activo,
+      tipo: despliegue.tipo ?? despliegueTipo,
+      fase: despliegue.fase,
+      faseNombre: despliegue.faseNombre,
+      tiempo: despliegue.tiempo,
+      duracion: despliegue.duracion,
+      visible: despliegue.visible,
+      bloqueado: controlesBloqueados(),
+      datos: despliegue.datos ?? despliegueDatos,
+      inicio: despliegueInicioCamara ? { ...despliegueInicioCamara } : null,
+      objetivo: despliegueObjetivoCamara ? { ...despliegueObjetivoCamara } : null,
+    };
+  },
   get pantalla() { return pantalla; },
   get modo() { return modo; },
   get enSala() { return !!sala; },
@@ -1594,6 +1831,7 @@ window.juego = {
   get apuntando() { return apuntando; },
   get emote() { return emote; },
   get fov() { return camara.fov; },
+  get enfriamientoDisparo() { return enfriamientoDisparo; },
   get avatarVisible() { return !!avatarJugador?.visible; },
   configurarSupabase(config) {
     return configurarSupabase(config);
@@ -1638,7 +1876,11 @@ window.juego = {
   iniciarPartidaRed() {
     empezarPartidaRed();
   },
+  saltarDespliegue() {
+    if (despliegue.activo) despliegue.saltar();
+  },
   saltarCuentaAtrasRed() {
+    if (despliegue.activo) despliegue.saltar();
     redCuentaAtras = 0;
     hud.ocultarCuentaAtras();
     if (sala?.esAnfitrion && partidaRed && partidaRed.estado === 'espera') {
@@ -1674,6 +1916,7 @@ window.juego = {
     salirDeSala();
   },
   saltarCuentaAtras() {
+    if (despliegue.activo) despliegue.saltar();
     cuentaAtras = 0;
     hud.ocultarCuentaAtras();
   },
@@ -1694,6 +1937,7 @@ window.juego = {
     cargarMision(indice);
     hud.ocultarBriefing();
     empezar();
+    if (despliegue.activo) despliegue.saltar();
     cuentaAtras = 0;
     hud.ocultarCuentaAtras();
   },
