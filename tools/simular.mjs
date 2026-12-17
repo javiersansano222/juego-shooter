@@ -2,7 +2,12 @@
 // Mide la campaña completa: supervivencia, torneo y final.
 import { crearMapa, crearEstado, paso } from '../src/logic/movimiento.js';
 import { crearMision, pasoMision, anotarPunto } from '../src/logic/mision.js';
-import { crearBot, pasoBot } from '../src/logic/bots.js';
+import {
+  crearBot,
+  pasoBot,
+  danoEfectivoBot,
+  reaccionarGolpeBot,
+} from '../src/logic/bots.js';
 import {
   ARMAS,
   crearProyectil,
@@ -169,12 +174,14 @@ function simular(indice, { modo = 'activo', semilla = 1, maxT = 180 } = {}) {
       } else if (g.id) {
         const b = bots.find((x2) => x2.id === g.id);
         if (b && b.vivo) {
-          b.vida -= g.dano;
+          b.vida = Math.max(0, b.vida - danoEfectivoBot(b, g.dano));
           if (b.vida <= 0) {
             b.vivo = false;
             b.tiempoRespawn = REAPARICION;
             bajas += 1;
             if (cfg.tipo === 'puntos') anotarPunto(m, 'jugador');
+          } else {
+            reaccionarGolpeBot(b);
           }
         }
       }

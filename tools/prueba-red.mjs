@@ -1,6 +1,7 @@
 // Pruebas de la partida en red y del ranking, sin navegador: `npm run pruebas`.
 import {
   LIMITE_RED,
+  VIDA_RED,
   crearPartidaRed,
   iniciarPartidaRed,
   actualizarPosicionRed,
@@ -17,6 +18,7 @@ import {
   ordenarRanking,
   puestoEnRanking,
 } from '../src/logic/ranking.js';
+import { ARMAS } from '../src/logic/proyectiles.js';
 import { crearSalaLocal } from '../src/red/salaLocal.js';
 import { crearRankingLocal } from '../src/red/rankingLocal.js';
 import {
@@ -78,7 +80,10 @@ function avanzar(partida, segundos, ahora = 2000) {
 
 function matarUnaVez(partida, ahora) {
   let ultimo = null;
-  for (let i = 0; i < 7; i++) {
+  // Los disparos necesarios salen de las stats reales del rifle, no de un
+  // número fijo: así el test sigue valiendo si se ajusta el daño.
+  const disparos = Math.ceil(VIDA_RED / ARMAS.rifle.dano);
+  for (let i = 0; i < disparos; i++) {
     const r = registrarDisparoRed(partida, 'ana', disparoDeAna(), ahora + i * 200);
     afirmar(r.ok, `el disparo ${i + 1} debería ser válido: ${r.motivo ?? ''}`);
     ultimo = avanzar(partida, 0.5, ahora + i * 200 + 100);

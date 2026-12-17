@@ -9,7 +9,7 @@ import {
   texturaLetrero,
   texturaGlow,
 } from './texturas.js';
-import { crearRobot, animarRobot } from './robot.js';
+import { crearPersonaje, animarPersonaje } from './personaje.js';
 import { crearCiudad } from './ciudad.js';
 
 export function crearEscena() {
@@ -452,22 +452,26 @@ export function crearEscena() {
   aroTitulo.position.set(0, 0.56, 0);
   vitrina.add(aroTitulo);
 
-  const heroe = crearRobot({
+  const heroe = crearPersonaje({
     color: 0x2ec4d6,
     acento: 0xffd166,
     escala: 1.8,
     arma: true,
+    nombre: 'Chispa',
+    semilla: 3,
   });
   heroe.position.set(0, 0.52, 0);
   heroe.rotation.y = -0.35;
   vitrina.add(heroe);
 
   // Avatar en tercera persona: solo se muestra durante gestos y bailes.
-  const avatarJugador = crearRobot({
+  const avatarJugador = crearPersonaje({
     color: 0x2ec4d6,
     acento: 0xffd166,
     escala: 1,
     arma: true,
+    nombre: 'Chispa',
+    semilla: 3,
   });
   avatarJugador.visible = false;
   escena.add(avatarJugador);
@@ -616,7 +620,7 @@ export function crearEscena() {
     }
     vitrina.visible = vitrinaVisible;
     if (vitrinaVisible) {
-      animarRobot(heroe, dt, 0);
+      animarPersonaje(heroe, dt, 0);
       aroTitulo.rotation.z = t * 0.35;
       aroTitulo.material.opacity = 0.38 + pulso * 0.16;
     }

@@ -90,14 +90,18 @@ aparecen el rótulo, el objetivo, el rival y la transmisión de Centinela. El br
 objetivo y deja el diálogo para la entrada, así no se cuenta dos veces. Al acabar (o al saltarla) empieza la
 cuenta atrás 3-2-1 y se cede el control.
 
-Los avatares son robots con placas de blindaje, hombreras redondeadas, articulaciones hidráulicas, manos, visor
-encendido, anillo en los pies, fusil y placa de nombre; el jugador lleva un rifle en primera persona con retroceso,
-balanceo, fogonazo y una pose de mira al apuntar.
+Los avatares son **personas con implantes tecnológicos**: rostro, pelo, ropa táctica y chaleco con placas,
+puerto pectoral iluminado, mochila de batería, un brazo y una pierna cibernéticos, óptica en un ojo y puertos en
+la nuca, además de anillo en los pies, fusil y placa de nombre. El jugador lleva el fusil de asalto **VK-7** en
+primera persona, modelado con receptor superior e inferior, raíl Picatinny, guardamanos con ranuras M-LOK, cañón
+con freno de boca, cargador curvo, culata regulable, mira holográfica, linterna táctica, manos enguantadas y un
+implante en la muñeca; tiene retroceso, balanceo, fogonazo, humo, casquillos expulsados y pose de mira al apuntar.
 
 Las balas se ven: núcleo blanco, halo, cola y una trazadora de energía. Las propias son cian y las rivales
-naranjas, y al impactar sueltan chispas. El render va a resolución completa con antialias, `ACESFilmicToneMapping`
-y sombras suaves; el HUD y los menús siguen en DOM para que el texto se lea nítido, con una viñeta suave que
-centra la mirada en la arena.
+naranjas. Al impactar en paredes saltan chispas; al impactar en un operativo salen gotas de sangre en la
+dirección del disparo, y al caer deja un charco, restos orgánicos, piezas metálicas del implante y chispas del
+circuito. El render va a resolución completa con antialias, `ACESFilmicToneMapping` y sombras suaves; el HUD y
+los menús siguen en DOM para que el texto se lea nítido, con una viñeta suave que centra la mirada en la arena.
 
 La iluminación está contenida a propósito: exposición baja, luces de relleno suaves y destellos más cortos,
 para que el neón dé color sin deslumbrar la pantalla.
@@ -128,15 +132,19 @@ el primer clic o pulsas una tecla; si recargas la página, volverá a esperar es
 
 ## La historia (0.6.0)
 
-Prólogo → 5 misiones → epílogo, todo contra bots:
+Prólogo → 5 misiones → epílogo, todo contra operativos con implantes (los bots de la lógica):
 
 | # | Misión | Regla |
 |---|---|---|
 | 1 | Despierta | Alcanza la zona de recarga |
-| 2 | Primer contacto | Elimina a la unidad de prueba |
+| 2 | Primer contacto | Elimina al operativo de prueba |
 | 3 | El rival | Sobrevive 45 s a Trueno |
-| 4 | El torneo | Primero a 10 bajas contra 3 unidades |
-| 5 | La final | Primero a 15 contra Trueno + 2 unidades; empiezas 0–3 y con las luces bajas |
+| 4 | El torneo | Primero a 10 bajas contra 3 operativos |
+| 5 | La final | Primero a 15 contra Trueno + 2 operativos; empiezas 0–3 y con las luces bajas |
+
+Los operativos llevan placas subdérmicas que reducen el daño recibido (`blindaje` en `src/logic/bots.js`).
+En combate no se quedan quietos: orbitan, alternan el strafe, hacen ráfagas de esquiva laterales, saltan y,
+al recibir un impacto, rompen la línea de fuego con una esquiva reactiva.
 
 Reglas de las partidas por puntos:
 
@@ -154,7 +162,7 @@ Reglas de las partidas por puntos:
 | Modo | Todos contra todos |
 | Victoria | Primero a 10 bajas |
 | Vida | 100 por jugador |
-| Daño del rifle | 16 por impacto (7 impactos) |
+| Daño del rifle | 20 por impacto (5 impactos) |
 | Respawn | 2,5 s, con 1 s de protección |
 | Cuenta atrás | 3,35 s (3-2-1-¡YA!) |
 | Posiciones | 15 Hz por `BroadcastChannel` |
@@ -173,17 +181,17 @@ saltarse el enfriamiento. La lógica está en `src/logic/partidaRed.js` y se pru
 
 | Misión | Modo | Gana | Tiempo medio | Marcador medio |
 |---|---|---:|---:|---:|
-| 3 · sobrevivir 45 s | Quieto | 0 % | 18,0 s | — |
-| 3 · sobrevivir 45 s | Moviéndose | 3 % | 27,5 s | — |
-| 3 · sobrevivir 45 s | Moviéndose y disparando | 83 % | 44,1 s | — |
-| 4 · primero a 10 | Quieto | 0 % | 26,4 s | 0–10,0 |
-| 4 · primero a 10 | Moviéndose | 0 % | 26,8 s | 0–10,0 |
-| 4 · primero a 10 | Moviéndose y disparando | 100 % | 19,5 s | 10,0–4,5 |
-| 5 · primero a 15 | Quieto | 0 % | 34,3 s | 0–15,0 |
-| 5 · primero a 15 | Moviéndose | 0 % | 33,9 s | 0–15,0 |
-| 5 · primero a 15 | Moviéndose y disparando | 97 % | 35,2 s | 14,9–11,3 |
+| 3 · sobrevivir 45 s | Quieto | 0 % | 21,6 s | — |
+| 3 · sobrevivir 45 s | Moviéndose | 3 % | 28,3 s | — |
+| 3 · sobrevivir 45 s | Moviéndose y disparando | 85 % | 44,1 s | — |
+| 4 · primero a 10 | Quieto | 0 % | 27,3 s | 0–10,0 |
+| 4 · primero a 10 | Moviéndose | 0 % | 24,8 s | 0–10,0 |
+| 4 · primero a 10 | Moviéndose y disparando | 99 % | 23,9 s | 10,0–6,2 |
+| 5 · primero a 15 | Quieto | 0 % | 35,3 s | 0–15,0 |
+| 5 · primero a 15 | Moviéndose | 0 % | 31,0 s | 0–15,0 |
+| 5 · primero a 15 | Moviéndose y disparando | 73 % | 41,8 s | 14,5–13,5 |
 
-La lección: correr no gana nada; hay que disparar. En la final, la ventaja inicial de Trueno (0–3) obliga a remontar: con juego activo el marcador medio acaba 14,9–11,3.
+La lección: correr no gana nada; hay que disparar. En la final, la ventaja inicial de Trueno (0–3) obliga a remontar: con juego activo el marcador medio acaba 14,5–13,5. El simulador aplica el mismo blindaje y la misma reacción al impacto que el juego (`danoEfectivoBot` y `reaccionarGolpeBot`).
 
 Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mundo/campana.js`) y en los valores por defecto de `crearBot` (`src/logic/bots.js`).
 
@@ -194,13 +202,13 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - [x] **Sesión 3** — armas con proyectiles, bots de steering, vida y misiones 2 (eliminar) y 3 (sobrevivir) con briefing
 - [x] **Sesión 4** — hito 1: prólogo, misiones 4-5, cuenta atrás, marcador, derrota/epílogo y balance con partidas simuladas
 - [x] **Sesión 5** — título con contexto, menú, crear/unirse a sala por código, vestíbulo y avatares que se mueven entre pestañas
-- [x] **Sesión 6** — multijugador II: partidas a 10 en red, host autoritativo, disparos validados, respawn, herencia de anfitrión, ranking local y adaptador Supabase + SQL con RLS. Incluye el **rediseño visual**: arena neón para la campaña, Distrito 09 para el multijugador, robots con blindaje y articulaciones, arma en primera persona, balas visibles, música procedural, mira y gestos/bailes
+- [x] **Sesión 6** — multijugador II: partidas a 10 en red, host autoritativo, disparos validados, respawn, herencia de anfitrión, ranking local y adaptador Supabase + SQL con RLS. Incluye el **rediseño visual**: arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y blindaje subdérmico, arma VK-7 detallada en primera persona, sangre y despojos, balas visibles, música procedural, mira y gestos/bailes
 - [ ] Sesión 7 — juego completo: estados, ajustes, ayuda y acabado
 - [ ] Sesión 8 — release y defensa (1.0)
 
 ## Evidencia visual
 
-- `capturas/visual-titulo.png` — título con la vitrina del robot y el letrero CHISPA
+- `capturas/visual-titulo.png` — título con la vitrina del operativo con implantes y el letrero CHISPA
 - `capturas/visual-menu.png` — menú principal sobre la arena
 - `capturas/visual-ciudad.png` — Distrito 09 visto desde el menú de multijugador
 - `capturas/entrada-campana.png` — entrada cinematográfica de una misión con Centinela y el objetivo
@@ -208,7 +216,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - `capturas/visual-vestibulo.png` — vestíbulo con el código y la lista de jugadores
 - `capturas/visual-arena.png` — partida de campaña con HUD, arma y trazadoras
 - `capturas/visual-bala.png` — detalle de una bala de energía y su estela
-- `capturas/visual-bot.png` — robot del Distrito 09 de cerca, con el visor y el fusil
+- `capturas/visual-bot.png` — operativo con implantes del Distrito 09 de cerca, con el ojo cibernético y el fusil
 - `capturas/visual-emote.png` — gesto de saludo con el avatar en tercera persona
 - `capturas/visual-mira.png` — vista de mira con el arma centrada y el FOV reducido
 - `capturas/sesion-06-titulo.png` — pantalla de título con el contexto

@@ -1,0 +1,601 @@
+import * as THREE from 'three';
+import { texturaEtiqueta } from './texturas.js';
+
+// Operativos humanos con implantes tecnológicos: rostro, ropa táctica, placas
+// subdérmicas, un brazo cibernético, óptica en un ojo, puerto en el pecho y
+// conexiones en la nuca. Mantienen la silueta legible del juego (anillo en los
+// pies, placa con el nombre y fusil en las manos), pero ya no son robots.
+
+const PIELES = [0xf0c9a8, 0xd9a47e, 0xb97c58, 0x8f5d3f, 0x6b4630];
+const PELOS = [0x17120f, 0x2b1d14, 0x432a19, 0x6f675f, 0x101216];
+
+function semillaTexto(texto) {
+  let h = 0;
+  const s = String(texto ?? 'operativo');
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function crearMateriales(color, acento, piel, pelo) {
+  const c = new THREE.Color(color);
+  const oscuro = c.clone().multiplyScalar(0.42);
+  const claro = c.clone().lerp(new THREE.Color(0xffffff), 0.24);
+  const tonoPiel = new THREE.Color(piel);
+  return {
+    piel: new THREE.MeshStandardMaterial({
+      color: piel,
+      roughness: 0.78,
+      metalness: 0.02,
+    }),
+    pielOscura: new THREE.MeshStandardMaterial({
+      color: tonoPiel.clone().multiplyScalar(0.72),
+      roughness: 0.82,
+      metalness: 0.02,
+    }),
+    pelo: new THREE.MeshStandardMaterial({
+      color: pelo,
+      roughness: 0.94,
+      metalness: 0.0,
+    }),
+    ropa: new THREE.MeshStandardMaterial({
+      color,
+      roughness: 0.86,
+      metalness: 0.04,
+    }),
+    ropaOscura: new THREE.MeshStandardMaterial({
+      color: oscuro,
+      roughness: 0.9,
+      metalness: 0.05,
+    }),
+    ropaClara: new THREE.MeshStandardMaterial({
+      color: claro,
+      roughness: 0.82,
+      metalness: 0.04,
+    }),
+    chaleco: new THREE.MeshStandardMaterial({
+      color: 0x22262e,
+      roughness: 0.72,
+      metalness: 0.16,
+    }),
+    chalecoDetalle: new THREE.MeshStandardMaterial({
+      color: 0x343a45,
+      roughness: 0.68,
+      metalness: 0.22,
+    }),
+    metal: new THREE.MeshStandardMaterial({
+      color: 0x9aa5b4,
+      roughness: 0.3,
+      metalness: 0.9,
+    }),
+    metalOscuro: new THREE.MeshStandardMaterial({
+      color: 0x30353f,
+      roughness: 0.4,
+      metalness: 0.84,
+    }),
+    goma: new THREE.MeshStandardMaterial({
+      color: 0x101116,
+      roughness: 0.96,
+      metalness: 0.04,
+    }),
+    guante: new THREE.MeshStandardMaterial({
+      color: 0x1b1e24,
+      roughness: 0.86,
+      metalness: 0.08,
+    }),
+    acento: new THREE.MeshStandardMaterial({
+      color: acento,
+      emissive: acento,
+      emissiveIntensity: 1.15,
+      roughness: 0.25,
+      metalness: 0.2,
+    }),
+    luz: new THREE.MeshBasicMaterial({ color: acento, toneMapped: false }),
+    ojo: new THREE.MeshStandardMaterial({
+      color: 0xf3efe6,
+      roughness: 0.35,
+      metalness: 0.0,
+    }),
+    iris: new THREE.MeshStandardMaterial({
+      color: 0x3b2b1f,
+      roughness: 0.4,
+      metalness: 0.0,
+    }),
+    armaMetal: new THREE.MeshStandardMaterial({
+      color: 0x3a3f48,
+      roughness: 0.36,
+      metalness: 0.84,
+    }),
+    armaPolimero: new THREE.MeshStandardMaterial({
+      color: 0x17191d,
+      roughness: 0.82,
+      metalness: 0.08,
+    }),
+  };
+}
+
+function pieza(geo, material, padre, x = 0, y = 0, z = 0) {
+  const malla = new THREE.Mesh(geo, material);
+  malla.position.set(x, y, z);
+  malla.castShadow = true;
+  malla.receiveShadow = true;
+  padre.add(malla);
+  return malla;
+}
+
+function caja(ancho, alto, fondo, material, padre, x = 0, y = 0, z = 0) {
+  return pieza(new THREE.BoxGeometry(ancho, alto, fondo), material, padre, x, y, z);
+}
+
+function cilindro(radioArriba, radioAbajo, alto, segmentos, material, padre, x = 0, y = 0, z = 0) {
+  return pieza(
+    new THREE.CylinderGeometry(radioArriba, radioAbajo, alto, segmentos),
+    material,
+    padre,
+    x,
+    y,
+    z
+  );
+}
+
+function esfera(radio, material, padre, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
+  const malla = pieza(new THREE.SphereGeometry(radio, 14, 10), material, padre, x, y, z);
+  malla.scale.set(sx, sy, sz);
+  return malla;
+}
+
+function capsula(radio, largo, material, padre, x = 0, y = 0, z = 0) {
+  return pieza(new THREE.CapsuleGeometry(radio, largo, 4, 8), material, padre, x, y, z);
+}
+
+function crearFusil(mat) {
+  const fusil = new THREE.Group();
+
+  // Culata regulable, tubo y cantonera de goma.
+  caja(0.075, 0.13, 0.24, mat.armaPolimero, fusil, 0, -0.01, -0.34);
+  caja(0.085, 0.145, 0.035, mat.goma, fusil, 0, -0.01, -0.47);
+  caja(0.05, 0.06, 0.16, mat.armaMetal, fusil, 0, 0.03, -0.2);
+  caja(0.03, 0.045, 0.1, mat.armaPolimero, fusil, 0.045, 0.02, -0.36);
+
+  // Receptor, rail superior y detalles de la ventana de expulsión.
+  caja(0.085, 0.115, 0.3, mat.armaMetal, fusil, 0, 0.015, 0.0);
+  caja(0.07, 0.055, 0.28, mat.armaPolimero, fusil, 0, 0.09, -0.02);
+  caja(0.02, 0.045, 0.08, mat.metal, fusil, 0.048, 0.03, 0.02);
+  for (let i = 0; i < 5; i++) {
+    caja(0.032, 0.015, 0.025, mat.armaMetal, fusil, 0, 0.124, -0.12 + i * 0.045);
+  }
+
+  // Cargador curvo por segmentos.
+  const cargador = new THREE.Group();
+  cargador.position.set(0, -0.085, 0.06);
+  fusil.add(cargador);
+  for (let i = 0; i < 3; i++) {
+    const tramo = caja(0.055, 0.085, 0.105, mat.armaPolimero, cargador, 0, -0.04 - i * 0.075, 0.008 + i * 0.022);
+    tramo.rotation.x = -0.16 * i;
+  }
+  caja(0.06, 0.022, 0.11, mat.armaMetal, cargador, 0, -0.26, 0.075);
+
+  // Empuñadura y guardamonte.
+  const empunadura = caja(0.052, 0.15, 0.07, mat.armaPolimero, fusil, 0, -0.1, -0.1);
+  empunadura.rotation.x = 0.32;
+  caja(0.018, 0.018, 0.1, mat.armaMetal, fusil, 0, -0.09, 0.02);
+  caja(0.018, 0.055, 0.018, mat.armaMetal, fusil, 0, -0.065, 0.065);
+
+  // Guardamanos con raíles y ranuras.
+  caja(0.08, 0.092, 0.32, mat.armaPolimero, fusil, 0, 0.025, 0.32);
+  for (let i = 0; i < 5; i++) {
+    caja(0.018, 0.026, 0.045, mat.goma, fusil, 0.042, 0.025, 0.2 + i * 0.055);
+    caja(0.018, 0.026, 0.045, mat.goma, fusil, -0.042, 0.025, 0.2 + i * 0.055);
+    caja(0.032, 0.016, 0.025, mat.armaMetal, fusil, 0, 0.078, 0.2 + i * 0.05);
+  }
+
+  // Cañón, bloque de gas, freno de boca y boca encendida.
+  const canon = cilindro(0.018, 0.02, 0.34, 8, mat.armaMetal, fusil, 0, 0.025, 0.64);
+  canon.rotation.x = Math.PI / 2;
+  const freno = cilindro(0.03, 0.032, 0.095, 8, mat.metalOscuro, fusil, 0, 0.025, 0.86);
+  freno.rotation.x = Math.PI / 2;
+  for (let i = -1; i <= 1; i++) {
+    caja(0.066, 0.012, 0.016, mat.goma, fusil, 0, 0.025, 0.86 + i * 0.024);
+  }
+  caja(0.035, 0.035, 0.04, mat.armaMetal, fusil, 0, 0.055, 0.55);
+  esfera(0.022, mat.luz, fusil, 0, 0.025, 0.91, 1, 1, 0.4);
+
+  // Mira holográfica y linterna táctica.
+  caja(0.052, 0.035, 0.085, mat.armaMetal, fusil, 0, 0.115, -0.03);
+  caja(0.012, 0.06, 0.02, mat.armaMetal, fusil, -0.024, 0.155, -0.06);
+  caja(0.012, 0.06, 0.02, mat.armaMetal, fusil, 0.024, 0.155, -0.06);
+  caja(0.05, 0.012, 0.02, mat.armaMetal, fusil, 0, 0.18, -0.06);
+  caja(0.036, 0.043, 0.008, mat.luz, fusil, 0, 0.153, -0.06);
+  const linterna = cilindro(0.021, 0.021, 0.1, 8, mat.metalOscuro, fusil, 0.052, 0.02, 0.34);
+  linterna.rotation.x = Math.PI / 2;
+  esfera(0.016, mat.luz, fusil, 0.052, 0.02, 0.396, 1, 1, 0.45);
+
+  return fusil;
+}
+
+export function crearPersonaje({
+  color = 0x2ec4d6,
+  acento = 0xffd166,
+  nombre = null,
+  etiqueta = false,
+  escala = 1,
+  arma = true,
+  piel = null,
+  pelo = null,
+  semilla = null,
+} = {}) {
+  const grupo = new THREE.Group();
+  const cuerpo = new THREE.Group();
+  grupo.add(cuerpo);
+
+  const h = semilla != null ? Math.abs(Number(semilla)) >>> 0 : semillaTexto(nombre);
+  const tonoPiel = piel ?? PIELES[h % PIELES.length];
+  const tonoPelo = pelo ?? PELOS[(h >>> 3) % PELOS.length];
+  const mat = crearMateriales(color, acento, tonoPiel, tonoPelo);
+  const ladoCyber = 1; // brazo y ojo derechos
+
+  // --- Piernas: cadera, muslo, rodilla, espinilla y bota -------------------
+  function crearPierna(lado) {
+    const pierna = new THREE.Group();
+    pierna.position.set(lado * 0.115, 0.94, 0);
+    cuerpo.add(pierna);
+
+    esfera(0.105, mat.ropaOscura, pierna, 0, 0, 0, 1, 0.9, 1);
+    capsula(0.092, 0.24, mat.ropaOscura, pierna, 0, -0.2, 0);
+    caja(0.11, 0.1, 0.04, mat.chaleco, pierna, lado * 0.025, -0.18, 0.095);
+    caja(0.025, 0.13, 0.035, mat.goma, pierna, lado * 0.11, -0.16, 0.03);
+
+    const rodilla = new THREE.Group();
+    rodilla.position.set(0, -0.43, 0.01);
+    pierna.add(rodilla);
+
+    // Rodillera táctica.
+    caja(0.13, 0.115, 0.065, mat.chalecoDetalle, rodilla, 0, -0.02, 0.09);
+    caja(0.085, 0.05, 0.03, mat.goma, rodilla, 0, -0.02, 0.13);
+
+    if (lado === -1) {
+      // Pierna izquierda cibernética: espinilla metálica, pistones y luz.
+      const eje = cilindro(0.055, 0.055, 0.17, 10, mat.metal, rodilla, 0, 0, 0);
+      eje.rotation.z = Math.PI / 2;
+      cilindro(0.068, 0.052, 0.33, 8, mat.metalOscuro, rodilla, 0, -0.22, 0);
+      caja(0.05, 0.27, 0.025, mat.acento, rodilla, 0, -0.22, 0.064);
+      cilindro(0.017, 0.017, 0.27, 6, mat.metal, rodilla, 0.072, -0.2, -0.015);
+      cilindro(0.017, 0.017, 0.25, 6, mat.metal, rodilla, -0.072, -0.21, -0.015);
+      caja(0.085, 0.045, 0.08, mat.metal, rodilla, 0, -0.375, 0.02);
+    } else {
+      capsula(0.075, 0.24, mat.ropaOscura, rodilla, 0, -0.21, 0);
+      caja(0.12, 0.22, 0.09, mat.goma, rodilla, 0, -0.24, 0.055);
+      caja(0.13, 0.04, 0.115, mat.chaleco, rodilla, 0, -0.15, 0.05);
+    }
+
+    const pie = new THREE.Group();
+    pie.position.set(0, -0.45, 0.035);
+    rodilla.add(pie);
+    caja(0.13, 0.11, 0.27, mat.goma, pie, 0, 0.02, 0.005);
+    caja(0.125, 0.055, 0.11, mat.metalOscuro, pie, 0, 0.06, 0.1);
+    caja(0.14, 0.04, 0.28, mat.goma, pie, 0, -0.025, 0.005);
+
+    return { pierna, rodilla };
+  }
+
+  const { pierna: piernaIzq, rodilla: rodillaIzq } = crearPierna(-1);
+  const { pierna: piernaDer, rodilla: rodillaDer } = crearPierna(1);
+
+  // --- Cadera, cinturón y torso --------------------------------------------
+  caja(0.32, 0.16, 0.22, mat.ropaOscura, cuerpo, 0, 0.98, 0);
+  caja(0.35, 0.065, 0.235, mat.chaleco, cuerpo, 0, 1.065, 0);
+  caja(0.06, 0.05, 0.025, mat.metal, cuerpo, 0, 1.065, 0.125);
+  for (const x of [-0.13, 0.13]) {
+    caja(0.08, 0.1, 0.07, mat.chalecoDetalle, cuerpo, x, 1.03, 0.11);
+  }
+  // Funda en el muslo derecho.
+  caja(0.075, 0.17, 0.09, mat.chaleco, cuerpo, 0.205, 0.92, 0.03);
+  caja(0.045, 0.09, 0.045, mat.metalOscuro, cuerpo, 0.225, 0.97, 0.05);
+
+  const pecho = new THREE.Group();
+  pecho.position.set(0, 1.34, 0);
+  cuerpo.add(pecho);
+  const tronco = capsula(0.175, 0.22, mat.ropa, pecho, 0, 0, 0);
+  tronco.scale.set(1.18, 1, 0.72);
+
+  // Chaleco táctico con placas, correas y bolsillos.
+  caja(0.42, 0.34, 0.25, mat.chaleco, pecho, 0, 0.02, 0);
+  caja(0.33, 0.25, 0.045, mat.chalecoDetalle, pecho, 0, 0.03, 0.145);
+  caja(0.15, 0.14, 0.03, mat.metalOscuro, pecho, -0.095, 0.065, 0.175);
+  caja(0.025, 0.28, 0.02, mat.goma, pecho, -0.16, 0.02, 0.17);
+  caja(0.025, 0.28, 0.02, mat.goma, pecho, 0.17, 0.02, 0.17);
+  for (const x of [-0.14, -0.035, 0.07, 0.16]) {
+    caja(0.075, 0.115, 0.06, mat.chaleco, pecho, x, -0.135, 0.155);
+    caja(0.06, 0.02, 0.02, mat.metal, pecho, x, -0.085, 0.19);
+  }
+
+  // Puerto e implante pectoral (luz que respira).
+  const puerto = cilindro(0.055, 0.055, 0.04, 12, mat.metal, pecho, 0.115, 0.05, 0.17);
+  puerto.rotation.x = Math.PI / 2;
+  const anilloPuerto = cilindro(0.04, 0.04, 0.045, 12, mat.metalOscuro, pecho, 0.115, 0.05, 0.178);
+  anilloPuerto.rotation.x = Math.PI / 2;
+  const nucleo = cilindro(0.027, 0.027, 0.05, 10, mat.acento, pecho, 0.115, 0.05, 0.184);
+  nucleo.rotation.x = Math.PI / 2;
+  // Latiguillos del puerto al cuello y al costado.
+  const cable1 = caja(0.015, 0.16, 0.018, mat.goma, pecho, 0.125, 0.13, 0.165);
+  cable1.rotation.z = -0.28;
+  const cable2 = caja(0.14, 0.016, 0.018, mat.goma, pecho, 0.17, 0.015, 0.162);
+  cable2.rotation.z = -0.18;
+
+  // Mochila de implante en la espalda: batería, nodos y antena.
+  caja(0.33, 0.35, 0.15, mat.chaleco, cuerpo, 0, 1.34, -0.21);
+  caja(0.21, 0.2, 0.045, mat.metalOscuro, cuerpo, 0, 1.36, -0.295);
+  for (const y of [1.43, 1.36, 1.29]) {
+    caja(0.12, 0.022, 0.018, mat.acento, cuerpo, 0, y, -0.322);
+  }
+  for (const lado of [-1, 1]) {
+    cilindro(0.034, 0.034, 0.22, 8, mat.metal, cuerpo, lado * 0.14, 1.3, -0.275);
+    caja(0.045, 0.045, 0.02, mat.metal, cuerpo, lado * 0.14, 1.42, -0.275);
+  }
+  const antena = cilindro(0.008, 0.012, 0.22, 6, mat.metal, cuerpo, 0.15, 1.56, -0.26);
+  antena.rotation.z = -0.12;
+  esfera(0.018, mat.luz, cuerpo, 0.165, 1.67, -0.26);
+
+  // --- Brazos: hombro, codo, antebrazo y mano enguantada -------------------
+  function crearBrazo(lado) {
+    const brazo = new THREE.Group();
+    brazo.position.set(lado * 0.255, 1.47, 0);
+    cuerpo.add(brazo);
+
+    const esCibernetico = lado === ladoCyber;
+    esfera(0.105, esCibernetico ? mat.metalOscuro : mat.ropa, brazo, 0, 0, 0, 1.08, 0.92, 1.0);
+    if (esCibernetico) {
+      caja(0.12, 0.055, 0.15, mat.metal, brazo, lado * 0.02, 0.075, 0);
+      capsula(0.07, 0.2, mat.metalOscuro, brazo, 0, -0.17, 0);
+      caja(0.03, 0.15, 0.025, mat.acento, brazo, lado * 0.074, -0.16, 0);
+      cilindro(0.014, 0.014, 0.17, 6, mat.metal, brazo, -lado * 0.05, -0.17, -0.04);
+    } else {
+      caja(0.13, 0.05, 0.15, mat.ropaOscura, brazo, 0, 0.07, 0);
+      capsula(0.075, 0.2, mat.ropa, brazo, 0, -0.17, 0);
+      caja(0.125, 0.055, 0.13, mat.ropaOscura, brazo, 0, -0.3, 0);
+    }
+
+    const codo = new THREE.Group();
+    codo.position.set(0, -0.31, 0);
+    brazo.add(codo);
+
+    if (esCibernetico) {
+      const eje = cilindro(0.055, 0.055, 0.15, 10, mat.metal, codo, 0, 0, 0);
+      eje.rotation.z = Math.PI / 2;
+      capsula(0.06, 0.19, mat.metalOscuro, codo, 0, -0.15, 0);
+      caja(0.03, 0.16, 0.025, mat.acento, codo, lado * 0.066, -0.15, 0);
+      cilindro(0.014, 0.014, 0.17, 6, mat.metal, codo, -lado * 0.052, -0.15, -0.04);
+    } else {
+      esfera(0.068, mat.ropa, codo, 0, 0, 0);
+      capsula(0.065, 0.19, mat.ropa, codo, 0, -0.15, 0);
+      caja(0.115, 0.075, 0.125, mat.chaleco, codo, 0, -0.275, 0);
+      caja(0.04, 0.03, 0.02, mat.acento, codo, lado * 0.045, -0.275, 0.065);
+    }
+
+    const mano = new THREE.Group();
+    mano.position.set(0, -0.32, 0.01);
+    codo.add(mano);
+    caja(0.095, 0.09, 0.105, mat.guante, mano, 0, -0.03, 0.01);
+    for (let i = -1.5; i <= 1.5; i++) {
+      const dedo = caja(0.022, 0.085, 0.035, mat.guante, mano, i * 0.024, -0.095, 0.055);
+      dedo.rotation.x = 0.5;
+      caja(
+        0.022,
+        0.032,
+        0.03,
+        esCibernetico ? mat.metal : mat.piel,
+        mano,
+        i * 0.024,
+        -0.135,
+        0.082
+      ).rotation.x = 0.82;
+    }
+    const pulgar = caja(0.03, 0.06, 0.035, mat.guante, mano, lado * 0.055, -0.04, 0.055);
+    pulgar.rotation.set(0.4, 0, lado * 0.5);
+
+    return { brazo, codo, mano };
+  }
+
+  const { brazo: brazoIzq, codo: codoIzq } = crearBrazo(-1);
+  const { brazo: brazoDer, codo: codoDer } = crearBrazo(1);
+
+  // --- Cabeza: rostro, pelo, ojo cibernético y puertos en la nuca ----------
+  cilindro(0.058, 0.068, 0.11, 10, mat.pielOscura, cuerpo, 0, 1.61, 0);
+  for (const lado of [-1, 1]) {
+    const puertoCuello = cilindro(0.02, 0.02, 0.034, 8, mat.metal, cuerpo, lado * 0.052, 1.61, 0.025);
+    puertoCuello.rotation.z = Math.PI / 2;
+    esfera(0.011, mat.luz, cuerpo, lado * 0.072, 1.61, 0.025);
+  }
+
+  const cabeza = new THREE.Group();
+  cabeza.position.set(0, 1.76, 0);
+  cuerpo.add(cabeza);
+
+  esfera(0.135, mat.piel, cabeza, 0, 0.015, 0, 0.9, 1.08, 0.98);
+  caja(0.15, 0.085, 0.12, mat.piel, cabeza, 0, -0.072, 0.034);
+  esfera(0.052, mat.piel, cabeza, 0, -0.1, 0.075, 1.0, 0.75, 0.85);
+  // Orejas.
+  for (const lado of [-1, 1]) {
+    esfera(0.035, mat.piel, cabeza, lado * 0.124, 0.01, 0.005, 0.5, 1.0, 0.85);
+  }
+  // Nariz, cejas y boca.
+  const nariz = caja(0.028, 0.06, 0.05, mat.pielOscura, cabeza, 0, -0.015, 0.132);
+  nariz.rotation.x = -0.22;
+  caja(0.185, 0.022, 0.035, mat.pelo, cabeza, 0, 0.065, 0.112);
+  caja(0.075, 0.016, 0.018, mat.pielOscura, cabeza, 0, -0.062, 0.127);
+
+  // Ojo humano izquierdo.
+  esfera(0.02, mat.ojo, cabeza, -0.052, 0.032, 0.118, 1, 1, 0.55);
+  esfera(0.009, mat.iris, cabeza, -0.052, 0.032, 0.13, 1, 1, 0.6);
+  esfera(0.0045, mat.goma, cabeza, -0.052, 0.032, 0.136);
+
+  // Ojo cibernético derecho: placa, anillo metálico y lente encendida.
+  caja(0.1, 0.09, 0.035, mat.metalOscuro, cabeza, 0.056, 0.032, 0.112);
+  const aroOptico = cilindro(0.042, 0.048, 0.035, 12, mat.metal, cabeza, 0.058, 0.032, 0.128);
+  aroOptico.rotation.x = Math.PI / 2;
+  esfera(0.031, mat.luz, cabeza, 0.058, 0.032, 0.148, 1.0, 1.0, 0.45);
+  esfera(0.011, mat.goma, cabeza, 0.058, 0.032, 0.158, 1.0, 1.0, 0.5);
+  // Placa temporal, cable y puerto tras la oreja derecha.
+  caja(0.035, 0.085, 0.095, mat.metal, cabeza, 0.118, 0.025, 0.02);
+  caja(0.015, 0.04, 0.05, mat.acento, cabeza, 0.137, 0.025, 0.03);
+  const cableTemporal = caja(0.012, 0.12, 0.015, mat.goma, cabeza, 0.112, -0.065, -0.02);
+  cableTemporal.rotation.z = 0.22;
+  esfera(0.022, mat.metal, cabeza, 0.105, -0.02, -0.085, 1, 1, 0.7);
+  const antenaCabeza = cilindro(0.006, 0.009, 0.17, 6, mat.metal, cabeza, 0.12, 0.16, -0.04);
+  antenaCabeza.rotation.z = -0.18;
+
+  // Pelo: casquete superior desplazado hacia atrás para dejar ver la cara.
+  const casquete = new THREE.Mesh(
+    new THREE.SphereGeometry(0.145, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    mat.pelo
+  );
+  casquete.position.set(0, 0.025, -0.012);
+  casquete.scale.set(0.93, 1.05, 1.0);
+  casquete.rotation.x = -0.14;
+  casquete.castShadow = true;
+  casquete.receiveShadow = true;
+  cabeza.add(casquete);
+
+  // --- Fusil en las manos --------------------------------------------------
+  let fusil = null;
+  if (arma) {
+    fusil = crearFusil(mat);
+    fusil.position.set(0.11, 1.1, 0.29);
+    fusil.rotation.set(-0.02, 0.06, 0);
+    cuerpo.add(fusil);
+  }
+
+  // --- Anillo de energía en el suelo --------------------------------------
+  const anillo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.52, 0.028, 6, 28),
+    new THREE.MeshBasicMaterial({
+      color: acento,
+      transparent: true,
+      opacity: 0.62,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  anillo.rotation.x = -Math.PI / 2;
+  anillo.position.y = 0.025;
+  grupo.add(anillo);
+
+  // --- Placa con el nombre ------------------------------------------------
+  let placa = null;
+  let baseEtiquetaY = 2.08;
+  if (etiqueta && nombre) {
+    const tex = texturaEtiqueta(nombre, '#' + new THREE.Color(acento).getHexString());
+    placa = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })
+    );
+    placa.position.set(0, baseEtiquetaY, 0);
+    placa.scale.set(2.7, 0.68, 1);
+    grupo.add(placa);
+  }
+
+  grupo.scale.setScalar(escala);
+  grupo.userData = {
+    cuerpo,
+    piernaIzq,
+    piernaDer,
+    rodillaIzq,
+    rodillaDer,
+    brazoIzq,
+    brazoDer,
+    codoIzq,
+    codoDer,
+    manoIzq: brazoIzq.children ? brazoIzq.children[0] : null,
+    cabeza,
+    nucleo,
+    anillo,
+    placa,
+    baseEtiquetaY,
+    fusil,
+    tieneArma: !!arma,
+    baseY: 0,
+    t: Math.random() * 10,
+  };
+
+  return grupo;
+}
+
+export function animarPersonaje(grupo, dt, velocidad = 0, gesto = null) {
+  const u = grupo.userData;
+  if (!u || !u.cuerpo) return;
+  u.t += dt;
+  const t = u.t;
+  const rapido = Math.min(1, Math.max(0, velocidad / 6));
+  const frecuencia = 7.8 + rapido * 2.2;
+  const paso = Math.sin(t * frecuencia);
+  const balanceo = paso * (0.12 + rapido * 0.52);
+
+  // Marcha humana: las piernas se alternan y la rodilla se flexiona al volver.
+  u.piernaIzq.rotation.set(balanceo, 0, 0);
+  u.piernaDer.rotation.set(-balanceo, 0, 0);
+  u.rodillaIzq.rotation.x = -0.07 - Math.max(0, -balanceo) * 0.85;
+  u.rodillaDer.rotation.x = -0.07 - Math.max(0, balanceo) * 0.85;
+
+  // Postura base con el fusil encarado al pecho; sin arma, los brazos oscilan.
+  if (u.tieneArma) {
+    u.brazoDer.rotation.set(-0.62 + paso * 0.03, 0, -0.22);
+    u.brazoIzq.rotation.set(-0.82 - paso * 0.025, 0, 0.58);
+    u.codoDer.rotation.set(1.16, 0, 0);
+    u.codoIzq.rotation.set(1.3, 0, 0);
+  } else {
+    u.brazoDer.rotation.set(balanceo * 0.6, 0, 0.06);
+    u.brazoIzq.rotation.set(-balanceo * 0.7, 0, -0.06);
+    u.codoDer.rotation.set(0.1, 0, 0);
+    u.codoIzq.rotation.set(0.1, 0, 0);
+  }
+
+  u.cuerpo.position.y = Math.abs(paso) * rapido * 0.035 + Math.sin(t * 1.8) * 0.004;
+  u.cuerpo.rotation.set(0, 0, Math.sin(t * 4.2) * 0.01);
+  u.cabeza.rotation.y = Math.sin(t * 1.5) * 0.06;
+  u.cabeza.rotation.x = Math.sin(t * 1.1) * 0.015;
+  if (u.fusil) u.fusil.visible = !gesto;
+
+  if (gesto === 'saludar') {
+    u.brazoDer.rotation.set(0.15, 0, 2.05 + Math.sin(t * 12) * 0.28);
+    u.brazoIzq.rotation.set(0.1, 0, -0.08);
+    u.codoDer.rotation.set(0.1, 0, 0);
+    u.codoIzq.rotation.set(0.1, 0, 0);
+    u.cuerpo.position.y = Math.abs(Math.sin(t * 5.5)) * 0.025;
+    u.cuerpo.rotation.z = Math.sin(t * 5.5) * 0.03;
+  } else if (gesto === 'celebrar') {
+    const ritmo = Math.sin(t * 10);
+    u.brazoDer.rotation.set(0.1, 0, 2.45 + ritmo * 0.16);
+    u.brazoIzq.rotation.set(0.1, 0, -2.45 - ritmo * 0.16);
+    u.codoDer.rotation.set(0, 0, 0);
+    u.codoIzq.rotation.set(0, 0, 0);
+    u.cuerpo.position.y = Math.abs(Math.sin(t * 7.5)) * 0.08;
+    u.cuerpo.rotation.z = ritmo * 0.06;
+  } else if (gesto === 'provocar') {
+    u.brazoDer.rotation.set(-1.35 + Math.sin(t * 9) * 0.12, 0.1, 0.12);
+    u.brazoIzq.rotation.set(0.35, 0, -0.16);
+    u.codoDer.rotation.set(0.05, 0, 0);
+    u.codoIzq.rotation.set(0.25, 0, 0);
+    u.cuerpo.rotation.x = 0.14;
+    u.cuerpo.position.y = 0.02;
+  } else if (gesto === 'bailar') {
+    const ritmo = Math.sin(t * 8);
+    const contrario = Math.sin(t * 8 + Math.PI / 2);
+    u.cuerpo.position.y = Math.abs(Math.sin(t * 8)) * 0.07;
+    u.cuerpo.rotation.z = ritmo * 0.17;
+    u.cuerpo.rotation.y = Math.sin(t * 4) * 0.2;
+    u.brazoDer.rotation.set(-0.35 + contrario * 0.35, 0, 1.25 + ritmo * 0.65);
+    u.brazoIzq.rotation.set(-0.35 - contrario * 0.35, 0, -1.25 + ritmo * 0.65);
+    u.codoDer.rotation.set(0.25, 0, 0);
+    u.codoIzq.rotation.set(0.25, 0, 0);
+    u.piernaDer.rotation.set(Math.max(0, ritmo) * 0.28, 0, -ritmo * 0.14);
+    u.piernaIzq.rotation.set(Math.max(0, -ritmo) * 0.28, 0, -ritmo * 0.14);
+    u.rodillaDer.rotation.x = -0.2 - Math.max(0, ritmo) * 0.35;
+    u.rodillaIzq.rotation.x = -0.2 - Math.max(0, -ritmo) * 0.35;
+  } else {
+    u.cuerpo.rotation.x = 0;
+  }
+
+  u.anillo.rotation.z = t * 0.8;
+  u.anillo.material.opacity =
+    (gesto ? 0.55 : 0.42) + (gesto === 'bailar' ? 0.2 : 0.14) * Math.sin(t * (gesto ? 6 : 3.2));
+  u.nucleo.scale.setScalar(0.9 + 0.16 * Math.sin(t * 6));
+  if (u.placa) u.placa.position.y = u.baseEtiquetaY + Math.sin(t * 2.6) * 0.05;
+}

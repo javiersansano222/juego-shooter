@@ -6,7 +6,7 @@ export const PROLOGO = {
   lineas: [
     {
       quien: 'ESTACIÓN RELÁMPAGO',
-      texto: 'Unidad sin corriente detectada. Última recarga: hace 400 ciclos.',
+      texto: 'Operativo con implantes sin recarga detectado. Última recarga: hace 400 ciclos.',
     },
     {
       quien: 'ESTACIÓN RELÁMPAGO',
@@ -43,7 +43,7 @@ export const MISION_2 = {
     {
       quien: 'CENTINELA',
       texto:
-        'Unidad de prueba enviada. Dispara: las balas tardan, así que adivina dónde va a estar. Primera baja, un punto. Así se gana el torneo.',
+        'Operativo de prueba con placas subdérmicas. Se mueve y esquiva: dispara donde va a estar, no donde está. Primera baja, un punto. Así se gana el torneo.',
     },
   ],
 };
@@ -58,7 +58,7 @@ export const MISION_3 = {
   lineas: [
     {
       quien: 'CENTINELA',
-      texto: 'Aparece una unidad con licencia de torneo. No busca puntos. Te busca a ti.',
+      texto: 'Aparece Trueno, un operativo con licencia de torneo y músculo reforzado. No busca puntos. Te busca a ti.',
     },
     {
       quien: 'TRUENO',
@@ -78,7 +78,7 @@ export const MISION_4 = {
     {
       quien: 'CENTINELA',
       texto:
-        'Torneo oficial. Tres unidades, reglas de siempre: cada baja, un punto, primero a diez. Trueno no está inscrito. Todavía.',
+        'Torneo oficial. Tres operativos con implantes, reglas de siempre: cada baja, un punto, primero a diez. Trueno no está inscrito. Todavía.',
     },
   ],
 };
@@ -108,7 +108,7 @@ export const EPILOGO = {
   titulo: 'Campeón',
   boton: 'Volver al menú',
   parrafos: [
-    'Unidad con corriente. Torneo cerrado.',
+    'Operativo con corriente. Torneo cerrado.',
     'Trueno no volvió a inscribirse.',
     '— Recarga aplicada. Hasta la próxima, campeón.',
   ],

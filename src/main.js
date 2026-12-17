@@ -6,7 +6,7 @@ import { crearCombate } from './render/combate.js';
 import { crearArma } from './render/arma.js';
 import { crearCamaraEntrada } from './render/camaraEntrada.js';
 import { crearAudio } from './audio/audio.js';
-import { animarRobot } from './render/robot.js';
+import { animarPersonaje } from './render/personaje.js';
 import { crearPanelF3 } from './ui/f3.js';
 import { crearHUD } from './ui/hud.js';
 import { crearMenu } from './ui/menu.js';
@@ -19,7 +19,7 @@ import {
 import { crearEntrada } from './ui/entrada.js';
 import { crearMapa, crearEstado, paso } from './logic/movimiento.js';
 import { crearMision, pasoMision, anotarPunto } from './logic/mision.js';
-import { crearBot, pasoBot } from './logic/bots.js';
+import { crearBot, pasoBot, danoEfectivoBot, reaccionarGolpeBot } from './logic/bots.js';
 import { ARMAS, crearProyectil, avanzarProyectiles, direccionDesdeAngulos } from './logic/proyectiles.js';
 import { APARICION, CAJAS } from './mundo/arena1.js';
 import { CIUDAD, APARICIONES_RED } from './mundo/ciudad.js';
@@ -454,9 +454,26 @@ function manejarEventoRed(evento) {
   if (evento.tipo === 'golpe') {
     const golpe = evento.golpe;
     if (!golpe) return;
-    combate.impacto(golpe.x, golpe.y, golpe.z);
-    if (golpe.tipo === 'entidad' && (golpe.dueno === 'jugador' || String(golpe.dueno) === String(sala?.id))) hud.marcarGolpe();
-    if (golpe.tipo === 'entidad' && String(golpe.id) === String(sala?.id)) {
+    const esEntidad = golpe.tipo === 'entidad';
+    const victima = esEntidad
+      ? (remotosInfo.get(String(golpe.id))?.estado ?? null)
+      : null;
+    combate.impacto(
+      golpe.x,
+      golpe.y,
+      golpe.z,
+      esEntidad ? 0xff5a3c : 0xffb347,
+      {
+        entidad: esEntidad,
+        vx: golpe.vx,
+        vy: golpe.vy,
+        vz: golpe.vz,
+        muerte: false,
+        sueloY: victima ? victima.y + 0.03 : 0.03,
+      }
+    );
+    if (esEntidad && (golpe.dueno === 'jugador' || String(golpe.dueno) === String(sala?.id))) hud.marcarGolpe();
+    if (esEntidad && String(golpe.id) === String(sala?.id)) {
       hud.avisar(`Te dieron · ${Math.max(0, Math.round(golpe.vida ?? 0))} de vida`, 700);
     }
     return;
@@ -464,6 +481,19 @@ function manejarEventoRed(evento) {
   if (evento.tipo === 'baja') {
     const baja = evento.baja;
     if (!baja) return;
+    if (String(baja.victima) !== String(sala?.id)) {
+      const remoto = remotosInfo.get(String(baja.victima));
+      if (remoto?.estado) {
+        combate.muerteBot(
+          {
+            estado: remoto.estado,
+            nombre: remoto.nombre,
+            acento: remoto.color,
+          },
+          { sueloY: remoto.estado.y + 0.03 }
+        );
+      }
+    }
     if (String(baja.victima) === String(sala?.id)) {
       hud.avisar(`Te derribó ${baja.nombreAtacante}`, 1700);
     } else {
@@ -1530,6 +1560,10 @@ function pasoLogica(dt) {
           b.vida = b.vidaMax;
           b.estado = crearEstado(b.aparicion.x, b.aparicion.y, b.aparicion.z, 0);
           b.enfriamiento = 1;
+          b.esquivaTiempo = 0;
+          b.esquivaEnfria = 0;
+          b.saltoEsquiva = false;
+          b.fase = 'PATRULLAR';
         }
       }
       continue;
@@ -1599,10 +1633,19 @@ function pasoLogica(dt) {
   proyectiles = resultado.proyectiles;
 
   for (const golpe of resultado.golpes) {
-    combate.impacto(golpe.x, golpe.y, golpe.z);
-    if (golpe.tipo === 'entidad' && (golpe.dueno === 'jugador' || String(golpe.dueno) === String(sala?.id))) hud.marcarGolpe();
-    if (golpe.tipo !== 'entidad') continue;
+    if (golpe.tipo !== 'entidad') {
+      combate.impacto(golpe.x, golpe.y, golpe.z);
+      continue;
+    }
+    if (golpe.dueno === 'jugador') hud.marcarGolpe();
     if (golpe.id === 'jugador') {
+      combate.impacto(golpe.x, golpe.y, golpe.z, 0xff5a3c, {
+        entidad: true,
+        vx: golpe.vx,
+        vy: golpe.vy,
+        vz: golpe.vz,
+        sueloY: estado.y + 0.03,
+      });
       jugador.vida = Math.max(0, jugador.vida - golpe.dano);
       hud.ponerVida(jugador.vida, jugador.vidaMax);
       if (jugador.vida <= 0) {
@@ -1611,9 +1654,29 @@ function pasoLogica(dt) {
       }
     } else {
       const bot = bots.find((b) => b.id === golpe.id);
-      if (bot && bot.vivo) {
-        bot.vida -= golpe.dano;
-        if (bot.vida <= 0) alMorirBot(bot);
+      if (!bot || !bot.vivo) continue;
+      const sueloY = bot.estado.y + 0.03;
+      combate.impacto(golpe.x, golpe.y, golpe.z, 0xff5a3c, {
+        entidad: true,
+        vx: golpe.vx,
+        vy: golpe.vy,
+        vz: golpe.vz,
+        sueloY,
+      });
+      // Las placas subdérmicas reducen el daño; el simulador usa la misma regla.
+      const dano = danoEfectivoBot(bot, golpe.dano);
+      bot.vida = Math.max(0, bot.vida - dano);
+      if (bot.vida <= 0) {
+        combate.muerteBot(bot, {
+          vx: golpe.vx,
+          vy: golpe.vy,
+          vz: golpe.vz,
+          sueloY,
+        });
+        alMorirBot(bot);
+      } else {
+        // El impacto lo hace reaccionar: rompe la línea de fuego y esquiva.
+        reaccionarGolpeBot(bot);
       }
     }
   }
@@ -1782,7 +1845,7 @@ function bucle() {
       avatarJugador.visible = true;
       avatarJugador.position.set(estado.x, estado.y, estado.z);
       avatarJugador.rotation.y = vista.control.yaw + Math.PI;
-      animarRobot(avatarJugador, dt, 0, emote);
+      animarPersonaje(avatarJugador, dt, 0, emote);
     } else {
       avatarJugador.visible = false;
     }

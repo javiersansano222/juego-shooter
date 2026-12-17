@@ -33,7 +33,7 @@
 
 ## La historia
 
-**Premisa.** En la frontera del mundo de Chispa hay estaciones de recarga que pagan energía a quien gana sus torneos. Tu robot lleva 400 ciclos sin corriente; la Estación Relámpago le ofrece una última oportunidad: cinco duelos, y si los gana, batería para un año. El torneo *es* la regla central: cada baja suma energía.
+**Premisa.** En la frontera del mundo de Chispa hay estaciones de recarga que pagan energía a quien gana sus torneos. Tu cuerpo lleva implantes tecnológicos y 400 ciclos sin recarga; la Estación Relámpago te ofrece una última oportunidad: cinco duelos, y si los ganas, energía para un año. Los rivales son operativos humanos con implantes, placas subdérmicas y reflejos aumentados. El torneo *es* la regla central: cada baja suma energía.
 
 **Personajes**
 
@@ -44,7 +44,7 @@
 **Prólogo** *(pantalla de inicio, antes de la misión 1)*
 
 > **ESTACIÓN RELÁMPAGO — REGISTRO DE ENERGÍA**
-> Unidad sin corriente detectada. Última recarga: hace 400 ciclos.
+> Operativo con implantes sin recarga detectado. Última recarga: hace 400 ciclos.
 > Oferta única: cinco duelos. Ganas energía. Pierdes, y quedas como estás.
 > — ¿Entrás o mirás?
 
@@ -52,20 +52,20 @@
 
 > **CENTINELA:** El suelo está cargado, pero no te alcanza. Corre, salta dos veces, pégate a las paredes y baja deslizándote. La zona de recarga está arriba. Arriba, no al lado.
 
-**Misión 2 — *Primer contacto*** · objetivo `eliminar` a 1 bot · enseña: disparar
+**Misión 2 — *Primer contacto*** · objetivo `eliminar` a 1 operativo · enseña: disparar
 
-> **CENTINELA:** Unidad de prueba enviada. Dispara: las balas tardan, así que adivina dónde va a estar. Primera baja, un punto. Así se gana el torneo.
+> **CENTINELA:** Operativo de prueba con placas subdérmicas. Se mueve y esquiva: dispara donde va a estar, no donde está. Primera baja, un punto. Así se gana el torneo.
 
 **Misión 3 — *El rival*** · objetivo `sobrevivir` 45 segundos
 
-> **CENTINELA:** Aparece una unidad con licencia de torneo. No busca puntos. Te busca a ti.
+> **CENTINELA:** Aparece Trueno, un operativo con licencia de torneo y músculo reforzado. No busca puntos. Te busca a ti.
 > **TRUENO:** Vos sos el que lleva 400 ciclos parado. Vení, que te enseño a caer.
 
-**Misión 4 — *El torneo*** · objetivo `puntos`: primero a 10, contra 3 bots
+**Misión 4 — *El torneo*** · objetivo `puntos`: primero a 10, contra 3 operativos
 
-> **CENTINELA:** Torneo oficial. Tres unidades, reglas de siempre: cada baja, un punto, primero a diez. Trueno no está inscrito. Todavía.
+> **CENTINELA:** Torneo oficial. Tres operativos con implantes, reglas de siempre: cada baja, un punto, primero a diez. Trueno no está inscrito. Todavía.
 
-**Misión 5 — *La final*** · objetivo `puntos`: primero a 15, Trueno + 2 bots · modificador: empiezas 0–3 y luces bajas
+**Misión 5 — *La final*** · objetivo `puntos`: primero a 15, Trueno + 2 operativos · modificador: empiezas 0–3 y luces bajas
 
 > **CENTINELA:** Trueno se inscribió al final. Ventaja de tres puntos por haber llegado antes. Y sí, él pidió la arena con las luces bajas.
 > **TRUENO:** Tres puntos de ventaja. Si los remontás, la corriente es tuya.
@@ -73,11 +73,11 @@
 **Epílogo** *(tras la misión 5)*
 
 > **ESTACIÓN RELÁMPAGO — CARGA COMPLETA**
-> Unidad con corriente. Torneo cerrado.
+> Operativo con corriente. Torneo cerrado.
 > Trueno no volvió a inscribirse.
 > — Recarga aplicada. Hasta la próxima, campeón.
 
-*La historia es un jugador contra bots. El online es eliminación a N puntos, sin misiones ni briefings en red.*
+*La historia es un jugador contra operativos controlados por la IA (bots en el código). El online es eliminación a N puntos, sin misiones ni briefings en red.*
 
 ---
 
@@ -95,7 +95,7 @@ src/
     ranking.js      entradas y orden del ranking
   historia/    guion.js — misiones, briefings, líneas (dato, no lógica)
   audio/       audio.js — música y efectos procedurales con Web Audio
-  render/      escena, cámara, pixel (render directo), robot, arma, combate, texturas
+  render/      escena, cámara, pixel (render directo), personaje, arma, combate, texturas
   red/         salaLocal.js (BroadcastChannel), rankingLocal.js y rankingSupabase.js
   ui/          menú, HUD, panel F3 y briefings
 tools/
@@ -109,9 +109,9 @@ de física aparte. `three` solo se usa en `render/` y en el bucle de `main.js`.
 
 ## La red, en cuatro líneas
 
-1. **Cada jugador** simula su robot y envía posición + input **15 veces por segundo**.
+1. **Cada jugador** simula su personaje y envía posición + input **15 veces por segundo**.
 2. **El anfitrión** (el más antiguo de la sala) ejecuta reglas y proyectiles y envía estado **5 veces por segundo**. Si se va, hereda el siguiente.
-3. **Los demás robots** se pintan interpolados, **100 ms en el pasado**. Los disparos viajan como eventos validados por el host.
+3. **Los demás personajes** se pintan interpolados, **100 ms en el pasado**. Los disparos viajan como eventos validados por el host.
 4. **Al acabar**, cada jugador apunta su resultado en la base de datos; las políticas impiden escribir el de otro.
 
 ## Las 8 sesiones
@@ -123,7 +123,7 @@ de física aparte. `three` solo se usa en `render/` y en el bucle de `main.js`.
 | 3 | **Armas, bots y misiones** | Proyectiles, bots de steering, misiones 2 y 3 con sus briefings |
 | 4 | **Hito 1: la historia se puede terminar** | Misiones 4 y 5, prólogo y epílogo, cuenta atrás, marcador, pantalla final. Balance con `simular.js` |
 | 5 | **Multijugador I** | «Crear sala» de 4 letras, todos se ven moverse |
-| 6 | **Multijugador II** ✅ | Vestíbulo, partidas completas en red, disparos validados, herencia de anfitrión, ranking local + SQL con RLS listo. **Rediseño visual:** arena neón para la campaña, Distrito 09 para el multijugador, robots con blindaje y articulaciones, arma en primera persona y balas visibles. **Ampliación:** música procedural, mira con clic derecho, slide con Q y gestos/bailes |
+| 6 | **Multijugador II** ✅ | Vestíbulo, partidas completas en red, disparos validados, herencia de anfitrión, ranking local + SQL con RLS listo. **Rediseño visual:** arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y placas subdérmicas, arma VK-7 detallada en primera persona, sangre y despojos, y balas visibles. **Ampliación:** bots más móviles y resistentes, música procedural, mira con clic derecho, slide con Q y gestos/bailes |
 | 7 | **Juego completo** | Estados, ajustes, ayuda y acabado de briefings |
 | 8 | **Release y defensa** | 1.0 publicada con documentación |
 
@@ -133,13 +133,14 @@ La primera versión pintaba a 180p con `NearestFilter`. El efecto buscaba pixel 
 ocultaba las armas y las balas y dejaba la arena sin color. La presentación se rehízo sin tocar reglas ni red:
 
 - **Escena:** atardecer espacial con cielo degradado, estrellas, planeta anillado, ciudad lejana, rejilla de
-  energía, neones, carteles y haces de luz. La pantalla de título añade una vitrina con el robot protagonista.
+  energía, neones, carteles y haces de luz. La pantalla de título añade una vitrina con el operativo protagonista.
 - **Entrada:** plano cinematográfico de la arena o del Distrito 09 con letterbox, rótulo, objetivo, rival y
   subtítulos de Centinela; 8,6 s la primera vez y 3,6 s al repetir. Se salta con Espacio, Enter, Escape o clic
   y después arranca la cuenta atrás 3-2-1.
-- **Avatares:** robots low-poly reutilizables, con visor encendido, anillo en los pies, arma y placa de nombre.
-- **Primera persona:** rifle con manos, mira, retroceso, balanceo y fogonazo, pintado en una escena superpuesta.
-- **Balas:** núcleo blanco, halo, cola y trazadora; cian para el jugador y naranja para los rivales. Chispas al impactar.
+- **Avatares:** personas con implantes reutilizables (ojo cibernético, brazo y pierna mecánicos, puerto pectoral, mochila de batería, ropa táctica), anillo en los pies, fusil y placa de nombre.
+- **Primera persona:** fusil VK-7 con receptor, raíles, guardamanos, cargador curvo, culata, mira holográfica, linterna, manos enguantadas, retroceso, balanceo, fogonazo, humo y casquillos, pintado en una escena superpuesta.
+- **Balas e impactos:** núcleo blanco, halo, cola y trazadora; cian para el jugador y naranja para los rivales. Chispas en paredes; sangre direccional, charcos, despojos y chispas del implante al alcanzar o derribar a un operativo.
+- **Bots:** más móviles y resistentes, con placas subdérmicas (`blindaje`), esquivas laterales, saltos y reacción al recibir un impacto.
 - **Interfaz:** HUD y menús translúcidos con la misma paleta cian/naranja, sin pixelar el texto.
 - **Render:** resolución completa, antialias, `ACESFilmicToneMapping` y sombras suaves, con la exposición
   y las luces bajadas para que el neón no deslumbre.

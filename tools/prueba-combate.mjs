@@ -1,7 +1,13 @@
 // Pruebas de combate y misiones 2-5, sin navegador: `npm run pruebas`.
 import { crearMapa, crearEstado, paso } from '../src/logic/movimiento.js';
 import { crearMision, pasoMision, anotarPunto } from '../src/logic/mision.js';
-import { crearBot, pasoBot, hayLineaDeVision } from '../src/logic/bots.js';
+import {
+  crearBot,
+  pasoBot,
+  hayLineaDeVision,
+  danoEfectivoBot,
+  reaccionarGolpeBot,
+} from '../src/logic/bots.js';
 import {
   ARMAS,
   crearProyectil,
@@ -197,6 +203,45 @@ prueba('el bot no dispara si una pared tapa la línea de visión', () => {
     if (decision.disparo) disparos += 1;
   }
   afirmar(disparos === 0 && bot.fase !== 'ATACAR', `no debería disparar ni atacar (${bot.fase})`);
+});
+
+prueba('las placas subdérmicas reducen el daño y el impacto hace reaccionar al bot', () => {
+  const bot = crearBot('bot0', 0, 0, 0, { semilla: 5 });
+  afirmar(bot.blindaje > 0, 'el bot por defecto debería tener blindaje');
+  const efectivo = danoEfectivoBot(bot, 20);
+  afirmar(efectivo < 20 && efectivo > 0, `el daño efectivo debería ser menor (${efectivo})`);
+  bot.fase = 'ATACAR';
+  bot.esquivaEnfria = 0;
+  reaccionarGolpeBot(bot);
+  afirmar(bot.esquivaTiempo > 0 && bot.esquivaEnfria > 0, 'el impacto debería activar la esquiva reactiva');
+  const abierto = crearMapa([{ min: [-20, -2, -20], max: [20, 0, 20] }]);
+  const antes = bot.estado.x;
+  let movio = false;
+  for (let i = 0; i < 30; i++) {
+    const decision = pasoBot(bot, { x: 0, y: 0, z: 6, vida: 100 }, abierto, ARMAS.rifle, FIXED);
+    bot.estado = paso(bot.estado, decision.input, abierto, FIXED);
+    if (Math.abs(bot.estado.x - antes) > 0.05) movio = true;
+  }
+  afirmar(movio, 'durante la esquiva el bot debería desplazarse lateralmente');
+});
+
+prueba('en combate el bot se mueve y cambia de lado', () => {
+  const abierto = crearMapa([{ min: [-20, -2, -20], max: [20, 0, 20] }]);
+  const bot = crearBot('bot0', 0, 0, 0, { error: 1, semilla: 11 });
+  bot.fase = 'ATACAR';
+  const jugador = { x: 0, y: 0, z: 7, vida: 100 };
+  const lados = new Set();
+  let desplazamiento = 0;
+  let anteriorX = bot.estado.x;
+  for (let i = 0; i < 120 * 6; i++) {
+    const decision = pasoBot(bot, jugador, abierto, ARMAS.rifle, FIXED);
+    bot.estado = paso(bot.estado, decision.input, abierto, FIXED);
+    desplazamiento += Math.abs(bot.estado.x - anteriorX);
+    anteriorX = bot.estado.x;
+    lados.add(Math.sign(decision.input.x || 0));
+  }
+  afirmar(desplazamiento > 1.5, `el bot debería moverse por el escenario (${desplazamiento.toFixed(2)})`);
+  afirmar(lados.has(-1) && lados.has(1), 'el bot debería cambiar de dirección lateral');
 });
 
 prueba('el bot recorre callejón, azotea y pasarela del Distrito 09', () => {

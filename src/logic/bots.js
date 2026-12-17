@@ -15,7 +15,7 @@ export function mulberry32(semilla) {
 }
 
 export function crearBot(id, x, y, z, opciones = {}) {
-  const vida = opciones.vida ?? 100;
+  const vida = opciones.vida ?? 140;
   return {
     id,
     nombre: opciones.nombre ?? 'Unidad',
@@ -24,6 +24,8 @@ export function crearBot(id, x, y, z, opciones = {}) {
     vida,
     vidaMax: vida,
     vivo: true,
+    // Placas subdérmicas del implante: reducen el daño recibido.
+    blindaje: opciones.blindaje ?? 0.2,
     error: opciones.error ?? 0.1,
     distMin: opciones.distMin ?? 4,
     distMax: opciones.distMax ?? 8,
@@ -35,12 +37,37 @@ export function crearBot(id, x, y, z, opciones = {}) {
     strafe: 1,
     tiempoSaltar: 0,
     tiempoRespawn: 0,
+    // Esquiva reactiva: al recibir un impacto el bot rompe la línea de fuego.
+    esquivaTiempo: 0,
+    esquivaDir: 1,
+    esquivaEnfria: 0,
+    tiempoEsquiva: 0.8 + (opciones.semilla ?? 1234) % 7 * 0.11,
+    saltoEsquiva: false,
     rng: mulberry32(opciones.semilla ?? 1234),
     // FSM mínima: PATRULLAR -> PERSEGUIR -> ATACAR.
     fase: opciones.fase ?? 'PATRULLAR',
     patrulla: 0,
     ruta: opciones.ruta ?? opciones.patrulla ?? null,
   };
+}
+
+// Daño efectivo tras el blindaje subdérmico. Se usa en el juego y en el
+// simulador para que el balance medido sea el mismo que se juega.
+export function danoEfectivoBot(bot, dano) {
+  const blindaje = Math.max(0, Math.min(0.75, Number(bot?.blindaje) || 0));
+  return dano * (1 - blindaje);
+}
+
+// Un impacto hace que el bot reaccione: ráfaga lateral corta y, a veces,
+// un salto para obligar a corregir la puntería.
+export function reaccionarGolpeBot(bot) {
+  if (!bot || !bot.vivo) return;
+  if (bot.esquivaEnfria > 0) return;
+  bot.esquivaEnfria = 0.5 + bot.rng() * 0.5;
+  bot.esquivaTiempo = 0.26 + bot.rng() * 0.14;
+  bot.esquivaDir = bot.rng() < 0.5 ? -1 : 1;
+  bot.saltoEsquiva = bot.rng() < 0.35;
+  bot.tiempoEsquiva = 0.9 + bot.rng() * 0.7;
 }
 
 function haySueloDelante(mapa, x, z, y) {
@@ -173,7 +200,13 @@ export function pasoBot(bot, jugador, mapa, arma, dt) {
   bot.tiempoStrafe -= dt;
   if (bot.tiempoStrafe <= 0) {
     bot.strafe = bot.rng() < 0.5 ? -1 : 1;
-    bot.tiempoStrafe = 0.7 + bot.rng() * 1.2;
+    bot.tiempoStrafe = 0.55 + bot.rng() * 0.95;
+  }
+  bot.esquivaEnfria = Math.max(0, bot.esquivaEnfria - dt);
+  let esquivando = false;
+  if (bot.esquivaTiempo > 0) {
+    bot.esquivaTiempo = Math.max(0, bot.esquivaTiempo - dt);
+    esquivando = bot.esquivaTiempo > 0;
   }
 
   let yaw = Math.atan2(-dx, -dz);
@@ -209,9 +242,33 @@ export function pasoBot(bot, jugador, mapa, arma, dt) {
       x = 0;
     }
   } else {
-    if (dist > bot.distMax) z = 1;
-    else if (dist < bot.distMin) z = -1;
-    x = bot.strafe * (z === 0 ? 0.8 : 0.35);
+    // En combate el bot nunca se queda quieto: orbita, cambia de lado y hace
+    // ráfagas de esquiva laterales (más aún si está herido).
+    if (!esquivando) {
+      bot.tiempoEsquiva -= dt;
+      if (bot.tiempoEsquiva <= 0) {
+        bot.tiempoEsquiva = 1.2 + bot.rng() * 1.4;
+        bot.esquivaTiempo = 0.2 + bot.rng() * 0.18;
+        bot.esquivaDir = bot.rng() < 0.5 ? -1 : 1;
+        bot.saltoEsquiva = bot.rng() < 0.22;
+        esquivando = true;
+      }
+    }
+    if (esquivando) {
+      x = bot.esquivaDir;
+      z = dist > bot.distMax ? 0.35 : dist < bot.distMin ? -0.35 : 0;
+    } else if (dist > bot.distMax) {
+      z = 1;
+      x = bot.strafe * 0.45;
+    } else if (dist < bot.distMin) {
+      z = -1;
+      x = bot.strafe * 0.45;
+    } else if (bot.vida < bot.vidaMax * 0.35) {
+      z = -0.65;
+      x = bot.strafe * 0.55;
+    } else {
+      x = bot.strafe;
+    }
     x *= bot.velocidadFactor;
     z *= bot.velocidadFactor;
   }
@@ -255,6 +312,10 @@ export function pasoBot(bot, jugador, mapa, arma, dt) {
       saltar = true;
       bot.tiempoSaltar = 0.22;
     }
+  } else if (esquivando && bot.saltoEsquiva && e.enSuelo && bot.tiempoSaltar <= 0) {
+    saltar = true;
+    bot.saltoEsquiva = false;
+    bot.tiempoSaltar = 0.9;
   } else if (e.enSuelo && bot.tiempoSaltar <= 0 &&
     (jugador.y > e.y + 1.4 || (velocidad < 1 && dist > 2))) {
     saltar = true;

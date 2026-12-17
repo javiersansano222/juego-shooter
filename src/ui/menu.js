@@ -123,8 +123,9 @@ export function crearMenu(acciones = {}) {
       <h1 class="menu-logo">VATIO</h1>
       <div class="menu-lema">DUELOS DE CORRIENTE</div>
       <p class="menu-premisa">
-        Llevas 400 ciclos sin corriente. La estación ofrece cinco duelos: ganas energía
-        o sigues apagado. En la arena, otros robots ya están calentando.
+        Llevas 400 ciclos sin recarga y tus implantes aguantan poco más. La estación
+        ofrece cinco duelos: ganas energía o te apagas. En la arena, otros operativos
+        con implantes ya están calentando.
       </p>
       <div class="menu-mundo">UN FPS ARENA CON WALL-RUN, DOBLE SALTO Y SLIDE</div>
       <div class="menu-botones">

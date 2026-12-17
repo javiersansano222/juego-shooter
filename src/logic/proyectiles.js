@@ -3,11 +3,11 @@
 
 export const ARMAS = {
   rifle: {
-    nombre: 'Rifle',
-    cadencia: 7.5,     // disparos por segundo
-    dano: 16,
-    velocidad: 58,     // m/s
-    dispersion: 0.012,
+    nombre: 'Fusil VK-7',
+    cadencia: 8.5,     // disparos por segundo
+    dano: 20,
+    velocidad: 58,     // m/s (las balas se ven y se pueden esquivar)
+    dispersion: 0.009,
     vida: 2,           // segundos
     color: 0x9fe8ff,
   },
@@ -107,6 +107,9 @@ export function avanzarProyectiles(proyectiles, mundo, dt, opciones = {}) {
         x: ax + (bx - ax) * tMin,
         y: ay + (by - ay) * tMin,
         z: az + (bz - az) * tMin,
+        vx: p.vx,
+        vy: p.vy,
+        vz: p.vz,
       });
       continue;
     }
