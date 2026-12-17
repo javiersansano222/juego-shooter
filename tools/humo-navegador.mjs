@@ -46,7 +46,7 @@ try {
     if (m.type() === 'error') errores.push(m.text());
   });
 
-  await pagina.goto('http://localhost:5173/', { waitUntil: 'networkidle0', timeout: 30000 });
+  await pagina.goto('http://127.0.0.1:5173/', { waitUntil: 'networkidle0', timeout: 30000 });
   await pagina.waitForFunction('window.__listo === true', { timeout: 15000 });
 
   const titulo = await pagina.evaluate(`({
@@ -583,7 +583,7 @@ try {
   paginaB.on('console', (m) => {
     if (m.type() === 'error') erroresB.push(m.text());
   });
-  await paginaB.goto('http://localhost:5173/', { waitUntil: 'networkidle0', timeout: 30000 });
+  await paginaB.goto('http://127.0.0.1:5173/', { waitUntil: 'networkidle0', timeout: 30000 });
   await paginaB.waitForFunction('window.__listo === true', { timeout: 15000 });
 
   await pagina.evaluate(`document.querySelector('.menu-multijugador').click()`);

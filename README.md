@@ -9,8 +9,8 @@ El diseño completo (qué entra, qué queda fuera y el guion de la historia): **
 
 ```bash
 npm install
-npm start          # arranca el juego y lo abre directamente en el navegador
-npm run dev        # servidor de desarrollo en http://localhost:5173 (sin abrir el navegador)
+npm start          # arranca el juego en http://127.0.0.1:5173 y lo abre en el navegador
+npm run dev        # servidor de desarrollo en http://127.0.0.1:5173 (sin abrir el navegador)
 npm run pruebas    # lógica pura en node, sin navegador (45 pruebas)
 npm run humo       # navegador real: campaña completa + dos pestañas jugando una partida en red
 npm run simular    # 450 partidas por misión: balance de las misiones 3, 4 y 5
@@ -43,7 +43,7 @@ Arranque → pantalla de título (contexto) → menú principal
 La red sigue siendo **local, entre pestañas del mismo navegador**, con `BroadcastChannel`
 (`src/red/salaLocal.js`). La interfaz ya habla el protocolo definitivo (`entrar`, `mover`, `empezar`,
 `disparo`, `partida`, `tiro`, `evento`, `salir`), así que sustituir el transporte por Supabase Realtime
-no cambia la lógica del juego. Para probarla: abre dos pestañas en `http://localhost:5173`, crea sala
+no cambia la lógica del juego. Para probarla: abre dos pestañas en `http://127.0.0.1:5173`, crea sala
 en una y únete con el código en la otra; el anfitrión inicia cuando estén los dos.
 
 ### Supabase (preparado, sin conectar)
@@ -73,7 +73,7 @@ Captura con acción previa (para fotografiar una parte concreta):
 
 ```powershell
 $env:CAPTURA_EVAL='juego.irAMision(4); juego.saltarCuentaAtras()'
-node tools/captura.mjs http://localhost:5173/ capturas/loquesea.png
+node tools/captura.mjs http://127.0.0.1:5173/ capturas/loquesea.png
 ```
 
 ## Presentación visual

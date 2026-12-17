@@ -19,7 +19,7 @@ const CANDIDATOS = [
   '/usr/bin/microsoft-edge',
 ];
 
-const url = process.argv[2] || 'http://localhost:5173/';
+const url = process.argv[2] || 'http://127.0.0.1:5173/';
 const salida = process.argv[3] || path.join('capturas', 'actual.png');
 
 const navegador = CANDIDATOS.find((p) => fs.existsSync(p));

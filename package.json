@@ -5,8 +5,8 @@
   "type": "module",
   "description": "Vatio (título provisional) — FPS arena con wall-run. Campaña completa y multijugador local con ranking (sesión 6 de 8).",
   "scripts": {
-    "start": "vite --open",
-    "dev": "vite",
+    "start": "vite --open --host 127.0.0.1",
+    "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview",
     "captura": "node tools/captura.mjs",
