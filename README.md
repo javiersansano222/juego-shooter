@@ -9,7 +9,8 @@ El diseño completo (qué entra, qué queda fuera y el guion de la historia): **
 
 ```bash
 npm install
-npm run dev        # abre el juego en http://localhost:5173
+npm start          # arranca el juego y lo abre directamente en el navegador
+npm run dev        # servidor de desarrollo en http://localhost:5173 (sin abrir el navegador)
 npm run pruebas    # lógica pura en node, sin navegador (45 pruebas)
 npm run humo       # navegador real: campaña completa + dos pestañas jugando una partida en red
 npm run simular    # 450 partidas por misión: balance de las misiones 3, 4 y 5
