@@ -283,7 +283,13 @@ export function crearHUD({ alMenu = null } = {}) {
       bTitulo.textContent = guion.titulo;
       bBoton.textContent = guion.boton ?? 'Empezar';
       bLineas.innerHTML = '';
-      for (const l of guion.lineas) {
+      // El diálogo de la misión se cuenta en la entrada cinematográfica; el
+      // briefing resume el objetivo para que no se repita dos veces.
+      const lineas = [...(guion.lineas ?? [])];
+      if (!lineas.length && guion.objetivo) {
+        lineas.push({ quien: 'OBJETIVO', texto: guion.objetivo });
+      }
+      for (const l of lineas) {
         const div = document.createElement('div');
         div.className = 'linea';
         const b = document.createElement('b');

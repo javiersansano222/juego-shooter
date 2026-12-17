@@ -36,6 +36,7 @@ Arranque → pantalla de título (contexto) → menú principal
 - El **host valida los disparos** y simula las balas; los clientes predicen su movimiento y pintan los avatares.
 - Si el anfitrión sale a mitad de partida, **el siguiente jugador hereda** el último estado y la partida continúa.
 - Al terminar, el resultado muestra la **clasificación de la partida**, el anfitrión guarda los resultados en el ranking local y todos pueden volver al vestíbulo para la revancha.
+- Cada partida abre con una **entrada cinematográfica** de 8,6 s (3,6 s si repites misión o revancha): plano del escenario, rótulo, objetivo, rival y una o dos líneas de Centinela. Se salta con **Espacio, Enter, Escape o clic**; después llega la cuenta atrás 3-2-1 de siempre. La entrada no depende del audio para terminar.
 - El menú es mínimo a propósito: Campaña y Multijugador. Ajustes y acabado llegan en la sesión 7.
 
 La red sigue siendo **local, entre pestañas del mismo navegador**, con `BroadcastChannel`
@@ -82,6 +83,11 @@ anillado, ciudad lejana, rejilla de energía, haces de luz, carteles y cristales
 El multijugador se juega en el **Distrito 09**: cuatro manzanas de edificios alrededor de dos avenidas en cruz,
 una plaza central con un faro holográfico, callejones para wall-run, escalerillas a las azoteas, una pasarela
 elevada, contenedores, coches y farolas. El horizonte lo cierra una silueta de rascacielos con ventanas encendidas.
+
+Cada partida abre con una **entrada cinematográfica** propia: la cámara recorre la arena o el distrito mientras
+aparecen el rótulo, el objetivo, el rival y la transmisión de Centinela. El briefing de la misión resume el
+objetivo y deja el diálogo para la entrada, así no se cuenta dos veces. Al acabar (o al saltarla) empieza la
+cuenta atrás 3-2-1 y se cede el control.
 
 Los avatares son robots con placas de blindaje, hombreras redondeadas, articulaciones hidráulicas, manos, visor
 encendido, anillo en los pies, fusil y placa de nombre; el jugador lleva un rifle en primera persona con retroceso,
@@ -196,6 +202,8 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - `capturas/visual-titulo.png` — título con la vitrina del robot y el letrero CHISPA
 - `capturas/visual-menu.png` — menú principal sobre la arena
 - `capturas/visual-ciudad.png` — Distrito 09 visto desde el menú de multijugador
+- `capturas/entrada-campana.png` — entrada cinematográfica de una misión con Centinela y el objetivo
+- `capturas/entrada-red.png` — entrada de una partida en el Distrito 09 con el rival y el objetivo
 - `capturas/visual-vestibulo.png` — vestíbulo con el código y la lista de jugadores
 - `capturas/visual-arena.png` — partida de campaña con HUD, arma y trazadoras
 - `capturas/visual-bala.png` — detalle de una bala de energía y su estela

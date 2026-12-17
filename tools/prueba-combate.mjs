@@ -1,7 +1,7 @@
 // Pruebas de combate y misiones 2-5, sin navegador: `npm run pruebas`.
-import { crearMapa, crearEstado } from '../src/logic/movimiento.js';
+import { crearMapa, crearEstado, paso } from '../src/logic/movimiento.js';
 import { crearMision, pasoMision, anotarPunto } from '../src/logic/mision.js';
-import { crearBot, pasoBot } from '../src/logic/bots.js';
+import { crearBot, pasoBot, hayLineaDeVision } from '../src/logic/bots.js';
 import {
   ARMAS,
   crearProyectil,
@@ -10,6 +10,7 @@ import {
 } from '../src/logic/proyectiles.js';
 import { CAJAS } from '../src/mundo/arena1.js';
 import { CAMPANA } from '../src/mundo/campana.js';
+import { CIUDAD, APARICIONES_RED } from '../src/mundo/ciudad.js';
 
 const mapa = crearMapa(CAJAS);
 const FIXED = 1 / 120;
@@ -165,6 +166,72 @@ prueba('las misiones sin puntos no aceptan anotaciones', () => {
   const m = crearMision({ ...cfg, aparicion: cfg.aparicion });
   afirmar(anotarPunto(m, 'jugador') === false, 'no debería anotar');
   afirmar(m.puntosJugador === 0 && m.puntosRival === 0, 'el marcador sigue a cero');
+});
+
+console.log('Bots en Distrito 09');
+
+prueba('el bot adelanta la puntería a un jugador en movimiento', () => {
+  const abierto = crearMapa([{ min: [-20, -2, -20], max: [20, 0, 20] }]);
+  const bot = crearBot('bot0', 0, 0, 0, { error: 0, semilla: 7 });
+  bot.enfriamiento = 0;
+  const jugador = { x: 0, y: 0, z: 12, vx: 5, vy: 0, vz: 0, vida: 100 };
+  const decision = pasoBot(bot, jugador, abierto, ARMAS.rifle, FIXED);
+  afirmar(decision.disparo, 'debería disparar con línea de visión');
+  const d = direccionDesdeAngulos(decision.disparo.yaw, decision.disparo.pitch);
+  afirmar(d.x > 0.05, `debería apuntar por delante del jugador (dx=${d.x.toFixed(3)})`);
+});
+
+prueba('el bot no dispara si una pared tapa la línea de visión', () => {
+  const conMuro = crearMapa([
+    { min: [-20, -2, -20], max: [20, 0, 20] },
+    { min: [-5, 0, 4], max: [5, 6, 5] },
+  ]);
+  const bot = crearBot('bot0', 0, 0, 0, { error: 0, semilla: 7 });
+  bot.enfriamiento = 0;
+  const jugador = { x: 0, y: 0, z: 10, vida: 100 };
+  afirmar(!hayLineaDeVision(conMuro, 0, 1.35, 0, 0, 0.9, 10), 'el muro debería tapar la vista');
+  let disparos = 0;
+  for (let i = 0; i < 120; i++) {
+    const decision = pasoBot(bot, jugador, conMuro, ARMAS.rifle, FIXED);
+    bot.estado = paso(bot.estado, decision.input, conMuro, FIXED);
+    if (decision.disparo) disparos += 1;
+  }
+  afirmar(disparos === 0 && bot.fase !== 'ATACAR', `no debería disparar ni atacar (${bot.fase})`);
+});
+
+prueba('el bot recorre callejón, azotea y pasarela del Distrito 09', () => {
+  const ciudad = crearMapa(CIUDAD);
+  const jugadorLejos = { x: 1000, y: 0, z: 1000, vida: 100 };
+  const casos = [
+    { indice: 0, listo: (b) => b.estado.y >= 17.5, nombre: 'azotea suroeste' },
+    { indice: 2, listo: (b) => b.estado.y >= 13.8, nombre: 'azotea sureste' },
+    {
+      indice: 1,
+      listo: (b) =>
+        b.estado.y >= 5.5 && b.estado.y <= 6.1 &&
+        b.estado.z >= -30.5 && b.estado.z <= -25.5 && Math.abs(b.estado.x) < 14,
+      nombre: 'pasarela norte',
+    },
+  ];
+  for (const { indice, listo, nombre } of casos) {
+    const a = APARICIONES_RED[indice];
+    const bot = crearBot(`bot${indice}`, a.x, a.y, a.z, { semilla: 9 });
+    let alcanzado = false;
+    let salio = false;
+    for (let i = 0; i < 120 * 20 && !alcanzado; i++) {
+      const decision = pasoBot(bot, jugadorLejos, ciudad, ARMAS.rifle, FIXED);
+      bot.estado = paso(bot.estado, decision.input, ciudad, FIXED);
+      afirmar(!decision.disparo, 'en patrulla no debería disparar');
+      if (Math.hypot(bot.estado.x - a.x, bot.estado.z - a.z) > 3) salio = true;
+      if (listo(bot)) alcanzado = true;
+    }
+    afirmar(salio, `el bot ${indice} debería salir del spawn`);
+    afirmar(alcanzado, `el bot ${indice} debería llegar a ${nombre}`);
+  }
+  afirmar(
+    !hayLineaDeVision(ciudad, -45, 1.35, -25, -5, 1.35, -25),
+    'un edificio del Distrito 09 debería bloquear la vista'
+  );
 });
 
 if (fallos > 0) {

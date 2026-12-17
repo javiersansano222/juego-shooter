@@ -21,6 +21,8 @@ export const MISION_1 = {
   id: 'm1',
   titulo: 'Despierta',
   objetivo: 'Alcanza la zona de recarga',
+  lugar: 'ARENA DE DUELOS · RUTA DE RECARGA',
+  rival: null,
   lineas: [
     {
       quien: 'CENTINELA',
@@ -35,6 +37,8 @@ export const MISION_2 = {
   id: 'm2',
   titulo: 'Primer contacto',
   objetivo: 'Elimina a la unidad de prueba',
+  lugar: 'ARENA DE DUELOS · PLATAFORMA DE ENTRADA',
+  rival: 'UNIDAD DE PRUEBA',
   lineas: [
     {
       quien: 'CENTINELA',
@@ -49,6 +53,8 @@ export const MISION_3 = {
   id: 'm3',
   titulo: 'El rival',
   objetivo: 'Sobrevive 45 segundos',
+  lugar: 'ARENA DE DUELOS · ZONA DE CONTACTO',
+  rival: 'TRUENO · LICENCIA DE TORNEO',
   lineas: [
     {
       quien: 'CENTINELA',
@@ -66,6 +72,8 @@ export const MISION_4 = {
   id: 'm4',
   titulo: 'El torneo',
   objetivo: 'Primero a 10 bajas',
+  lugar: 'ARENA DE DUELOS · TORNEO OFICIAL',
+  rival: 'TRES UNIDADES',
   lineas: [
     {
       quien: 'CENTINELA',
@@ -80,6 +88,8 @@ export const MISION_5 = {
   id: 'm5',
   titulo: 'La final',
   objetivo: 'Primero a 15 bajas',
+  lugar: 'ARENA DE DUELOS · LUCES BAJAS',
+  rival: 'TRUENO · VENTAJA 3',
   lineas: [
     {
       quien: 'CENTINELA',
@@ -110,6 +120,19 @@ export const MISIONES = {
   m3: MISION_3,
   m4: MISION_4,
   m5: MISION_5,
+};
+
+// Entrada propia del multijugador: no hay misión, pero sí escenario, objetivo
+// y una línea de Centinela para presentar el Distrito 09.
+export const ENTRADA_RED = {
+  lugar: 'DISTRITO 09 · SECTOR URBANO',
+  lineas: [
+    {
+      quien: 'CENTINELA',
+      texto:
+        'Distrito 09. Cuatro calles, una plaza y ninguna excusa: cada baja suma, y el primero a diez se lleva la corriente.',
+    },
+  ],
 };
 
 export const CONTROLES =

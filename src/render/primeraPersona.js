@@ -2,16 +2,20 @@
 // la posición la pone main.js desde el estado de la lógica.
 export function crearPrimeraPersona(dom) {
   const control = { yaw: 0, pitch: 0, bloqueado: false };
+  let peticionesPermitidas = true;
 
   document.addEventListener('pointerlockchange', () => {
     control.bloqueado = document.pointerLockElement === dom;
   });
 
+  function pedirBloqueo() {
+    if (!peticionesPermitidas) return;
+    const peticion = dom.requestPointerLock();
+    if (peticion && peticion.catch) peticion.catch(() => {});
+  }
+
   dom.addEventListener('click', () => {
-    if (!control.bloqueado) {
-      const peticion = dom.requestPointerLock();
-      if (peticion && peticion.catch) peticion.catch(() => {});
-    }
+    if (!control.bloqueado) pedirBloqueo();
   });
 
   window.addEventListener('mousemove', (e) => {
@@ -23,9 +27,10 @@ export function crearPrimeraPersona(dom) {
 
   return {
     control,
-    pedirBloqueo() {
-      const peticion = dom.requestPointerLock();
-      if (peticion && peticion.catch) peticion.catch(() => {});
+    pedirBloqueo,
+    // La entrada cinemática no debe capturar el ratón hasta que termina.
+    permitirBloqueo(activo) {
+      peticionesPermitidas = !!activo;
     },
   };
 }

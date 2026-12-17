@@ -194,6 +194,27 @@ export function crearAudio() {
     return { clip: vozClip, duracion, radio: conRadio, voz: conVoz };
   }
 
+  // Sting de la entrada: un drone corto que sube y un pulso metálico. Si el
+  // contexto no está desbloqueado, no hace nada y la entrada sigue igual.
+  function entrada() {
+    const c = crearContexto();
+    if (!c || c.state !== 'running' || !desbloqueado) return;
+    const t = c.currentTime;
+    const o = c.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(58, t);
+    o.frequency.exponentialRampToValueAtTime(116, t + 1.2);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.05, t + 0.25);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.9);
+    o.connect(g);
+    g.connect(efectos);
+    o.start(t);
+    o.stop(t + 2);
+    tono(740, 0.18, 0.025, 'triangle');
+  }
+
   // --- Música de menú ----------------------------------------------------
   // Un loop alegre en Do mayor: pad cálido, bajo, arpegio de triángulo,
   // bombo suave y charles. Todo programado con lookahead para que no se
@@ -337,6 +358,7 @@ export function crearAudio() {
     disparo,
     deslizarse,
     pared,
+    entrada,
     musicaMenu,
     desbloquear,
     vozDespliegue,

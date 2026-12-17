@@ -134,6 +134,9 @@ ocultaba las armas y las balas y dejaba la arena sin color. La presentación se 
 
 - **Escena:** atardecer espacial con cielo degradado, estrellas, planeta anillado, ciudad lejana, rejilla de
   energía, neones, carteles y haces de luz. La pantalla de título añade una vitrina con el robot protagonista.
+- **Entrada:** plano cinematográfico de la arena o del Distrito 09 con letterbox, rótulo, objetivo, rival y
+  subtítulos de Centinela; 8,6 s la primera vez y 3,6 s al repetir. Se salta con Espacio, Enter, Escape o clic
+  y después arranca la cuenta atrás 3-2-1.
 - **Avatares:** robots low-poly reutilizables, con visor encendido, anillo en los pies, arma y placa de nombre.
 - **Primera persona:** rifle con manos, mira, retroceso, balanceo y fogonazo, pintado en una escena superpuesta.
 - **Balas:** núcleo blanco, halo, cola y trazadora; cian para el jugador y naranja para los rivales. Chispas al impactar.

@@ -120,3 +120,63 @@ export const APARICIONES_RED = [
   { x: 30, y: 0.02, z: 8, yaw: Math.PI / 2 },
   { x: -30, y: 0.02, z: -8, yaw: -Math.PI / 2 },
 ];
+
+// Rutas de patrulla por Distrito 09: callejones, escalerillas, azoteas y la
+// pasarela. Los puntos con `salto: true` piden saltar al llegar al borde.
+const ESCALERA_SW = [
+  { x: -10.8, y: 0, z: 20.8 },
+  { x: -13.3, y: 3.4, z: 19.8 },
+  { x: -13.3, y: 6.4, z: 26 },
+  { x: -13.3, y: 9.4, z: 19.8 },
+  { x: -13.3, y: 12.4, z: 26 },
+  { x: -13.3, y: 15.4, z: 19.8 },
+  { x: -19, y: 18, z: 22 },
+];
+const ESCALERA_SE = [
+  { x: 13.3, y: 0, z: 14.8 },
+  { x: 13.3, y: 3.4, z: 17.2 },
+  { x: 13.3, y: 6.4, z: 24.8 },
+  { x: 13.3, y: 9.4, z: 17.2 },
+  { x: 13.3, y: 12.4, z: 24.8 },
+  { x: 19, y: 14, z: 22 },
+];
+export const RUTAS_PATRULLA_D09 = [
+  [
+    { x: 0, y: 0, z: 30 },
+    ...ESCALERA_SW,
+    { x: -28, y: 18, z: 31 },
+    { x: -10, y: 0, z: 32 },
+  ],
+  [
+    { x: 30, y: 0, z: 0 },
+    { x: 16, y: 0, z: 5 },
+    { x: 10, y: 0, z: 5 },
+    ...ESCALERA_SE,
+    { x: 28, y: 14, z: 28 },
+    { x: 10, y: 0, z: 30 },
+    { x: 13, y: 0, z: 30 },
+    { x: 13, y: 0, z: 8 },
+  ],
+  [
+    { x: 0, y: 0, z: -30 },
+    { x: 0, y: 0, z: -20 },
+    { x: -9.5, y: 0, z: -21 },
+    { x: -9.5, y: 2.6, z: -24 },
+    { x: -9.5, y: 5.7, z: -28 },
+    { x: 8, y: 5.7, z: -28 },
+    { x: 0, y: 0, z: -20 },
+  ],
+  [
+    { x: -30, y: 0, z: 0 },
+    { x: -30, y: 0, z: -12 },
+    { x: -16, y: 0, z: -12 },
+    { x: -8, y: 0, z: -10 },
+    { x: -8, y: 0, z: 8 },
+    { x: -8, y: 0, z: 20 },
+    ...ESCALERA_SW,
+    { x: -28, y: 18, z: 31 },
+    { x: -10, y: 0, z: 32 },
+    { x: -8, y: 0, z: 10 },
+    { x: -16, y: 0, z: 0 },
+  ],
+];

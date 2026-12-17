@@ -34,7 +34,7 @@ const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await puppeteer.launch({
   executablePath: navegador,
   headless: true,
-  args: ['--hide-scrollbars', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  args: ['--hide-scrollbars'],
 });
 
 try {
@@ -106,6 +106,31 @@ try {
   );
   await pagina.evaluate(`document.querySelector('.panel button').click()`);
   await esperar(200);
+  const entrada1 = await pagina.evaluate(`({
+    activa: juego.entrada.activa,
+    duracion: juego.entrada.duracion,
+    visible: !document.getElementById('entrada').classList.contains('oculto'),
+    titulo: document.querySelector('#entrada .titulo').textContent,
+  })`);
+  afirmar(
+    entrada1.activa && entrada1.visible && entrada1.duracion >= 8 && entrada1.titulo === 'Despierta',
+    'la misión 1 abre con la entrada cinematográfica'
+  );
+  await pagina.waitForFunction(
+    "document.querySelector('#entrada .dialogo .texto').textContent.length > 20",
+    { timeout: 5000, polling: 50 }
+  );
+  const subtitulo1 = await pagina.evaluate(`({
+    texto: document.querySelector('#entrada .dialogo .texto').textContent,
+    quien: document.querySelector('#entrada .dialogo .quien').textContent,
+  })`);
+  afirmar(
+    subtitulo1.quien === 'CENTINELA' && subtitulo1.texto.length > 20,
+    'la entrada presenta a Centinela y la transmisión de la misión'
+  );
+  await pagina.screenshot({ path: 'capturas/entrada-campana.png' });
+  await pagina.evaluate('juego.saltarEntrada()');
+  await esperar(120);
 
   // Ceremonia de despliegue de la misión 1: facción, cámara y control.
   const depInicio = await pagina.evaluate(`({
@@ -145,13 +170,35 @@ try {
   const zDuranteDeploy = await pagina.evaluate('juego.estado.z');
   await pagina.keyboard.up('KeyW');
   afirmar(Math.abs(zDuranteDeploy - zAntesDeploy) < 0.05, 'el input está bloqueado durante la intro');
-  await pagina.waitForFunction('juego.despliegue.activo && juego.despliegue.tiempo > 2.8', { timeout: 4000, polling: 100 });
-  const depCamara = await pagina.evaluate(`({
-    fase: juego.despliegue.fase,
-    bloqueado: juego.despliegue.bloqueado,
-    overlayVisible: !document.getElementById('despliegue').classList.contains('oculto'),
-    camara: juego.camara,
-    inicio: juego.despliegue.inicio,
+  const depCamara = await pagina.evaluate(`new Promise((resolve) => {
+    const revisar = () => {
+      const d = juego.despliegue;
+      const c = juego.camara;
+      const i = d.inicio;
+      const movida = i ? Math.hypot(c.x - i.x, c.y - i.y, c.z - i.z) : 0;
+      if (d.activo && d.fase === 1 && d.tiempo > 2.8 && movida > 0.2) {
+        resolve({
+          fase: d.fase,
+          bloqueado: juego.controlesBloqueados,
+          overlayVisible: !document.getElementById('despliegue').classList.contains('oculto'),
+          camara: c,
+          inicio: i,
+        });
+        return;
+      }
+      if (!d.activo || (d.activo && d.fase === 2)) {
+        resolve({
+          fase: d.fase,
+          bloqueado: juego.controlesBloqueados,
+          overlayVisible: !document.getElementById('despliegue').classList.contains('oculto'),
+          camara: c,
+          inicio: i,
+        });
+        return;
+      }
+      requestAnimationFrame(revisar);
+    };
+    revisar();
   })`);
   const movioCamara = Math.hypot(
     depCamara.camara.x - depCamara.inicio.x,
@@ -182,10 +229,12 @@ try {
   );
   const zControl = await pagina.evaluate('juego.estado.z');
   await pagina.keyboard.down('KeyW');
-  await esperar(300);
+  const movioControl = await pagina
+    .waitForFunction(`juego.estado.z < ${zControl} - 0.2`, { timeout: 2500, polling: 50 })
+    .then(() => true)
+    .catch(() => false);
   await pagina.keyboard.up('KeyW');
-  const zTrasControl = await pagina.evaluate('juego.estado.z');
-  afirmar(zTrasControl < zControl - 0.2, 'el jugador puede moverse en la fase de control');
+  afirmar(movioControl, 'el jugador puede moverse en la fase de control');
   await pagina.waitForFunction('!juego.despliegue.activo', { timeout: 4000, polling: 100 });
   const depFin = await pagina.evaluate(`({
     activo: juego.despliegue.activo,
@@ -299,9 +348,19 @@ try {
     'el botón Siguiente misión abre el briefing de la misión 2'
   );
 
-  // Misión 2: la ceremonia se repite limpia y luego se salta para el combate.
+  // Misión 2: entrada cinematográfica, ceremonia y combate.
   await pagina.evaluate(`document.querySelector('.panel button').click()`);
-  await esperar(150);
+  await esperar(120);
+  const entrada2 = await pagina.evaluate(`({
+    activa: juego.entrada.activa,
+    rival: document.querySelector('#entrada .ficha.rival b').textContent,
+  })`);
+  afirmar(
+    entrada2.activa && entrada2.rival === 'UNIDAD DE PRUEBA',
+    'la entrada de la misión 2 presenta a la unidad rival'
+  );
+  await pagina.evaluate('juego.saltarEntrada()');
+  await esperar(100);
   const dep2 = await pagina.evaluate(`({
     activo: juego.despliegue.activo,
     fase: juego.despliegue.fase,
@@ -379,9 +438,11 @@ try {
     'el botón Siguiente misión abre el briefing de la misión 3'
   );
 
-  // Misión 3: se salta la ceremonia y se acelera el reloj (regla probada en node).
-  await pagina.evaluate(`document.querySelector('.panel button').click(); juego.saltarDespliegue()`);
-  await esperar(300);
+  // Misión 3: se saltan entrada y ceremonia, y se acelera el reloj.
+  await pagina.evaluate(`document.querySelector('.panel button').click()`);
+  await esperar(120);
+  await pagina.evaluate('juego.saltarEntrada(); juego.saltarDespliegue()');
+  await esperar(200);
   await pagina.evaluate('juego.mision.tiempo = 44.99');
   await esperar(250);
   const resultado3 = await pagina.evaluate(`({
@@ -405,9 +466,16 @@ try {
     'el botón Siguiente misión abre el briefing del torneo'
   );
 
-  // --- Torneo: ceremonia, cuenta atrás, marcador y victoria a 10 ---
+  // --- Torneo: entrada, ceremonia, cuenta atrás, marcador y victoria a 10 ---
   await pagina.evaluate(`document.querySelector('.panel button').click()`);
-  await esperar(100);
+  await esperar(140);
+  const entrada4 = await pagina.evaluate('juego.entrada');
+  afirmar(
+    entrada4.activa && entrada4.duracion >= 8,
+    'la entrada del torneo se reproduce antes de la cuenta atrás'
+  );
+  await pagina.evaluate('juego.saltarEntrada()');
+  await esperar(80);
   const dep4 = await pagina.evaluate(`({
     activo: juego.despliegue.activo,
     fase: juego.despliegue.fase,
@@ -610,6 +678,34 @@ try {
       arenaB.pantalla === 'arena' && arenaB.modo === 'red' && !arenaB.menuVisible,
     'el host inicia y las dos pestañas entran en la arena'
   );
+
+  await pagina.bringToFront();
+  await pagina.waitForFunction(
+    "juego.entrada.activa && document.querySelector('#entrada .dialogo .texto').textContent.length > 20",
+    { timeout: 12000, polling: 100 }
+  );
+  const entradaRedA = await pagina.evaluate(`({
+    activa: juego.entrada.activa,
+    duracion: juego.entrada.duracion,
+    titulo: document.querySelector('#entrada .titulo').textContent,
+    rival: document.querySelector('#entrada .ficha.rival b').textContent,
+    texto: document.querySelector('#entrada .dialogo .texto').textContent,
+  })`);
+  const entradaRedB = await paginaB.evaluate(`({
+    activa: juego.entrada.activa,
+    titulo: document.querySelector('#entrada .titulo').textContent,
+  })`);
+  afirmar(
+    entradaRedA.activa && entradaRedA.titulo === 'ELIMINACIÓN' && entradaRedA.rival.length > 0 &&
+      entradaRedA.duracion >= 8 && entradaRedB.activa && entradaRedB.titulo === 'ELIMINACIÓN',
+    'la partida en red abre con la entrada del Distrito 09 y el rival'
+  );
+  afirmar(entradaRedA.texto.length > 20, 'Centinela presenta el Distrito 09 durante la entrada');
+  await pagina.screenshot({ path: 'capturas/entrada-red.png' });
+
+  await pagina.evaluate('juego.saltarEntrada()');
+  await paginaB.evaluate('juego.saltarEntrada()');
+  await esperar(120);
 
   const depRedA = await pagina.evaluate(`({
     activo: juego.despliegue.activo,
@@ -817,22 +913,34 @@ try {
   const revancha = await pagina.evaluate(`({
     pantalla: juego.pantalla,
     partida: juego.partidaRed?.estado,
-    despliegue: juego.despliegue.activo,
-    bloqueado: juego.despliegue.bloqueado,
-    overlay: !document.getElementById('despliegue').classList.contains('oculto'),
   })`);
   const revanchaB = await paginaB.evaluate(`({
     pantalla: juego.pantalla,
-    despliegue: juego.despliegue.activo,
-    bloqueado: juego.despliegue.bloqueado,
   })`);
   afirmar(
     revancha.pantalla === 'arena' && revancha.partida === 'espera' && revanchaB.pantalla === 'arena',
     'el host puede lanzar la revancha desde el vestíbulo'
   );
+  const entradaRevancha = await pagina.evaluate('juego.entrada');
   afirmar(
-    revancha.despliegue && revancha.bloqueado && revancha.overlay &&
-      revanchaB.despliegue && revanchaB.bloqueado,
+    entradaRevancha.activa && entradaRevancha.duracion > 0 && entradaRevancha.duracion < 6,
+    'la revancha usa una entrada reducida'
+  );
+  await pagina.evaluate('juego.saltarEntrada()');
+  await paginaB.evaluate('juego.saltarEntrada()');
+  await esperar(120);
+  const revanchaDespues = await pagina.evaluate(`({
+    despliegue: juego.despliegue.activo,
+    bloqueado: juego.despliegue.bloqueado,
+    overlay: !document.getElementById('despliegue').classList.contains('oculto'),
+  })`);
+  const revanchaDespuesB = await paginaB.evaluate(`({
+    despliegue: juego.despliegue.activo,
+    bloqueado: juego.despliegue.bloqueado,
+  })`);
+  afirmar(
+    revanchaDespues.despliegue && revanchaDespues.bloqueado && revanchaDespues.overlay &&
+      revanchaDespuesB.despliegue && revanchaDespuesB.bloqueado,
     'la revancha repite la ceremonia desde el principio sin fugas'
   );
 

@@ -4,6 +4,7 @@ import { crearPixel, configurarRenderer } from './render/pixel.js';
 import { crearPrimeraPersona } from './render/primeraPersona.js';
 import { crearCombate } from './render/combate.js';
 import { crearArma } from './render/arma.js';
+import { crearCamaraEntrada } from './render/camaraEntrada.js';
 import { crearAudio } from './audio/audio.js';
 import { animarRobot } from './render/robot.js';
 import { crearPanelF3 } from './ui/f3.js';
@@ -15,6 +16,7 @@ import {
   FASES_DESPLIEGUE,
   DURACION_DESPLIEGUE,
 } from './ui/despliegue.js';
+import { crearEntrada } from './ui/entrada.js';
 import { crearMapa, crearEstado, paso } from './logic/movimiento.js';
 import { crearMision, pasoMision, anotarPunto } from './logic/mision.js';
 import { crearBot, pasoBot } from './logic/bots.js';
@@ -22,7 +24,7 @@ import { ARMAS, crearProyectil, avanzarProyectiles, direccionDesdeAngulos } from
 import { APARICION, CAJAS } from './mundo/arena1.js';
 import { CIUDAD, APARICIONES_RED } from './mundo/ciudad.js';
 import { CAMPANA } from './mundo/campana.js';
-import { MISIONES, PROLOGO, EPILOGO } from './historia/guion.js';
+import { MISIONES, PROLOGO, EPILOGO, ENTRADA_RED } from './historia/guion.js';
 import { generarCodigo, normalizarCodigo } from './logic/salas.js';
 import { crearSalaLocal } from './red/salaLocal.js';
 import {
@@ -62,6 +64,8 @@ const despliegue = crearDespliegue({
   alFase: entrarFaseDespliegue,
   alTerminar: terminarDespliegue,
 });
+const entrada = crearEntrada();
+const camaraEntrada = crearCamaraEntrada(camara);
 const mapa = crearMapa(CAJAS);
 const mapaRed = crearMapa(CIUDAD);
 
@@ -119,6 +123,13 @@ let despliegueDatos = null;
 let despliegueInicioCamara = null;
 let despliegueObjetivoCamara = null;
 
+// Entrada cinematográfica: dura 8,6 s la primera vez y 3,6 s al repetir la
+// misma misión o una revancha. Nunca depende del audio para terminar.
+let entradaActiva = false;
+let entradaTiempo = 0;
+let entradaDatos = null;
+const introduccionesVistas = new Set();
+
 // Red de la sesión 6: el anfitrión simula reglas y balas; los clientes
 // mandan su posición y sus disparos, y pintan el estado que llega a 5 Hz.
 let partidaRed = null;
@@ -135,11 +146,11 @@ configurarSupabaseDesdeVentana();
 const teclas = new Set();
 
 function controlesBloqueados() {
-  return !!despliegue && despliegue.activo && despliegue.fase < 2;
+  return entradaActiva || (!!despliegue && despliegue.activo && despliegue.fase < 2);
 }
 
 function hudOcultoPorDespliegue() {
-  return !!despliegue && despliegue.activo && despliegue.fase < 2;
+  return entradaActiva || (!!despliegue && despliegue.activo && despliegue.fase < 2);
 }
 
 function limpiarEntrada() {
@@ -152,6 +163,15 @@ function limpiarEntrada() {
 }
 
 window.addEventListener('keydown', (e) => {
+  if (entradaActiva) {
+    // La entrada se salta con Espacio, Enter o Escape; esas teclas no deben
+    // convertirse en salto ni en gesto al recuperar el control.
+    if (!e.repeat && ['Space', 'Enter', 'NumpadEnter', 'Escape'].includes(e.code)) {
+      e.preventDefault();
+      saltarEntrada();
+      return;
+    }
+  }
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (controlesBloqueados()) return;
   teclas.add(e.code);
@@ -171,6 +191,10 @@ window.addEventListener('blur', () => {
 });
 lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
 lienzo.addEventListener('mousedown', (e) => {
+  if (entradaActiva) {
+    if (e.button === 0) saltarEntrada();
+    return;
+  }
   if (controlesBloqueados()) return;
   if (e.button === 2) {
     ratonDerechoAbajo = true;
@@ -297,7 +321,16 @@ function dispararJugador() {
 }
 
 // --- Pantallas, menú y sala --------------------------------------------
+function cancelarEntrada() {
+  entradaActiva = false;
+  entradaTiempo = 0;
+  entradaDatos = null;
+  entrada.ocultar();
+  vista.permitirBloqueo(true);
+}
+
 function colocarEnArena() {
+  cancelarEntrada();
   cancelarDespliegue();
   terminarEmote();
   const a = APARICION_ARENA;
@@ -331,6 +364,7 @@ function spawnDeJugador(id = sala?.id) {
 }
 
 function colocarEnArenaRed() {
+  cancelarEntrada();
   cancelarDespliegue();
   terminarEmote();
   const a = spawnDeJugador();
@@ -538,7 +572,7 @@ function alEventoSala(datos) {
   const anfitrionActual = sala.anfitrion?.id;
   if (datos.tipo === 'empezar') {
     if (datos.id !== anfitrionActual) return;
-    entrarArenaRed({ inicio: datos.inicio, desdeEvento: true });
+    entrarArenaRed();
     return;
   }
   if (datos.tipo === 'partida') {
@@ -639,6 +673,7 @@ function dispararJugadorRed() {
 
 function terminarPartidaRed(fuente) {
   if (redFinMostrado) return;
+  cancelarEntrada();
   cancelarDespliegue();
   const snapshot = fuente && Array.isArray(fuente.jugadores) ? fuente : snapshotRed;
   if (!snapshot) return;
@@ -869,22 +904,24 @@ function unirseSalaCon(nombre, codigo) {
   }, 2200);
 }
 
-function entrarArenaRed({ inicio = null, desdeEvento = false } = {}) {
+function entrarArenaRed() {
   if (!sala) return;
+  // Primero la entrada cinematográfica y después la ceremonia de despliegue;
+  // el control se entrega al terminar ambas (o al saltarlas).
   jugando = false;
   pantalla = 'arena';
   modo = 'red';
   redFinMostrado = false;
   redTickPartida = 0;
-  redCuentaAtras = inicio
-    ? Math.max(0, (Number(inicio) - Date.now()) / 1000)
-    : INTRO_RED_MS / 1000;
+  redCuentaAtras = 0;
   colocarEnArenaRed();
   menu.ocultar();
   hud.ocultarResultado();
   hud.ocultarCuentaAtras();
   hud.ocultarTablaRed();
-  hud.ocultarPartida();
+  hud.mostrarPartida();
+  hud.mostrarCruceta(false);
+  hud.mostrarMarcador(0, 0, LIMITE_RED, 'LÍDER');
   hud.ponerObjetivo(`ELIMINACIÓN · PRIMERO A ${LIMITE_RED}`, `DISTRITO 09 · SALA ${sala.codigo}`);
   hud.actualizarTiempo(0);
   hud.ponerVida(100, 100);
@@ -896,7 +933,7 @@ function entrarArenaRed({ inicio = null, desdeEvento = false } = {}) {
     snapshotRed = snapshot;
     sala.enviarPartida(snapshot);
   }
-  iniciarDespliegue('red');
+  iniciarEntradaRed();
 }
 
 function salirDeSala() {
@@ -989,6 +1026,8 @@ function actualizarRemotos(dt) {
 
 // --- Historia -----------------------------------------------------------
 function cargarPrologo() {
+  cancelarEntrada();
+  cancelarDespliegue();
   terminarEmote();
   enPrologo = true;
   jugando = false;
@@ -1024,6 +1063,7 @@ function cargarPrologo() {
 }
 
 function cargarMision(indice) {
+  cancelarEntrada();
   cancelarDespliegue();
   terminarEmote();
   enPrologo = false;
@@ -1059,12 +1099,107 @@ function cargarMision(indice) {
   hud.ocultarCuentaAtras();
   if (cfg.tipo === 'puntos') hud.mostrarMarcador(mision.puntosJugador, mision.puntosRival, cfg.limite);
   else hud.ocultarMarcador();
-  hud.mostrarBriefing(guion, empezar);
+  hud.mostrarBriefing({ ...guion, lineas: [] }, empezar);
+}
+
+// --- Entrada cinematográfica -------------------------------------------
+function duracionDeEntrada(clave) {
+  const repetida = introduccionesVistas.has(clave);
+  introduccionesVistas.add(clave);
+  return repetida ? 3.6 : 8.6;
+}
+
+function iniciarEntrada({
+  tipo,
+  clave,
+  sistema,
+  titulo,
+  lugar,
+  objetivo,
+  rival,
+  lineas,
+  mision = 'm1',
+  aparicion = null,
+}) {
+  const duracion = duracionDeEntrada(clave);
+  entradaActiva = true;
+  entradaTiempo = 0;
+  entradaDatos = { tipo, duracion };
+  jugando = false;
+  acumulador = 0;
+  saltarPendiente = false;
+  disparoPendiente = false;
+  ratonAbajo = false;
+  hud.ocultarCuentaAtras();
+  hud.mostrarCruceta(false);
+  if (document.pointerLockElement) document.exitPointerLock();
+  vista.permitirBloqueo(false);
+  camaraEntrada.configurar({ tipo, mision, aparicion });
+  entrada.mostrar(
+    { sistema, titulo, lugar, objetivo, rival, lineas, duracion },
+    terminarEntrada
+  );
+  audio.entrada();
+}
+
+function iniciarEntradaRed() {
+  const otros = sala?.jugadores?.filter((j) => String(j.id) !== String(sala.id)) ?? [];
+  const rival =
+    otros.length === 1
+      ? otros[0].nombre
+      : otros.length > 1
+        ? `${otros.length} UNIDADES · TODOS CONTRA TODOS`
+        : null;
+  iniciarEntrada({
+    tipo: 'red',
+    clave: 'red',
+    sistema: `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`,
+    titulo: 'ELIMINACIÓN',
+    lugar: ENTRADA_RED.lugar,
+    objetivo: `PRIMERO A ${LIMITE_RED} BAJAS`,
+    rival,
+    lineas: ENTRADA_RED.lineas,
+    aparicion: spawnDeJugador(),
+  });
+}
+
+function terminarEntrada() {
+  if (!entradaActiva) return;
+  const datos = entradaDatos;
+  entradaActiva = false;
+  entradaTiempo = 0;
+  entradaDatos = null;
+  entrada.ocultar();
+
+  jugando = false;
+  acumulador = 0;
+  saltarPendiente = false;
+  disparoPendiente = false;
+  ratonAbajo = false;
+  hud.mostrarCruceta(false);
+  vista.permitirBloqueo(true);
+  iniciarDespliegue(datos?.tipo === 'red' ? 'red' : 'campana');
+}
+
+function saltarEntrada() {
+  if (entradaActiva) entrada.saltar();
 }
 
 function empezar() {
   hud.ocultarBriefing();
-  iniciarDespliegue('campana');
+  const cfg = CAMPANA[indiceMision];
+  const guion = MISIONES[cfg.id];
+  iniciarEntrada({
+    tipo: 'campana',
+    clave: cfg.id,
+    sistema: `ESTACIÓN RELÁMPAGO · MISIÓN ${guion.numero}`,
+    titulo: guion.titulo,
+    lugar: guion.lugar,
+    objetivo: guion.objetivo,
+    rival: guion.rival,
+    lineas: guion.lineas,
+    mision: cfg.id,
+  });
 }
 
 // --- Ceremonia de despliegue -------------------------------------------
@@ -1399,7 +1534,15 @@ function pasoLogica(dt) {
       }
       continue;
     }
-    const objetivo = { x: estado.x, y: estado.y, z: estado.z, vida: jugador.vida };
+    const objetivo = {
+      x: estado.x,
+      y: estado.y,
+      z: estado.z,
+      vx: estado.vx,
+      vy: estado.vy,
+      vz: estado.vz,
+      vida: jugador.vida,
+    };
     const decision = pasoBot(b, objetivo, mapa, ARMAS.rifle, FIXED);
     b.estado = paso(b.estado, decision.input, mapa, FIXED);
     if (b.estado.y < -10) {
@@ -1552,6 +1695,12 @@ function bucle() {
 
   const enMenu = !jugando && ['titulo', 'menu', 'multijugador', 'sala'].includes(pantalla);
   audio.musicaMenu(enMenu);
+
+  if (entradaActiva) {
+    entradaTiempo += dt;
+    entrada.actualizar(dt);
+  }
+
   actualizarEmote(dt);
   apuntando = jugando && ratonDerechoAbajo && vista.control.bloqueado && !emote;
   hud.ponerMira(apuntando);
@@ -1658,6 +1807,8 @@ function bucle() {
       camara.position.set(Math.sin(ang) * 4.5, 8.6, 33);
       camara.lookAt(0, 4.2, -6);
     }
+  } else if (entradaActiva && entradaDatos) {
+    camaraEntrada.aplicar(entradaTiempo / (entradaDatos.duracion || 1), tiempo);
   } else if (emote && estado) {
     // Tercera persona en tres cuartos desde delante para que se vean los gestos.
     const orbita = emote === 'bailar' ? Math.sin(tiempo * 0.55) * 0.35 : 0;
@@ -1826,6 +1977,13 @@ window.juego = {
   get snapshotRed() { return snapshotRed; },
   get esAnfitrionRed() { return !!sala?.esAnfitrion; },
   get cuentaAtrasRed() { return redCuentaAtras; },
+  get entrada() {
+    return {
+      activa: entradaActiva,
+      progreso: entradaActiva ? entrada.progreso : 1,
+      duracion: entradaActiva ? entrada.duracion : 0,
+    };
+  },
   get ranking() { return rankingLocal.leer(); },
   get audio() { return audio; },
   get apuntando() { return apuntando; },
@@ -1880,6 +2038,7 @@ window.juego = {
     if (despliegue.activo) despliegue.saltar();
   },
   saltarCuentaAtrasRed() {
+    if (entradaActiva) saltarEntrada();
     if (despliegue.activo) despliegue.saltar();
     redCuentaAtras = 0;
     hud.ocultarCuentaAtras();
@@ -1916,10 +2075,12 @@ window.juego = {
     salirDeSala();
   },
   saltarCuentaAtras() {
+    if (entradaActiva) saltarEntrada();
     if (despliegue.activo) despliegue.saltar();
     cuentaAtras = 0;
     hud.ocultarCuentaAtras();
   },
+  saltarEntrada: () => saltarEntrada(),
   disparar() {
     disparoPendiente = true;
   },
@@ -1937,9 +2098,7 @@ window.juego = {
     cargarMision(indice);
     hud.ocultarBriefing();
     empezar();
-    if (despliegue.activo) despliegue.saltar();
-    cuentaAtras = 0;
-    hud.ocultarCuentaAtras();
+    this.saltarCuentaAtras();
   },
   reiniciarMision() {
     cargarMision(indiceMision);
