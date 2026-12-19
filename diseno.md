@@ -14,6 +14,7 @@
 - **1 arma con proyectiles** (rifle; el diseño admitía 2-3, se recortó a una para llegar a 1.0 sin romper el alcance).
 - **1-7 bots** con steering y puntería errática.
 - **Historia:** prólogo + 5 misiones + epílogo, **un jugador contra bots**, con briefings de texto. La historia es la puerta de entrada al juego.
+- **Progresión y clases:** perfil local con XP y niveles (1-25), tres clases jugables con vida, velocidad, arma y blindaje propios, y diez camuflajes desbloqueables por nivel con patrones procedurales.
 - **Multijugador:** sala de código de 4 letras, host autoritativo (15 Hz input / 5 Hz estado / interpolación 100 ms), herencia de anfitrión, ranking local y adaptador de BD con RLS preparado.
 - **Distrito 09 (multijugador):** mapa urbano con dos avenidas en cruz, plaza central, cuatro manzanas de edificios, callejones para wall-run, azoteas conectadas por escalerillas y una pasarela elevada. La campaña conserva la arena vertical.
 - **Arena neón ilustrada:** low-poly con colores saturados, cielo con degradado, planeta anillado, ciudad lejana, carteles, cristales flotantes y rejilla de energía. Render a resolución completa con antialias, tonemapping, sombras suaves y viñeta. Armas y balas visibles (trazadoras cian propias / naranjas rivales), mira al apuntar y gestos/bailes en tercera persona.
@@ -23,7 +24,7 @@
 
 - ❌ **Gancho (grapple)** — doble salto + wall-run + slide ya dan la firma.
 - ❌ **Titan como sistema** con rodeo y arsenal (revisión en sesión 7 solo si sobra margen).
-- ❌ Grunts con IA táctica, más mapas de campaña, más de 3 armas, clases, desbloqueos.
+- ❌ Grunts con IA táctica, más mapas de campaña, más de 3 armas. *(Las clases y los desbloqueos se adelantaron como ampliación de la sesión 6: 3 clases y 10 camuflajes.)*
 - ❌ Ramas de diálogo, cutscenes 3D, voces grabadas, más de 5 misiones, misiones en red.
 - ❌ Controles táctiles (sí gamepad si sobra tiempo).
 - ❌ Lag compensation de hitscan.
@@ -93,10 +94,11 @@ src/
     salas.js        códigos, nombres y lista de jugadores
     partidaRed.js   host autoritativo, validación de disparos, herencia
     ranking.js      entradas y orden del ranking
+    progresion.js   XP/niveles, camuflajes, clases y recompensas
   historia/    guion.js — misiones, briefings, líneas (dato, no lógica)
   audio/       audio.js — música y efectos procedurales con Web Audio
   render/      escena, cámara, pixel (render directo), personaje, arma, combate, texturas
-  red/         salaLocal.js (BroadcastChannel), rankingLocal.js y rankingSupabase.js
+  red/         salaLocal.js (BroadcastChannel), rankingLocal.js, rankingSupabase.js y perfilLocal.js
   ui/          menú, HUD, panel F3 y briefings
 tools/
   captura.mjs        captura sin pantalla → PNG para que el agente "mire"
@@ -123,7 +125,7 @@ de física aparte. `three` solo se usa en `render/` y en el bucle de `main.js`.
 | 3 | **Armas, bots y misiones** | Proyectiles, bots de steering, misiones 2 y 3 con sus briefings |
 | 4 | **Hito 1: la historia se puede terminar** | Misiones 4 y 5, prólogo y epílogo, cuenta atrás, marcador, pantalla final. Balance con `simular.js` |
 | 5 | **Multijugador I** | «Crear sala» de 4 letras, todos se ven moverse |
-| 6 | **Multijugador II** ✅ | Vestíbulo, partidas completas en red, disparos validados, herencia de anfitrión, ranking local + SQL con RLS listo. **Rediseño visual:** arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y placas subdérmicas, arma VK-7 detallada en primera persona, sangre y despojos, y balas visibles. **Ampliación:** bots más móviles y resistentes, música procedural, mira con clic derecho, slide con Q y gestos/bailes |
+| 6 | **Multijugador II** ✅ | Vestíbulo, partidas completas en red, disparos validados, herencia de anfitrión, ranking local + SQL con RLS listo. **Rediseño visual:** arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y placas subdérmicas, arma VK-7 detallada en primera persona, sangre y despojos, y balas visibles. **Ampliación:** bots más móviles y resistentes, música procedural, mira con clic derecho, slide con Q, gestos/bailes, perfil con XP/niveles, tres clases jugables, diez camuflajes desbloqueables y muerte animada por fases |
 | 7 | **Juego completo** | Estados, ajustes, ayuda y acabado de briefings |
 | 8 | **Release y defensa** | 1.0 publicada con documentación |
 
@@ -139,7 +141,8 @@ ocultaba las armas y las balas y dejaba la arena sin color. La presentación se 
   y después arranca la cuenta atrás 3-2-1.
 - **Avatares:** personas con implantes reutilizables (ojo cibernético, brazo y pierna mecánicos, puerto pectoral, mochila de batería, ropa táctica), anillo en los pies, fusil y placa de nombre.
 - **Primera persona:** fusil VK-7 con receptor, raíles, guardamanos, cargador curvo, culata, mira holográfica, linterna, manos enguantadas, retroceso, balanceo, fogonazo, humo y casquillos, pintado en una escena superpuesta.
-- **Balas e impactos:** núcleo blanco, halo, cola y trazadora; cian para el jugador y naranja para los rivales. Chispas en paredes; sangre direccional, charcos, despojos y chispas del implante al alcanzar o derribar a un operativo.
+- **Balas e impactos:** núcleo blanco, halo, cola y trazadora; cian para el jugador y naranja para los rivales. Chispas en paredes; sangre direccional, charcos, despojos y chispas del implante al alcanzar o derribar a un operativo. La muerte es una secuencia de 1,3 s: tambaleo y caída, oleadas de sangre y chispas a 0 / 0,22 / 0,55 s y despojos, charcos y fogonazo a 0,9 s.
+- **Perfil y aspecto:** el menú principal muestra nivel, barra de XP, las tres clases y los diez camuflajes (los bloqueados indican su nivel). El camuflaje pinta color, acento y patrón digital/camuflaje/rayas/hexagonal en la ropa; las clases añaden piezas propias al personaje.
 - **Bots:** más móviles y resistentes, con placas subdérmicas (`blindaje`), esquivas laterales, saltos y reacción al recibir un impacto.
 - **Interfaz:** HUD y menús translúcidos con la misma paleta cian/naranja, sin pixelar el texto.
 - **Render:** resolución completa, antialias, `ACESFilmicToneMapping` y sombras suaves, con la exposición

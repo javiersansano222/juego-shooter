@@ -2,6 +2,7 @@
 // La interfaz es la que usará Supabase Realtime en la sesión 6/7:
 // entrar / mover / irALaArena / disparar / enviarPartida / salir.
 import { crearListaJugadores, normalizarCodigo, validarCodigo } from '../logic/salas.js';
+import { normalizarCamuflajeLibre, normalizarClase } from '../logic/progresion.js';
 
 const PREFIJO = 'vatio:sala:';
 
@@ -10,7 +11,7 @@ function nuevoId() {
   return `j${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
 }
 
-export function crearSalaLocal({ codigo, nombre, alCambiar = null, alEvento = null }) {
+export function crearSalaLocal({ codigo, nombre, clase = null, camuflaje = null, alCambiar = null, alEvento = null }) {
   const codigoLimpio = normalizarCodigo(codigo);
   if (!validarCodigo(codigoLimpio)) throw new Error('Código de sala no válido');
 
@@ -20,6 +21,8 @@ export function crearSalaLocal({ codigo, nombre, alCambiar = null, alEvento = nu
   const canal = new BroadcastChannel(PREFIJO + codigoLimpio);
 
   let nombreActual = String(nombre || 'UNIDAD').trim() || 'UNIDAD';
+  let claseActual = normalizarClase(clase);
+  let camuflajeActual = normalizarCamuflajeLibre(camuflaje);
   let enArena = false;
   let cerrada = false;
   let ultimaPartida = null;
@@ -31,6 +34,8 @@ export function crearSalaLocal({ codigo, nombre, alCambiar = null, alEvento = nu
       tipo,
       id,
       nombre: nombreActual,
+      clase: claseActual,
+      camuflaje: camuflajeActual,
       desde,
       enArena,
       pos: posicion,
@@ -39,7 +44,7 @@ export function crearSalaLocal({ codigo, nombre, alCambiar = null, alEvento = nu
   }
 
   function anfitrion() {
-    const todos = ordenar([{ id, nombre: nombreActual, desde }]);
+    const todos = ordenar([{ id, nombre: nombreActual, clase: claseActual, camuflaje: camuflajeActual, desde }]);
     return todos[0];
   }
 
@@ -75,10 +80,14 @@ export function crearSalaLocal({ codigo, nombre, alCambiar = null, alEvento = nu
       if (!datos.pos) return;
       const previo = lista.obtener(datos.id);
       const eraNuevo = !previo;
+      const clase = normalizarClase(datos.clase);
+      const camuflaje = normalizarCamuflajeLibre(datos.camuflaje);
       lista.tocar(
         {
           id: datos.id,
           nombre: datos.nombre,
+          clase,
+          camuflaje,
           desde: datos.desde,
           enArena: !!datos.enArena,
           pos: datos.pos,
@@ -90,7 +99,11 @@ export function crearSalaLocal({ codigo, nombre, alCambiar = null, alEvento = nu
       if (datos.tipo === 'hola' && eraNuevo) enviar('hola');
 
       const cambioVisible =
-        eraNuevo || previo.enArena !== !!datos.enArena || previo.nombre !== datos.nombre;
+        eraNuevo ||
+        previo.enArena !== !!datos.enArena ||
+        previo.nombre !== datos.nombre ||
+        previo.clase !== clase ||
+        previo.camuflaje !== camuflaje;
       if (cambioVisible) notificar();
       return;
     }
@@ -178,6 +191,13 @@ export function crearSalaLocal({ codigo, nombre, alCambiar = null, alEvento = nu
     enviarDisparo(disparo) {
       enviar('disparo', { disparo });
     },
+    cambiarAspecto(aspecto = {}) {
+      if (cerrada) return;
+      claseActual = normalizarClase(aspecto.clase ?? claseActual);
+      camuflajeActual = normalizarCamuflajeLibre(aspecto.camuflaje ?? camuflajeActual);
+      enviar('estado');
+      notificar();
+    },
     enviarTiro(tiro) {
       enviar('tiro', { tiro });
     },
@@ -203,7 +223,14 @@ export function crearSalaLocal({ codigo, nombre, alCambiar = null, alEvento = nu
       return ultimaPartida;
     },
     get yo() {
-      return { id, nombre: nombreActual, desde, enArena };
+      return {
+        id,
+        nombre: nombreActual,
+        clase: claseActual,
+        camuflaje: camuflajeActual,
+        desde,
+        enArena,
+      };
     },
     salir,
   };

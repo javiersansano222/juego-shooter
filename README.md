@@ -11,7 +11,7 @@ El diseño completo (qué entra, qué queda fuera y el guion de la historia): **
 npm install
 npm start          # arranca el juego en http://127.0.0.1:5173 y lo abre en el navegador
 npm run dev        # servidor de desarrollo en http://127.0.0.1:5173 (sin abrir el navegador)
-npm run pruebas    # lógica pura en node, sin navegador (45 pruebas)
+npm run pruebas    # lógica pura en node, sin navegador (65 pruebas)
 npm run humo       # navegador real: campaña completa + dos pestañas jugando una partida en red
 npm run simular    # 450 partidas por misión: balance de las misiones 3, 4 y 5
 npm run captura    # captura sin pantalla → capturas/actual.png
@@ -33,12 +33,12 @@ Arranque → pantalla de título (contexto) → menú principal
 - **Unirse** pide ese código. Si nadie contesta en 2,2 s, avisa de que la sala no existe.
 - El vestíbulo muestra el código, la lista de jugadores y quién es el **anfitrión** (el más antiguo).
 - Solo el anfitrión puede pulsar **EMPEZAR PARTIDA**; los demás ven «esperando a que el anfitrión empiece».
-- La partida es **todos contra todos, primero a 10 bajas**. 100 de vida, respawn a los 2,5 s y cuenta atrás 3-2-1.
+- La partida es **todos contra todos, primero a 10 bajas**. La vida depende de la clase (85/100/140), respawn a los 2,5 s y cuenta atrás 3-2-1. Clase y camuflaje se comparten al entrar en la sala y en cada snapshot.
 - El **host valida los disparos** y simula las balas; los clientes predicen su movimiento y pintan los avatares.
 - Si el anfitrión sale a mitad de partida, **el siguiente jugador hereda** el último estado y la partida continúa.
 - Al terminar, el resultado muestra la **clasificación de la partida**, el anfitrión guarda los resultados en el ranking local y todos pueden volver al vestíbulo para la revancha.
 - Cada partida abre con una **entrada cinematográfica** de 8,6 s (3,6 s si repites misión o revancha): plano del escenario, rótulo, objetivo, rival y una o dos líneas de Centinela. Se salta con **Espacio, Enter, Escape o clic**; después llega la cuenta atrás 3-2-1 de siempre. La entrada no depende del audio para terminar.
-- El menú es mínimo a propósito: Campaña y Multijugador. Ajustes y acabado llegan en la sesión 7.
+- El menú es mínimo a propósito: Campaña, Multijugador y el panel de perfil con nivel, XP, clases y camuflajes. Ajustes y acabado llegan en la sesión 7.
 
 La red sigue siendo **local, entre pestañas del mismo navegador**, con `BroadcastChannel`
 (`src/red/salaLocal.js`). La interfaz ya habla el protocolo definitivo (`entrar`, `mover`, `empezar`,
@@ -146,6 +146,38 @@ Los operativos llevan placas subdérmicas que reducen el daño recibido (`blinda
 En combate no se quedan quietos: orbitan, alternan el strafe, hacen ráfagas de esquiva laterales, saltan y,
 al recibir un impacto, rompen la línea de fuego con una esquiva reactiva.
 
+## Progresión, clases y camuflajes (0.6.0)
+
+El perfil del jugador se guarda en `localStorage` (`vatio:perfil:v1`, `src/red/perfilLocal.js`) con XP,
+clase equipada y camuflaje equipado. La lógica pura vive en `src/logic/progresion.js`:
+
+- **Nivel y XP:** del nivel 1 al 25; el nivel `n` pide `100 + (n-1)·50` XP para el siguiente. Cada misión
+  superada de campaña y cada partida en red terminada dan XP; la pantalla de resultado muestra el progreso,
+  la subida de nivel y los camuflajes desbloqueados.
+- **Clases jugables (3):**
+
+  | Clase | Vida | Velocidad | Cadencia | Daño | Dispersión | Blindaje |
+  |---|---:|---:|---:|---:|---:|---:|
+  | Asalto | 100 | 100 % | 100 % | 100 % | 100 % | 0 % |
+  | Pesada | 140 | 90 % | 88 % | 105 % | 115 % (más abierta) | 20 % menos daño recibido |
+  | Explorador | 85 | 112 % | 110 % | 92 % | 80 % (más precisa) | 4 % menos daño recibido |
+
+  La clase cambia la vida máxima, el daño recibido, el arma y la velocidad de movimiento (también en red:
+  el host valida la cadencia con el arma de la clase y aplica su blindaje). Los operativos tienen piezas
+  distintas por clase (placas de muslo y peto extra en Pesada; capucha, bandana y visor en Explorador).
+- **Camuflajes (10):** se desbloquean al alcanzar los niveles 1, 2, 3, 4, 5, 7, 9, 12, 15 y 20. Cada uno
+  define color, acento y patrón procedural (`liso`, `digital`, `camuflaje`, `rayas`, `hexagonal`) aplicado
+  a la ropa del personaje; se puede cambiar en el menú principal y viaja por la red. Un camuflaje bloqueado
+  se normaliza a `chispa`.
+
+### Secuencia de muerte
+
+Al caer un operativo (bot o remoto) no estallan los despojos de golpe: durante 1,3 s el personaje se
+tambalea y cae de bruces mientras salen oleadas temporizadas de sangre y chispas del implante (impacto
+inicial, sacudida a 0,22 s, derrumbe a 0,55 s) y en el tramo final (0,9 s) brotan el charco grande, dos
+charcos secundarios, siete despojos —tres con piezas del implante iluminadas— y un fogonazo. La animación
+está en `animarMuertePersonaje` (`src/render/personaje.js`) y el estado cronometrado en `src/render/combate.js`.
+
 Reglas de las partidas por puntos:
 
 - Cada baja del jugador suma 1; cada muerte o caída del jugador suma 1 al rival.
@@ -161,8 +193,8 @@ Reglas de las partidas por puntos:
 | Mapa | Distrito 09 (ciudad, calles en cruz, azoteas y pasarela) |
 | Modo | Todos contra todos |
 | Victoria | Primero a 10 bajas |
-| Vida | 100 por jugador |
-| Daño del rifle | 20 por impacto (5 impactos) |
+| Vida | Según clase: 85 (Explorador) / 100 (Asalto) / 140 (Pesada) |
+| Daño del rifle | 20 base × multiplicador de clase; el blindaje de la víctima reduce lo recibido |
 | Respawn | 2,5 s, con 1 s de protección |
 | Cuenta atrás | 3,35 s (3-2-1-¡YA!) |
 | Posiciones | 15 Hz por `BroadcastChannel` |
@@ -202,7 +234,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - [x] **Sesión 3** — armas con proyectiles, bots de steering, vida y misiones 2 (eliminar) y 3 (sobrevivir) con briefing
 - [x] **Sesión 4** — hito 1: prólogo, misiones 4-5, cuenta atrás, marcador, derrota/epílogo y balance con partidas simuladas
 - [x] **Sesión 5** — título con contexto, menú, crear/unirse a sala por código, vestíbulo y avatares que se mueven entre pestañas
-- [x] **Sesión 6** — multijugador II: partidas a 10 en red, host autoritativo, disparos validados, respawn, herencia de anfitrión, ranking local y adaptador Supabase + SQL con RLS. Incluye el **rediseño visual**: arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y blindaje subdérmico, arma VK-7 detallada en primera persona, sangre y despojos, balas visibles, música procedural, mira y gestos/bailes
+- [x] **Sesión 6** — multijugador II: partidas a 10 en red, host autoritativo, disparos validados, respawn, herencia de anfitrión, ranking local y adaptador Supabase + SQL con RLS. Incluye el **rediseño visual**: arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y blindaje subdérmico, arma VK-7 detallada en primera persona, sangre y despojos, balas visibles, música procedural, mira y gestos/bailes. **Ampliación:** perfil con XP/niveles, tres clases jugables, diez camuflajes desbloqueables y muerte animada por fases
 - [ ] Sesión 7 — juego completo: estados, ajustes, ayuda y acabado
 - [ ] Sesión 8 — release y defensa (1.0)
 

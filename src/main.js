@@ -41,6 +41,17 @@ import {
   crearEntradaRankingRed,
 } from './logic/partidaRed.js';
 import { crearRankingLocal } from './red/rankingLocal.js';
+import { crearPerfilLocal } from './red/perfilLocal.js';
+import {
+  armaConClase,
+  calcularNivel,
+  danoRecibidoClase,
+  obtenerCamuflaje,
+  obtenerClase,
+  vidaDeClase,
+  xpDeMision,
+  xpDePartidaRed,
+} from './logic/progresion.js';
 import {
   configurarSupabase,
   configurarSupabaseDesdeVentana,
@@ -52,7 +63,7 @@ const lienzo = document.getElementById('lienzo');
 const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true });
 configurarRenderer(renderer);
 
-const { escena, camara, actualizar, ponerLucesBajas, avatarJugador } = crearEscena();
+const { escena, camara, actualizar, ponerLucesBajas, avatarJugador, aplicarAspecto } = crearEscena();
 const pixel = crearPixel(renderer);
 const vista = crearPrimeraPersona(lienzo);
 const combate = crearCombate(escena);
@@ -140,7 +151,73 @@ let redCuentaAtras = 0;
 let redFinMostrado = false;
 let redPropioVivo = true;
 const rankingLocal = crearRankingLocal();
+const perfilLocal = crearPerfilLocal();
+let perfil = perfilLocal.leer();
 configurarSupabaseDesdeVentana();
+
+function claseJugador() {
+  return perfil?.clase ?? 'asalto';
+}
+
+function armaJugador() {
+  return armaConClase(claseJugador(), ARMAS.rifle);
+}
+
+function reiniciarJugador() {
+  const vidaMax = vidaDeClase(claseJugador());
+  jugador = { vida: vidaMax, vidaMax, invulnerable: 0 };
+  return jugador;
+}
+
+function aplicarAspectoPerfil() {
+  const camo = obtenerCamuflaje(perfil?.camuflaje);
+  return aplicarAspecto({
+    color: camo.color,
+    acento: camo.acento,
+    secundario: camo.secundario,
+    patron: camo.patron,
+    clase: claseJugador(),
+  });
+}
+
+function progresoResultado(premio) {
+  const info = calcularNivel(premio.perfil.xp);
+  return {
+    xpGanada: premio.xpGanada,
+    xpTotal: premio.perfil.xp,
+    nivel: info.nivel,
+    nivelAntes: premio.nivelAntes,
+    subioNivel: premio.subioNivel,
+    xpEnNivel: info.xpEnNivel,
+    xpNecesario: info.xpNecesario,
+    maximo: info.maximo,
+    desbloqueos: premio.desbloqueos,
+  };
+}
+
+function elegirClase(id) {
+  const resultado = perfilLocal.seleccionarClase(id);
+  if (!resultado.ok) return false;
+  perfil = resultado.perfil;
+  aplicarAspectoPerfil();
+  reiniciarJugador();
+  if (sala) sala.cambiarAspecto?.({ clase: perfil.clase, camuflaje: perfil.camuflaje });
+  menu.mostrarPerfil(perfil);
+  return true;
+}
+
+function elegirCamuflaje(id) {
+  const resultado = perfilLocal.seleccionarCamuflaje(id);
+  if (!resultado.ok) return false;
+  perfil = resultado.perfil;
+  aplicarAspectoPerfil();
+  if (sala) sala.cambiarAspecto?.({ clase: perfil.clase, camuflaje: perfil.camuflaje });
+  menu.mostrarPerfil(perfil);
+  return true;
+}
+
+reiniciarJugador();
+aplicarAspectoPerfil();
 
 // --- Entrada ------------------------------------------------------------
 const teclas = new Set();
@@ -302,11 +379,12 @@ function actualizarEmote(dt) {
 // --- Disparo del jugador ------------------------------------------------
 function dispararJugador() {
   if (enfriamientoDisparo > 0) return;
-  enfriamientoDisparo = 1 / ARMAS.rifle.cadencia;
+  const armaClase = armaJugador();
+  enfriamientoDisparo = 1 / armaClase.cadencia;
   arma.disparar();
   audio.disparo();
   const d = direccionDesdeAngulos(vista.control.yaw, vista.control.pitch);
-  const disp = ARMAS.rifle.dispersion * (apuntando ? 0.22 : 1);
+  const disp = armaClase.dispersion * (apuntando ? 0.22 : 1);
   d.x += (Math.random() - 0.5) * disp;
   d.y += (Math.random() - 0.5) * disp;
   d.z += (Math.random() - 0.5) * disp;
@@ -316,7 +394,7 @@ function dispararJugador() {
   d.z /= l;
   const ojo = estado.y + (estado.deslizando ? 0.62 : 1.52);
   proyectiles.push(
-    crearProyectil(estado.x + d.x * 0.6, ojo + d.y * 0.6, estado.z + d.z * 0.6, d, ARMAS.rifle, 'jugador')
+    crearProyectil(estado.x + d.x * 0.6, ojo + d.y * 0.6, estado.z + d.z * 0.6, d, armaClase, 'jugador')
   );
 }
 
@@ -340,7 +418,7 @@ function colocarEnArena() {
   vista.control.pitch = 0;
   ojoSuave = 1.52;
   proyectiles = [];
-  jugador = { vida: 100, vidaMax: 100, invulnerable: 0 };
+  reiniciarJugador();
   bots = [];
   mision = null;
   tiempoSala = 0;
@@ -374,7 +452,7 @@ function colocarEnArenaRed() {
   vista.control.pitch = 0;
   ojoSuave = 1.52;
   proyectiles = [];
-  jugador = { vida: 100, vidaMax: 100, invulnerable: 0 };
+  reiniciarJugador();
   bots = [];
   mision = null;
   remotos = [];
@@ -420,7 +498,7 @@ function actualizarHudRed(snapshot) {
   const rival = orden.find((j) => String(j.id) !== String(sala?.id)) ?? null;
   if (yo) {
     jugador.vida = yo.vida;
-    jugador.vidaMax = yo.vidaMax || 100;
+    jugador.vidaMax = yo.vidaMax || vidaDeClase(claseJugador());
     redPropioVivo = yo.vivo;
     if (!oculto) hud.ponerVida(jugador.vida, jugador.vidaMax);
   }
@@ -440,6 +518,12 @@ function aplicarSnapshotRed(snapshot) {
   if (!snapshot || !Array.isArray(snapshot.jugadores)) return;
   const anteriorVivo = redPropioVivo;
   snapshotRed = snapshot;
+  // Mantén sincronizado el estado vital de los remotos aunque se pierda un evento.
+  for (const j of snapshot.jugadores) {
+    if (String(j.id) === String(sala?.id)) continue;
+    const remoto = remotosInfo.get(String(j.id));
+    if (remoto) remoto.vivo = j.vivo !== false;
+  }
   const yo = snapshot.jugadores.find((j) => String(j.id) === String(sala?.id)) ?? null;
   actualizarHudRed(snapshot);
   if (yo && yo.vivo && !anteriorVivo) renacerPropio(yo.aparicion ?? 0);
@@ -484,13 +568,20 @@ function manejarEventoRed(evento) {
     if (String(baja.victima) !== String(sala?.id)) {
       const remoto = remotosInfo.get(String(baja.victima));
       if (remoto?.estado) {
+        remoto.vivo = false;
         combate.muerteBot(
           {
+            id: remoto.id,
             estado: remoto.estado,
             nombre: remoto.nombre,
-            acento: remoto.color,
+            camuflaje: remoto.camuflaje,
+            clase: remoto.clase,
+            color: remoto.color,
           },
-          { sueloY: remoto.estado.y + 0.03 }
+          {
+            sueloY: remoto.estado.y + 0.03,
+            yaw: remoto.estado.yaw ?? 0,
+          }
         );
       }
     }
@@ -503,7 +594,13 @@ function manejarEventoRed(evento) {
   }
   if (evento.tipo === 'renacer') {
     const r = evento.renacer;
-    if (r && String(r.id) === String(sala?.id)) renacerPropio(r.aparicion ?? 0);
+    if (!r) return;
+    if (String(r.id) === String(sala?.id)) {
+      renacerPropio(r.aparicion ?? 0);
+    } else {
+      const remoto = remotosInfo.get(String(r.id));
+      if (remoto) remoto.vivo = true;
+    }
     return;
   }
   if (evento.tipo === 'fin') {
@@ -666,8 +763,9 @@ function dispararJugadorRed() {
   const propio = estadoPropioRed();
   if (propio && !propio.vivo) return;
 
+  const armaRed = armaJugador();
   const d = direccionDesdeAngulos(vista.control.yaw, vista.control.pitch);
-  const disp = ARMAS.rifle.dispersion * (apuntando ? 0.22 : 1);
+  const disp = armaRed.dispersion * (apuntando ? 0.22 : 1);
   d.x += (Math.random() - 0.5) * disp;
   d.y += (Math.random() - 0.5) * disp;
   d.z += (Math.random() - 0.5) * disp;
@@ -686,7 +784,7 @@ function dispararJugadorRed() {
   if (sala.esAnfitrion) {
     const resultado = registrarDisparoRed(partidaRed, sala.id, disparo, Date.now());
     if (!resultado.ok) return;
-    enfriamientoDisparo = 1 / ARMAS.rifle.cadencia;
+    enfriamientoDisparo = 1 / armaRed.cadencia;
     arma.disparar();
     audio.disparo();
     agregarProyectilVisual(resultado.bala);
@@ -694,10 +792,10 @@ function dispararJugadorRed() {
     return;
   }
 
-  enfriamientoDisparo = 1 / ARMAS.rifle.cadencia;
+  enfriamientoDisparo = 1 / armaRed.cadencia;
   arma.disparar();
   audio.disparo();
-  proyectiles.push(crearProyectil(disparo.x, disparo.y, disparo.z, d, ARMAS.rifle, sala.id));
+  proyectiles.push(crearProyectil(disparo.x, disparo.y, disparo.z, d, armaRed, sala.id));
   sala.enviarDisparo(disparo);
 }
 
@@ -715,6 +813,10 @@ function terminarPartidaRed(fuente) {
 
   const resumen = resumenJugadorRed(snapshot, sala?.id);
   const gano = !!(snapshot.ganador && sala && String(snapshot.ganador.id) === String(sala.id));
+  const premio = perfilLocal.agregarXp(xpDePartidaRed(resumen, { gano }));
+  perfil = premio.perfil;
+  aplicarAspectoPerfil();
+  menu.mostrarPerfil(perfil);
   if (sala) {
     // El ranking local lo escribe solo el anfitrión, con todos los jugadores
     // del snapshot final. Así dos pestañas no hacen un read-modify-write a la
@@ -756,6 +858,7 @@ function terminarPartidaRed(fuente) {
         ['Tiempo', formatearTiempo(resumen.tiempo)],
         ['Ganador', snapshot.ganador?.nombre ?? '—'],
       ],
+      progreso: progresoResultado(premio),
       boton: 'Volver al vestíbulo',
     },
     () => volverAlVestibuloRed()
@@ -778,7 +881,7 @@ function volverAlVestibuloRed() {
   hud.ocultarCuentaAtras();
   hud.ocultarPartida();
   hud.actualizarTiempo(0);
-  hud.ponerVida(100, 100);
+  hud.ponerVida(jugador.vida, jugador.vidaMax);
   f3.mostrar(false);
   if (sala) {
     sala.volverAlVestibulo();
@@ -832,7 +935,7 @@ function prepararFondo() {
   hud.ocultarCuentaAtras();
   hud.ocultarPartida();
   hud.actualizarTiempo(0);
-  hud.ponerVida(100, 100);
+  hud.ponerVida(jugador.vida, jugador.vidaMax);
   f3.mostrar(false);
   menu.mostrarTitulo();
 }
@@ -849,7 +952,7 @@ function mostrarPrincipal() {
   hud.ocultarCuentaAtras();
   hud.ocultarPartida();
   hud.actualizarTiempo(0);
-  hud.ponerVida(100, 100);
+  hud.ponerVida(jugador.vida, jugador.vidaMax);
   f3.mostrar(false);
   menu.mostrarPrincipal();
 }
@@ -895,6 +998,8 @@ function conectarSala(codigo, nombre) {
   const nueva = crearSalaLocal({
     codigo,
     nombre,
+    clase: perfil.clase,
+    camuflaje: perfil.camuflaje,
     alCambiar: alCambiarSala,
     alEvento: alEventoSala,
   });
@@ -954,7 +1059,7 @@ function entrarArenaRed() {
   hud.mostrarMarcador(0, 0, LIMITE_RED, 'LÍDER');
   hud.ponerObjetivo(`ELIMINACIÓN · PRIMERO A ${LIMITE_RED}`, `DISTRITO 09 · SALA ${sala.codigo}`);
   hud.actualizarTiempo(0);
-  hud.ponerVida(100, 100);
+  hud.ponerVida(jugador.vida, jugador.vidaMax);
   f3.mostrar(false);
   f3.poner('anfitrion', sala.anfitrion.nombre);
   sala.irALaArena();
@@ -995,7 +1100,7 @@ function volverAlMenu() {
   hud.ocultarCuentaAtras();
   hud.ocultarPartida();
   hud.actualizarTiempo(0);
-  hud.ponerVida(100, 100);
+  hud.ponerVida(jugador.vida, jugador.vidaMax);
   f3.mostrar(false);
   menu.mostrarPrincipal();
 }
@@ -1018,6 +1123,8 @@ function actualizarRemotos(dt) {
         remoto = {
           id: `remoto-${jugadorRed.id}`,
           nombre: jugadorRed.nombre,
+          clase: jugadorRed.clase ?? 'asalto',
+          camuflaje: jugadorRed.camuflaje ?? 'chispa',
           color: colorJugador(jugadorRed.id),
           vivo: true,
           estado: {
@@ -1032,6 +1139,8 @@ function actualizarRemotos(dt) {
         remotosInfo.set(jugadorRed.id, remoto);
       }
       remoto.nombre = jugadorRed.nombre;
+      remoto.clase = jugadorRed.clase ?? 'asalto';
+      remoto.camuflaje = jugadorRed.camuflaje ?? 'chispa';
       remoto.gesto = jugadorRed.pos.gesto ?? null;
       remoto.objetivo.x = jugadorRed.pos.x;
       remoto.objetivo.y = jugadorRed.pos.y;
@@ -1088,7 +1197,7 @@ function cargarPrologo() {
   hud.ocultarCuentaAtras();
   hud.ponerObjetivo('Registro de energía', 'ESTACIÓN RELÁMPAGO');
   hud.actualizarTiempo(0);
-  hud.ponerVida(100, 100);
+  hud.ponerVida(jugador.vida, jugador.vidaMax);
   hud.mostrarBriefing(PROLOGO, () => cargarMision(0));
 }
 
@@ -1114,7 +1223,7 @@ function cargarMision(indice) {
   mision = crearMision({ ...cfg, aparicion: cfg.aparicion });
   bots = cfg.bots.map((b, j) => crearBot(`bot${j}`, b.x, b.y, b.z, b));
   proyectiles = [];
-  jugador = { vida: 100, vidaMax: 100, invulnerable: 0 };
+  reiniciarJugador();
   enfriamientoDisparo = 0;
   ojoSuave = 1.52;
   acumulador = 0;
@@ -1124,7 +1233,7 @@ function cargarMision(indice) {
 
   hud.ponerObjetivo(guion.objetivo, `MISIÓN ${guion.numero} · ${guion.titulo.toUpperCase()}`);
   hud.actualizarTiempo(0);
-  hud.ponerVida(100, 100);
+  hud.ponerVida(jugador.vida, jugador.vidaMax);
   hud.ocultarResultado();
   hud.ocultarCuentaAtras();
   if (cfg.tipo === 'puntos') hud.mostrarMarcador(mision.puntosJugador, mision.puntosRival, cfg.limite);
@@ -1437,6 +1546,10 @@ function completar() {
   }
 
   if (esFinal) {
+    const premio = perfilLocal.agregarXp(xpDeMision(cfg, mision, { esFinal }));
+    perfil = premio.perfil;
+    aplicarAspectoPerfil();
+    menu.mostrarPerfil(perfil);
     hud.mostrarResultado(
       {
         sistema: EPILOGO.sistema,
@@ -1449,6 +1562,7 @@ function completar() {
           ['Derribos', String(estadisticas.derribos)],
           ['Caídas', String(estadisticas.caidas)],
         ],
+        progreso: progresoResultado(premio),
         boton: EPILOGO.boton,
       },
       () => mostrarPrincipal()
@@ -1456,11 +1570,16 @@ function completar() {
     return;
   }
 
+  const premio = perfilLocal.agregarXp(xpDeMision(cfg, mision, { esFinal: false }));
+  perfil = premio.perfil;
+  aplicarAspectoPerfil();
+  menu.mostrarPerfil(perfil);
   hud.mostrarResultado(
     {
       sistema: 'ESTACIÓN RELÁMPAGO · MISIÓN SUPERADA',
       titulo: 'Misión completada',
       datos: datosDeMision(),
+      progreso: progresoResultado(premio),
       boton: 'Siguiente misión',
     },
     () => cargarMision(indiceMision + 1)
@@ -1475,7 +1594,7 @@ function reiniciarMisionActual() {
   mision = crearMision({ ...cfg, aparicion: cfg.aparicion });
   bots = cfg.bots.map((b, j) => crearBot(`bot${j}`, b.x, b.y, b.z, b));
   proyectiles = [];
-  jugador = { vida: 100, vidaMax: 100, invulnerable: 0 };
+  reiniciarJugador();
   enfriamientoDisparo = 0;
   cuentaAtras = 0;
   hud.ponerVida(jugador.vida, jugador.vidaMax);
@@ -1536,7 +1655,9 @@ window.addEventListener('resize', redimensionar);
 redimensionar();
 
 function pasoLogica(dt) {
-  estado = paso(estado, leerInput(), mapa, FIXED);
+  estado = paso(estado, leerInput(), mapa, FIXED, {
+    velocidad: obtenerClase(perfil.clase).velocidad,
+  });
 
   if (jugador.invulnerable > 0) {
     jugador.invulnerable = Math.max(0, jugador.invulnerable - FIXED);
@@ -1646,7 +1767,7 @@ function pasoLogica(dt) {
         vz: golpe.vz,
         sueloY: estado.y + 0.03,
       });
-      jugador.vida = Math.max(0, jugador.vida - golpe.dano);
+      jugador.vida = Math.max(0, jugador.vida - danoRecibidoClase(perfil.clase, golpe.dano));
       hud.ponerVida(jugador.vida, jugador.vidaMax);
       if (jugador.vida <= 0) {
         derribado();
@@ -1709,7 +1830,9 @@ function pasoLogicaRed() {
   const propio = estadoPropioRed();
   const puedeJugar = redCuentaAtras <= 0 && (!propio || propio.vivo);
   if (puedeJugar) {
-    estado = paso(estado, leerInput(), mapaRed, FIXED);
+    estado = paso(estado, leerInput(), mapaRed, FIXED, {
+      velocidad: obtenerClase(perfil.clase).velocidad,
+    });
     if (ratonAbajo && vista.control.bloqueado) disparoPendiente = true;
     if (disparoPendiente && !emote) {
       dispararJugadorRed();
@@ -1982,7 +2105,10 @@ const menu = crearMenu({
   alUnirse: unirseSalaCon,
   alEntrarArena: empezarPartidaRed,
   alSalirSala: salirDeSala,
+  alElegirClase: elegirClase,
+  alElegirCamuflaje: elegirCamuflaje,
 });
+menu.mostrarPerfil(perfil);
 
 prepararFondo();
 requestAnimationFrame(bucle);
@@ -2048,6 +2174,13 @@ window.juego = {
     };
   },
   get ranking() { return rankingLocal.leer(); },
+  get perfil() { return perfil; },
+  get progreso() {
+    const info = calcularNivel(perfil.xp);
+    return { ...info, clase: obtenerClase(perfil.clase), camuflaje: obtenerCamuflaje(perfil.camuflaje) };
+  },
+  elegirClase(id) { return elegirClase(id); },
+  elegirCamuflaje(id) { return elegirCamuflaje(id); },
   get audio() { return audio; },
   get apuntando() { return apuntando; },
   get emote() { return emote; },

@@ -3,6 +3,13 @@
 // pruebas de node ejecuten exactamente las mismas reglas.
 import { ARMAS, crearProyectil, avanzarProyectiles } from './proyectiles.js';
 import { APARICIONES_RED } from '../mundo/ciudad.js';
+import {
+  armaConClase,
+  danoRecibidoClase,
+  normalizarCamuflajeLibre,
+  normalizarClase,
+  vidaDeClase,
+} from './progresion.js';
 
 export const LIMITE_RED = 10;
 export const VIDA_RED = 100;
@@ -14,15 +21,19 @@ export const ALCANCE_ORIGEN_RED = 3;
 // Distrito 09, repartidas por los cuatro lados de la plaza central.
 export { APARICIONES_RED };
 
-function crearJugador(id, nombre, indice) {
+function crearJugador(id, nombre, indice, opciones = {}) {
+  const clase = normalizarClase(opciones?.clase);
+  const vida = vidaDeClase(clase);
   return {
     id: String(id),
     nombre: String(nombre || 'UNIDAD').slice(0, 14),
+    clase,
+    camuflaje: normalizarCamuflajeLibre(opciones?.camuflaje),
     puntos: 0,
     muertes: 0,
     vivo: true,
-    vida: VIDA_RED,
-    vidaMax: VIDA_RED,
+    vida,
+    vidaMax: vida,
     respawnEn: 0,
     disparoEn: -Infinity,
     ultimaPos: null,
@@ -46,7 +57,7 @@ export function crearPartidaRed({ limite = LIMITE_RED, jugadores = [], ahora = D
   };
   jugadores.forEach((j, i) => {
     if (!j || j.id == null) return;
-    partida.jugadores[String(j.id)] = crearJugador(j.id, j.nombre, i);
+    partida.jugadores[String(j.id)] = crearJugador(j.id, j.nombre, i, j);
   });
   return partida;
 }
@@ -62,13 +73,27 @@ export function iniciarPartidaRed(partida, ahora = Date.now()) {
 export function agregarJugadorRed(partida, jugador, ahora = Date.now()) {
   if (!partida || !jugador || jugador.id == null) return null;
   const id = String(jugador.id);
-  if (partida.jugadores[id]) {
-    partida.jugadores[id].nombre = String(jugador.nombre || partida.jugadores[id].nombre).slice(0, 14);
-    return partida.jugadores[id];
+  const existente = partida.jugadores[id];
+  if (existente) {
+    existente.nombre = String(jugador.nombre || existente.nombre).slice(0, 14);
+    if (jugador.camuflaje != null) {
+      existente.camuflaje = normalizarCamuflajeLibre(jugador.camuflaje);
+    }
+    // La clase solo puede cambiar en el vestíbulo: a mitad de partida se
+    // respetan vida y multiplicadores con los que se entró al duelo.
+    if (partida.estado !== 'jugando' && partida.estado !== 'terminada' && jugador.clase != null) {
+      const clase = normalizarClase(jugador.clase);
+      if (clase !== existente.clase) {
+        existente.clase = clase;
+        existente.vidaMax = vidaDeClase(clase);
+        existente.vida = existente.vidaMax;
+      }
+    }
+    return existente;
   }
   if (partida.estado === 'terminada') return null;
   const indice = Object.keys(partida.jugadores).length;
-  const nuevo = crearJugador(id, jugador.nombre, indice);
+  const nuevo = crearJugador(id, jugador.nombre, indice, jugador);
   partida.jugadores[id] = nuevo;
   partida.actualizado = ahora;
   return nuevo;
@@ -114,8 +139,9 @@ export function validarDisparoRed(partida, id, disparo, ahora = Date.now()) {
   const largo = Math.hypot(d.x, d.y, d.z);
   if (largo < 1e-6) return { ok: false, motivo: 'Dirección vacía' };
 
-  // La cadencia se valida en el host, no en el cliente.
-  const cadencia = 1000 / ARMAS.rifle.cadencia;
+  // La cadencia se valida en el host con el arma de la clase del jugador.
+  const arma = armaConClase(jugador.clase, ARMAS.rifle);
+  const cadencia = 1000 / arma.cadencia;
   if (ahora - jugador.disparoEn < cadencia * 0.8) {
     return { ok: false, motivo: 'Cadencia' };
   }
@@ -148,7 +174,7 @@ export function registrarDisparoRed(partida, id, disparo, ahora = Date.now()) {
     validado.origen.y,
     validado.origen.z,
     validado.dir,
-    ARMAS.rifle,
+    armaConClase(jugador.clase, ARMAS.rifle),
     jugador.id
   );
   bala.id = partida.siguienteBala++;
@@ -212,8 +238,9 @@ export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora
     }
     const victima = partida.jugadores[golpe.id];
     if (!victima || !victima.vivo || victima.proteccion > 0) continue;
-    victima.vida = Math.max(0, victima.vida - golpe.dano);
-    eventos.golpes.push({ ...golpe, vida: victima.vida });
+    const dano = danoRecibidoClase(victima.clase, golpe.dano);
+    victima.vida = Math.max(0, victima.vida - dano);
+    eventos.golpes.push({ ...golpe, dano, vida: victima.vida });
     if (victima.vida > 0) continue;
 
     victima.vivo = false;
@@ -261,6 +288,8 @@ export function serializarPartidaRed(partida) {
     jugadores: Object.values(partida.jugadores).map((j) => ({
       id: j.id,
       nombre: j.nombre,
+      clase: j.clase,
+      camuflaje: j.camuflaje,
       puntos: j.puntos,
       muertes: j.muertes,
       vivo: j.vivo,
@@ -290,13 +319,17 @@ export function partidaDesdeSnapshotRed(snapshot, { ahora = Date.now() } = {}) {
   };
   for (const j of snapshot?.jugadores ?? []) {
     if (!j || j.id == null) continue;
+    const base = crearJugador(j.id, j.nombre, Number(j.aparicion) || 0, {
+      clase: j.clase,
+      camuflaje: j.camuflaje,
+    });
     partida.jugadores[String(j.id)] = {
-      ...crearJugador(j.id, j.nombre, Number(j.aparicion) || 0),
+      ...base,
       puntos: Math.max(0, Math.floor(Number(j.puntos) || 0)),
       muertes: Math.max(0, Math.floor(Number(j.muertes) || 0)),
       vivo: j.vivo !== false,
       vida: Math.max(0, Number(j.vida) || 0),
-      vidaMax: Math.max(1, Number(j.vidaMax) || VIDA_RED),
+      vidaMax: Math.max(1, Number(j.vidaMax) || base.vidaMax),
       respawnEn: Math.max(0, Number(j.respawnEn) || 0),
       aparicion: Math.abs(Number(j.aparicion) || 0) % APARICIONES_RED.length,
       proteccion: Math.max(0, Number(j.proteccion) || 0),

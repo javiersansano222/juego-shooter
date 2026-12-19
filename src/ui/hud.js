@@ -141,6 +141,13 @@ export function crearHUD({ alMenu = null } = {}) {
     .resultado .ranking .quien { flex: 1; overflow: hidden; text-overflow: ellipsis;
                                  white-space: nowrap; }
     .resultado .ranking .puntos { color: #ffd166; }
+    .resultado .desbloqueos { margin-top: 12px; padding-top: 10px; text-align: left;
+                              border-top: 1px solid rgba(143, 252, 255, 0.16);
+                              color: #cfe2ff; font-size: 12px; line-height: 1.55; }
+    .resultado .desbloqueos.oculto { display: none; }
+    .resultado .desbloqueos .progreso { color: #74e9ff; font-size: 11px; letter-spacing: 0.14em; }
+    .resultado .desbloqueos .subida { color: #ffd166; margin-top: 4px; letter-spacing: 0.06em; }
+    .resultado .desbloqueos .desbloqueo { color: #b6ff6a; margin-top: 3px; }
   `;
   document.head.appendChild(estilos);
 
@@ -254,6 +261,7 @@ export function crearHUD({ alMenu = null } = {}) {
       <div class="parrafos"></div>
       <div class="datos"></div>
       <div class="ranking"></div>
+      <div class="desbloqueos oculto"></div>
       <button type="button">Repetir</button>
     </div>`;
   document.body.appendChild(resultado);
@@ -262,6 +270,7 @@ export function crearHUD({ alMenu = null } = {}) {
   const rParrafos = resultado.querySelector('.parrafos');
   const rDatos = resultado.querySelector('.datos');
   const rRanking = resultado.querySelector('.ranking');
+  const rDesbloqueos = resultado.querySelector('.desbloqueos');
   const rBoton = resultado.querySelector('button');
 
   let alEmpezar = null;
@@ -451,6 +460,34 @@ export function crearHUD({ alMenu = null } = {}) {
           fila.append(puesto, quien, puntos);
           rRanking.appendChild(fila);
         });
+      }
+      rDesbloqueos.innerHTML = '';
+      if (def.progreso) {
+        const p = def.progreso;
+        rDesbloqueos.classList.remove('oculto');
+        const cab = document.createElement('div');
+        cab.className = 'progreso';
+        cab.textContent = `PROGRESO · NIVEL ${p.nivel} · +${p.xpGanada} XP`;
+        rDesbloqueos.appendChild(cab);
+        if (p.subioNivel) {
+          const subida = document.createElement('div');
+          subida.className = 'subida';
+          subida.textContent = `¡SUBISTE DE NIVEL! · NIVEL ${p.nivelAntes} AL ${p.nivel}`;
+          rDesbloqueos.appendChild(subida);
+        } else if (p.maximo) {
+          const maximo = document.createElement('div');
+          maximo.className = 'subida';
+          maximo.textContent = 'NIVEL MÁXIMO ALCANZADO';
+          rDesbloqueos.appendChild(maximo);
+        }
+        for (const d of p.desbloqueos ?? []) {
+          const linea = document.createElement('div');
+          linea.className = 'desbloqueo';
+          linea.textContent = `NUEVO CAMUFLAJE · ${d.nombre.toUpperCase()}: ${d.descripcion}`;
+          rDesbloqueos.appendChild(linea);
+        }
+      } else {
+        rDesbloqueos.classList.add('oculto');
       }
       rBoton.textContent = def.boton;
       resultado.classList.remove('oculto');

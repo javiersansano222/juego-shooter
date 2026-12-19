@@ -1,6 +1,19 @@
 // Pantallas de entrada: título, menú principal, multijugador y vestíbulo.
 // DOM a resolución completa; el mundo sigue detrás en 3D.
 import { nombreDeUnidad, normalizarCodigo, validarCodigo } from '../logic/salas.js';
+import {
+  CAMUFLAJES,
+  CLASES,
+  calcularNivel,
+  camuflajeDesbloqueado,
+  normalizarClase,
+  obtenerCamuflaje,
+  obtenerClase,
+} from '../logic/progresion.js';
+
+function hex(color) {
+  return `#${(Number(color) || 0).toString(16).padStart(6, '0')}`;
+}
 
 export function crearMenu(acciones = {}) {
   const estilos = document.createElement('style');
@@ -24,6 +37,30 @@ export function crearMenu(acciones = {}) {
     .menu-capa[data-pantalla="titulo"] .menu-logo { font-size: clamp(58px, 9vw, 108px); }
     .menu-capa[data-pantalla="titulo"] .menu-botones { margin-left: 0; }
     .menu-capa[data-pantalla="titulo"] .menu-premisa { margin-left: 0; }
+    .menu-perfil { width: min(560px, 90vw); box-sizing: border-box; margin-top: 14px; padding: 9px 12px 10px;
+                   border: 1px solid rgba(143, 252, 255, 0.18); text-align: left;
+                   background: linear-gradient(160deg, rgba(15, 10, 34, 0.82), rgba(8, 6, 20, 0.58)); }
+    .perfil-cabecera { display: flex; justify-content: space-between; color: #74e9ff; font-size: 10px;
+                       letter-spacing: 0.16em; }
+    .perfil-cabecera .perfil-xp { color: #ffd166; }
+    .perfil-barra { height: 4px; margin-top: 4px; background: rgba(8, 6, 20, 0.8);
+                    border: 1px solid rgba(143, 252, 255, 0.16); }
+    .perfil-relleno { height: 100%; width: 0; background: linear-gradient(90deg, #29e6ff, #b6ff6a, #ffd166);
+                      box-shadow: 0 0 10px rgba(41, 230, 255, 0.4); transition: width 0.2s; }
+    .perfil-fila { display: flex; gap: 5px; margin-top: 7px; flex-wrap: wrap; align-items: center; }
+    .perfil-etiqueta { width: 100%; color: #7d90b8; font-size: 9px; letter-spacing: 0.16em; }
+    .menu-clase, .menu-camuflaje { font: inherit; cursor: pointer; color: #cfe2ff;
+                                   background: rgba(10, 7, 24, 0.8); border: 1px solid rgba(143, 252, 255, 0.18); }
+    .menu-clase { padding: 4px 9px; font-size: 9px; letter-spacing: 0.12em; }
+    .menu-clase:hover, .menu-camuflaje:hover:not(:disabled) { border-color: #29e6ff; color: #b6f7ff; }
+    .menu-clase.activa, .menu-camuflaje.activa { border-color: #ffd166; color: #fff3c4;
+                                                 box-shadow: 0 0 12px rgba(255, 209, 102, 0.18); }
+    .menu-camuflaje { display: flex; align-items: center; gap: 5px; padding: 3px 6px; font-size: 9px; }
+    .menu-camuflaje:disabled { opacity: 0.42; cursor: default; }
+    .menu-camuflaje .muestra { width: 12px; height: 12px; flex: 0 0 auto;
+                               border: 1px solid rgba(255, 255, 255, 0.25); }
+    .menu-camuflaje .requisito { color: #ffd166; font-size: 8px; }
+    .perfil-info { margin-top: 6px; color: #9db4d8; font-size: 9px; line-height: 1.45; }
     .menu-kicker { color: #74e9ff; font-size: 11px; letter-spacing: 0.28em; text-shadow: 0 2px 10px #000; }
     .menu-logo { margin: 14px 0 6px; font-size: clamp(64px, 13vw, 132px); line-height: 0.9;
                  letter-spacing: 0.14em; color: #9fe8ff; text-shadow: 0 0 40px rgba(41, 230, 255, 0.45);
@@ -142,6 +179,32 @@ export function crearMenu(acciones = {}) {
         <button type="button" class="menu-boton menu-campana">CAMPAÑA</button>
         <button type="button" class="menu-boton menu-multijugador">MULTIJUGADOR</button>
       </div>
+      <div class="menu-perfil">
+        <div class="perfil-cabecera">
+          <span class="perfil-nivel">NIVEL 1</span>
+          <span class="perfil-xp">0 / 100 XP</span>
+        </div>
+        <div class="perfil-barra"><div class="perfil-relleno"></div></div>
+        <div class="perfil-fila">
+          <span class="perfil-etiqueta">CLASE</span>
+          ${CLASES.map(
+            (c) =>
+              `<button type="button" class="menu-clase" data-clase="${c.id}" title="${c.descripcion}">${c.nombre.toUpperCase()}</button>`
+          ).join('')}
+        </div>
+        <div class="perfil-fila">
+          <span class="perfil-etiqueta">CAMUFLAJE</span>
+          ${CAMUFLAJES.map(
+            (c) =>
+              `<button type="button" class="menu-camuflaje" data-camuflaje="${c.id}" title="${c.descripcion}">` +
+              `<span class="muestra" style="background:linear-gradient(135deg, ${hex(c.color)} 0 55%, ${hex(c.acento)} 55% 75%, ${hex(c.secundario)} 75% 100%)"></span>` +
+              `<span class="nombre">${c.nombre}</span>` +
+              `<span class="requisito">NV ${c.nivel}</span>` +
+              `</button>`
+          ).join('')}
+        </div>
+        <div class="perfil-info"></div>
+      </div>
       <button type="button" class="menu-volver menu-a-titulo">Volver al título</button>
     </section>
 
@@ -197,6 +260,24 @@ export function crearMenu(acciones = {}) {
   const esperaAnfitrion = raiz.querySelector('.menu-espera');
   const errorMulti = raiz.querySelector('[data-pantalla="multijugador"] .menu-error');
   const errorSala = raiz.querySelector('[data-pantalla="vestibulo"] .menu-error');
+  const perfilNivel = raiz.querySelector('.perfil-nivel');
+  const perfilXp = raiz.querySelector('.perfil-xp');
+  const perfilRelleno = raiz.querySelector('.perfil-relleno');
+  const perfilInfo = raiz.querySelector('.perfil-info');
+  const botonesClase = [...raiz.querySelectorAll('.menu-clase')];
+  const botonesCamo = [...raiz.querySelectorAll('.menu-camuflaje')];
+
+  raiz.querySelector('.menu-perfil').addEventListener('click', (e) => {
+    const bClase = e.target.closest('.menu-clase');
+    if (bClase && !bClase.disabled) {
+      if (acciones.alElegirClase) acciones.alElegirClase(bClase.dataset.clase);
+      return;
+    }
+    const bCamo = e.target.closest('.menu-camuflaje');
+    if (bCamo && !bCamo.disabled) {
+      if (acciones.alElegirCamuflaje) acciones.alElegirCamuflaje(bCamo.dataset.camuflaje);
+    }
+  });
 
   let pantalla = 'titulo';
   let codigoActual = '';
@@ -280,6 +361,42 @@ export function crearMenu(acciones = {}) {
     },
     mostrarPrincipal() {
       mostrar('principal');
+    },
+    mostrarPerfil(perfil = {}) {
+      const info = calcularNivel(perfil.xp);
+      const claseId = normalizarClase(perfil.clase);
+      const clase = obtenerClase(claseId);
+      const camo = obtenerCamuflaje(perfil.camuflaje);
+      perfilNivel.textContent = `NIVEL ${info.nivel}`;
+      perfilXp.textContent = info.maximo
+        ? `NIVEL MÁX · ${info.xp} XP`
+        : `${info.xpEnNivel} / ${info.xpNecesario} XP`;
+      perfilRelleno.style.width = `${Math.round(info.progreso * 100)}%`;
+      for (const boton of botonesClase) {
+        const id = boton.dataset.clase;
+        const datos = obtenerClase(id);
+        boton.classList.toggle('activa', id === claseId);
+        boton.title = `${datos.descripcion} (${datos.resumen})`;
+      }
+      for (const boton of botonesCamo) {
+        const id = boton.dataset.camuflaje;
+        const datos = obtenerCamuflaje(id);
+        const desbloqueado = camuflajeDesbloqueado(id, info.nivel);
+        boton.disabled = !desbloqueado;
+        boton.classList.toggle('activa', id === camo.id);
+        boton.classList.toggle('bloqueado', !desbloqueado);
+        boton.title = desbloqueado
+          ? datos.descripcion
+          : `${datos.descripcion} — se desbloquea en el nivel ${datos.nivel}`;
+        const requisito = boton.querySelector('.requisito');
+        if (requisito) {
+          requisito.textContent = desbloqueado ? '' : `NV ${datos.nivel}`;
+          requisito.style.display = desbloqueado ? 'none' : '';
+        }
+      }
+      perfilInfo.textContent =
+        `${clase.nombre.toUpperCase()} · ${clase.resumen} — ${clase.descripcion}` +
+        ` · Camuflaje: ${camo.nombre} (${camo.descripcion})`;
     },
     mostrarMultijugador() {
       mostrar('multijugador');

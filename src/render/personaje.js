@@ -16,11 +16,123 @@ function semillaTexto(texto) {
   return h;
 }
 
-function crearMateriales(color, acento, piel, pelo) {
+function cssColor(valor) {
+  return '#' + new THREE.Color(valor).getHexString();
+}
+
+// Textura procedural de camuflaje para la ropa (sin imágenes externas).
+function texturaCamuflaje(color, secundario, acento, patron, semilla) {
+  if (!patron || patron === 'liso' || typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  let s = ((semilla >>> 0) || 1) >>> 0;
+  const rnd = () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  const base = cssColor(color);
+  const sec = cssColor(secundario ?? color);
+  const acc = cssColor(acento ?? color);
+  const oscuro = cssColor(new THREE.Color(color).multiplyScalar(0.55));
+  const claro = cssColor(new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.25));
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, 128, 128);
+
+  if (patron === 'digital') {
+    const paso = 16;
+    for (let y = 0; y < 128; y += paso) {
+      for (let x = 0; x < 128; x += paso) {
+        const r = rnd();
+        if (r < 0.26) ctx.fillStyle = sec;
+        else if (r < 0.46) ctx.fillStyle = oscuro;
+        else if (r < 0.58) ctx.fillStyle = claro;
+        else continue;
+        ctx.fillRect(x, y, paso, paso);
+      }
+    }
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = rnd() < 0.5 ? sec : oscuro;
+      ctx.fillRect(Math.floor(rnd() * 16) * 8, Math.floor(rnd() * 16) * 8, 8, 8);
+    }
+  } else if (patron === 'camuflaje') {
+    for (let i = 0; i < 22; i++) {
+      ctx.fillStyle = i % 3 === 0 ? claro : i % 3 === 1 ? sec : oscuro;
+      ctx.beginPath();
+      ctx.ellipse(
+        rnd() * 128,
+        rnd() * 128,
+        10 + rnd() * 18,
+        6 + rnd() * 12,
+        rnd() * Math.PI,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+  } else if (patron === 'rayas') {
+    ctx.save();
+    ctx.translate(64, 64);
+    ctx.rotate(-Math.PI / 4);
+    ctx.translate(-64, -64);
+    for (let i = -128; i < 256; i += 28) {
+      ctx.fillStyle = Math.floor(i / 28) % 2 === 0 ? sec : oscuro;
+      ctx.fillRect(i, -128, 12, 384);
+      ctx.fillStyle = acc;
+      ctx.globalAlpha = 0.5;
+      ctx.fillRect(i + 18, -128, 3, 384);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  } else if (patron === 'hexagonal') {
+    const r = 14;
+    const w = Math.sqrt(3) * r;
+    for (let fila = -1; fila < 8; fila++) {
+      for (let col = -1; col < 8; col++) {
+        const cx = col * w + (fila % 2 ? w / 2 : 0);
+        const cy = fila * r * 1.5;
+        const v = rnd();
+        ctx.fillStyle = v < 0.25 ? sec : v < 0.45 ? oscuro : base;
+        ctx.strokeStyle = acc;
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const ang = (Math.PI / 3) * k;
+          const px = cx + Math.cos(ang) * r;
+          const py = cy + Math.sin(ang) * r;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+    }
+  }
+
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(2, 2);
+  return t;
+}
+
+function crearMateriales(color, acento, piel, pelo, extra = {}) {
   const c = new THREE.Color(color);
   const oscuro = c.clone().multiplyScalar(0.42);
   const claro = c.clone().lerp(new THREE.Color(0xffffff), 0.24);
   const tonoPiel = new THREE.Color(piel);
+  const textura = texturaCamuflaje(color, extra.secundario, acento, extra.patron, extra.semilla);
+  const conTextura = !!textura;
+  const chalecoColor =
+    extra.secundario != null ? new THREE.Color(extra.secundario).multiplyScalar(0.58) : new THREE.Color(0x22262e);
+  const chalecoDetalleColor =
+    extra.secundario != null
+      ? new THREE.Color(extra.secundario).lerp(new THREE.Color(0xffffff), 0.18)
+      : new THREE.Color(0x343a45);
   return {
     piel: new THREE.MeshStandardMaterial({
       color: piel,
@@ -38,27 +150,30 @@ function crearMateriales(color, acento, piel, pelo) {
       metalness: 0.0,
     }),
     ropa: new THREE.MeshStandardMaterial({
-      color,
+      color: conTextura ? 0xffffff : color,
+      map: textura,
       roughness: 0.86,
       metalness: 0.04,
     }),
     ropaOscura: new THREE.MeshStandardMaterial({
-      color: oscuro,
+      color: conTextura ? 0x8a8a8a : oscuro,
+      map: textura,
       roughness: 0.9,
       metalness: 0.05,
     }),
     ropaClara: new THREE.MeshStandardMaterial({
-      color: claro,
+      color: conTextura ? 0xe6e6e6 : claro,
+      map: textura,
       roughness: 0.82,
       metalness: 0.04,
     }),
     chaleco: new THREE.MeshStandardMaterial({
-      color: 0x22262e,
+      color: chalecoColor,
       roughness: 0.72,
       metalness: 0.16,
     }),
     chalecoDetalle: new THREE.MeshStandardMaterial({
-      color: 0x343a45,
+      color: chalecoDetalleColor,
       roughness: 0.68,
       metalness: 0.22,
     }),
@@ -215,6 +330,9 @@ function crearFusil(mat) {
 export function crearPersonaje({
   color = 0x2ec4d6,
   acento = 0xffd166,
+  secundario = null,
+  patron = 'liso',
+  clase = 'asalto',
   nombre = null,
   etiqueta = false,
   escala = 1,
@@ -230,8 +348,15 @@ export function crearPersonaje({
   const h = semilla != null ? Math.abs(Number(semilla)) >>> 0 : semillaTexto(nombre);
   const tonoPiel = piel ?? PIELES[h % PIELES.length];
   const tonoPelo = pelo ?? PELOS[(h >>> 3) % PELOS.length];
-  const mat = crearMateriales(color, acento, tonoPiel, tonoPelo);
+  const mat = crearMateriales(color, acento, tonoPiel, tonoPelo, {
+    secundario,
+    patron,
+    semilla: h,
+  });
   const ladoCyber = 1; // brazo y ojo derechos
+  const claseLimpia = clase === 'pesada' || clase === 'explorador' ? clase : 'asalto';
+  const esPesada = claseLimpia === 'pesada';
+  const esExplorador = claseLimpia === 'explorador';
 
   // --- Piernas: cadera, muslo, rodilla, espinilla y bota -------------------
   function crearPierna(lado) {
@@ -265,6 +390,16 @@ export function crearPersonaje({
       capsula(0.075, 0.24, mat.ropaOscura, rodilla, 0, -0.21, 0);
       caja(0.12, 0.22, 0.09, mat.goma, rodilla, 0, -0.24, 0.055);
       caja(0.13, 0.04, 0.115, mat.chaleco, rodilla, 0, -0.15, 0.05);
+    }
+
+    // Equipo de clase en las piernas.
+    if (esPesada) {
+      caja(0.155, 0.17, 0.13, mat.chalecoDetalle, pierna, 0, -0.2, 0.02);
+      caja(0.165, 0.045, 0.14, mat.metal, pierna, 0, -0.115, 0.02);
+      caja(0.145, 0.085, 0.07, mat.chaleco, rodilla, 0, -0.02, 0.11);
+    } else if (esExplorador) {
+      caja(0.125, 0.04, 0.11, mat.acento, pierna, lado * 0.08, -0.31, 0.02);
+      caja(0.125, 0.045, 0.11, mat.chaleco, pierna, 0, -0.14, 0.01);
     }
 
     const pie = new THREE.Group();
@@ -308,6 +443,20 @@ export function crearPersonaje({
     caja(0.06, 0.02, 0.02, mat.metal, pecho, x, -0.085, 0.19);
   }
 
+  // Equipo de clase en el torso.
+  if (esPesada) {
+    caja(0.46, 0.12, 0.28, mat.chalecoDetalle, pecho, 0, 0.155, 0);
+    caja(0.36, 0.2, 0.05, mat.metalOscuro, pecho, 0, 0.0, 0.168);
+    caja(0.24, 0.055, 0.055, mat.acento, pecho, 0, 0.115, 0.17);
+    for (const x of [-0.215, 0.215]) {
+      caja(0.06, 0.26, 0.22, mat.chaleco, pecho, x, 0.02, 0);
+    }
+  } else if (esExplorador) {
+    caja(0.28, 0.055, 0.055, mat.acento, pecho, 0, 0.145, 0.158);
+    caja(0.11, 0.075, 0.05, mat.chalecoDetalle, pecho, -0.11, -0.105, 0.15);
+    caja(0.11, 0.075, 0.05, mat.chaleco, pecho, 0.11, -0.105, 0.15);
+  }
+
   // Puerto e implante pectoral (luz que respira).
   const puerto = cilindro(0.055, 0.055, 0.04, 12, mat.metal, pecho, 0.115, 0.05, 0.17);
   puerto.rotation.x = Math.PI / 2;
@@ -322,18 +471,30 @@ export function crearPersonaje({
   cable2.rotation.z = -0.18;
 
   // Mochila de implante en la espalda: batería, nodos y antena.
-  caja(0.33, 0.35, 0.15, mat.chaleco, cuerpo, 0, 1.34, -0.21);
-  caja(0.21, 0.2, 0.045, mat.metalOscuro, cuerpo, 0, 1.36, -0.295);
+  // La pesada lleva una batería más voluminosa; el explorador, una ligera.
+  const anchoMochila = esExplorador ? 0.25 : esPesada ? 0.38 : 0.33;
+  const altoMochila = esExplorador ? 0.27 : esPesada ? 0.38 : 0.35;
+  const fondoMochila = esExplorador ? 0.12 : esPesada ? 0.19 : 0.15;
+  caja(anchoMochila, altoMochila, fondoMochila, mat.chaleco, cuerpo, 0, 1.34, -0.21);
+  caja(anchoMochila * 0.64, altoMochila * 0.57, 0.045, mat.metalOscuro, cuerpo, 0, 1.36, -0.21 - fondoMochila / 2 - 0.01);
   for (const y of [1.43, 1.36, 1.29]) {
-    caja(0.12, 0.022, 0.018, mat.acento, cuerpo, 0, y, -0.322);
+    caja(anchoMochila * 0.36, 0.022, 0.018, mat.acento, cuerpo, 0, y, -0.21 - fondoMochila / 2 - 0.035);
   }
   for (const lado of [-1, 1]) {
-    cilindro(0.034, 0.034, 0.22, 8, mat.metal, cuerpo, lado * 0.14, 1.3, -0.275);
-    caja(0.045, 0.045, 0.02, mat.metal, cuerpo, lado * 0.14, 1.42, -0.275);
+    cilindro(0.034, 0.034, esExplorador ? 0.17 : 0.22, 8, mat.metal, cuerpo, lado * (anchoMochila * 0.42), 1.3, -0.21 - fondoMochila / 2 - 0.02);
+    caja(0.045, 0.045, 0.02, mat.metal, cuerpo, lado * (anchoMochila * 0.42), 1.42, -0.21 - fondoMochila / 2 - 0.02);
   }
-  const antena = cilindro(0.008, 0.012, 0.22, 6, mat.metal, cuerpo, 0.15, 1.56, -0.26);
+  if (esPesada) {
+    caja(0.4, 0.1, 0.21, mat.chalecoDetalle, cuerpo, 0, 1.52, -0.2);
+    for (const x of [-0.12, 0, 0.12]) {
+      caja(0.07, 0.05, 0.06, mat.acento, cuerpo, x, 1.52, -0.32);
+    }
+  }
+  const antenaH = esExplorador ? 0.14 : 0.22;
+  const antenaY = esExplorador ? 1.52 : 1.56;
+  const antena = cilindro(0.008, 0.012, antenaH, 6, mat.metal, cuerpo, 0.15, antenaY, -0.26);
   antena.rotation.z = -0.12;
-  esfera(0.018, mat.luz, cuerpo, 0.165, 1.67, -0.26);
+  esfera(0.018, mat.luz, cuerpo, 0.165, antenaY + antenaH / 2 + 0.01, -0.26);
 
   // --- Brazos: hombro, codo, antebrazo y mano enguantada -------------------
   function crearBrazo(lado) {
@@ -343,6 +504,14 @@ export function crearPersonaje({
 
     const esCibernetico = lado === ladoCyber;
     esfera(0.105, esCibernetico ? mat.metalOscuro : mat.ropa, brazo, 0, 0, 0, 1.08, 0.92, 1.0);
+    // Hombreras y refuerzos de clase.
+    if (esPesada) {
+      caja(0.19, 0.1, 0.2, mat.chalecoDetalle, brazo, lado * 0.015, 0.07, 0);
+      caja(0.2, 0.04, 0.17, mat.metal, brazo, lado * 0.02, 0.13, 0);
+    } else if (esExplorador) {
+      caja(0.125, 0.045, 0.14, mat.ropaOscura, brazo, 0, 0.075, 0);
+      caja(0.035, 0.13, 0.03, mat.acento, brazo, lado * 0.085, -0.16, 0);
+    }
     if (esCibernetico) {
       caja(0.12, 0.055, 0.15, mat.metal, brazo, lado * 0.02, 0.075, 0);
       capsula(0.07, 0.2, mat.metalOscuro, brazo, 0, -0.17, 0);
@@ -455,6 +624,19 @@ export function crearPersonaje({
   casquete.receiveShadow = true;
   cabeza.add(casquete);
 
+  // Equipo de clase en la cabeza.
+  if (esPesada) {
+    caja(0.22, 0.04, 0.06, mat.chalecoDetalle, cabeza, 0, 0.11, 0.075);
+    caja(0.035, 0.11, 0.12, mat.metal, cabeza, -0.135, 0.02, 0.01);
+    caja(0.035, 0.11, 0.12, mat.metal, cabeza, 0.135, 0.02, 0.01);
+    caja(0.16, 0.05, 0.04, mat.chaleco, cabeza, 0, -0.135, 0.075);
+  } else if (esExplorador) {
+    caja(0.2, 0.075, 0.19, mat.ropaOscura, cabeza, 0, -0.135, 0);
+    caja(0.165, 0.06, 0.16, mat.ropaOscura, cabeza, 0, 0.115, -0.015);
+    caja(0.165, 0.04, 0.025, mat.acento, cabeza, 0, 0.04, 0.14);
+    caja(0.05, 0.2, 0.025, mat.ropaOscura, cabeza, -0.09, -0.22, -0.03);
+  }
+
   // --- Fusil en las manos --------------------------------------------------
   let fusil = null;
   if (arma) {
@@ -511,6 +693,7 @@ export function crearPersonaje({
     baseEtiquetaY,
     fusil,
     tieneArma: !!arma,
+    clase: claseLimpia,
     baseY: 0,
     t: Math.random() * 10,
   };
@@ -598,4 +781,46 @@ export function animarPersonaje(grupo, dt, velocidad = 0, gesto = null) {
     (gesto ? 0.55 : 0.42) + (gesto === 'bailar' ? 0.2 : 0.14) * Math.sin(t * (gesto ? 6 : 3.2));
   u.nucleo.scale.setScalar(0.9 + 0.16 * Math.sin(t * 6));
   if (u.placa) u.placa.position.y = u.baseEtiquetaY + Math.sin(t * 2.6) * 0.05;
+}
+
+// Animación de muerte violenta: el operativo se tambalea, dobla las piernas
+// y cae al suelo. La sangre, chispas y despojos los cronometra `combate.js`.
+export function animarMuertePersonaje(grupo, t, duracion = 1.3) {
+  const u = grupo.userData;
+  if (!u || !u.cuerpo) return;
+  const tiempo = Math.max(0, t);
+  const aturdido = Math.min(1, tiempo / 0.3);
+  const caida = Math.max(0, Math.min(1, (tiempo - 0.28) / 0.62));
+  const suave = caida * caida * (3 - 2 * caida);
+
+  // Raíz: primero un tirón hacia atrás y después el cuerpo cae de bruces.
+  grupo.rotation.x = -0.38 * aturdido * (1 - suave) + 1.47 * suave;
+  grupo.rotation.z = Math.sin(tiempo * 23) * 0.1 * aturdido * (1 - suave) + 0.2 * suave;
+
+  // Torso y cabeza.
+  u.cuerpo.rotation.x = -0.24 * aturdido * (1 - suave) + 0.28 * suave;
+  u.cuerpo.rotation.z = Math.sin(tiempo * 27) * 0.1 * aturdido * (1 - suave) + 0.16 * suave;
+  u.cuerpo.position.y = 0.02 * suave;
+  u.cabeza.rotation.x = -0.28 * aturdido * (1 - suave) + 0.35 * suave;
+  u.cabeza.rotation.z = 0.24 * suave;
+
+  // Brazos: se abren con el impacto y quedan flácidos en el suelo.
+  const sacudida = Math.sin(tiempo * 30) * 0.16 * aturdido * (1 - suave);
+  u.brazoDer.rotation.set(-0.55 - 0.75 * aturdido * (1 - suave) + 0.72 * suave + sacudida, 0, -0.5 - 0.8 * suave);
+  u.brazoIzq.rotation.set(-0.55 - 0.65 * aturdido * (1 - suave) + 0.62 * suave - sacudida, 0, 0.5 + 0.8 * suave);
+  u.codoDer.rotation.set(1.1 * (1 - suave) + 0.32 * suave, 0, 0);
+  u.codoIzq.rotation.set(1.1 * (1 - suave) + 0.28 * suave, 0, 0);
+
+  // Piernas: se doblan al tambalearse y se estiran al caer.
+  const flex = Math.max(0, 1 - suave);
+  u.piernaIzq.rotation.set(-0.25 * flex - 0.06 * suave, 0, -0.12 * suave);
+  u.piernaDer.rotation.set(-0.18 * flex - 0.04 * suave, 0, 0.1 * suave);
+  u.rodillaIzq.rotation.x = -0.18 - 0.75 * flex;
+  u.rodillaDer.rotation.x = -0.14 - 0.6 * flex;
+
+  // El implante parpadea y el anillo de energía se apaga.
+  const apagado = Math.max(0, 1 - tiempo / (duracion * 0.85));
+  u.anillo.material.opacity = 0.4 * apagado;
+  u.nucleo.scale.setScalar(0.9 + 0.25 * Math.abs(Math.sin(tiempo * 42)) * apagado);
+  if (u.placa) u.placa.position.y = u.baseEtiquetaY * (1 - 0.45 * suave);
 }

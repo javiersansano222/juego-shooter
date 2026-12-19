@@ -184,9 +184,11 @@ function huecoParaLevantarse(e, mapa) {
   return !colisionaAncho(e, mapa, e.x, e.y, e.z, CONST.ALTURA);
 }
 
-export function paso(estado, input, mapa, dt) {
+export function paso(estado, input, mapa, dt, opciones = {}) {
   const e = { ...estado };
   e.tick += 1;
+  // Multiplicador de velocidad para clases jugables (1 por defecto: bots y pruebas).
+  const velFactor = Math.max(0.5, Math.min(1.5, Number(opciones.velocidad) || 1));
 
   if (typeof input.yaw === 'number') e.yaw = input.yaw;
 
@@ -253,13 +255,13 @@ export function paso(estado, input, mapa, dt) {
   if (e.enSuelo) {
     if (e.deslizando) {
       friccion(e, CONST.SLIDE_FRICCION, dt);
-      acelerar(e, wx, wz, CONST.VEL_MAX_SUELO, CONST.SLIDE_ACEL, dt);
+      acelerar(e, wx, wz, CONST.VEL_MAX_SUELO * velFactor, CONST.SLIDE_ACEL, dt);
     } else {
       if (largo < 0.1) friccion(e, CONST.FRICCION, dt);
-      acelerar(e, wx, wz, CONST.VEL_MAX_SUELO, CONST.ACEL_SUELO, dt);
+      acelerar(e, wx, wz, CONST.VEL_MAX_SUELO * velFactor, CONST.ACEL_SUELO, dt);
     }
   } else {
-    acelerar(e, wx, wz, CONST.VEL_MAX_AIRE, CONST.ACEL_AIRE, dt);
+    acelerar(e, wx, wz, CONST.VEL_MAX_AIRE * velFactor, CONST.ACEL_AIRE, dt);
   }
 
   // --- wall-run y gravedad ---

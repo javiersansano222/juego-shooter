@@ -191,6 +191,133 @@ await prueba('el resumen y la entrada de ranking usan el marcador final', () => 
   afirmar(entrada.nombre === 'UNIDAD-BETO' && entrada.puntos === 7 && entrada.fecha === 123, 'entrada mal formada');
 });
 
+console.log('Clases y camuflajes en red');
+
+await prueba('la partida red crea y conserva clase, vida y camuflaje', () => {
+  const p = crearPartidaRed({
+    limite: LIMITE_RED,
+    jugadores: [
+      { id: 'ana', nombre: 'ANA', clase: 'pesada', camuflaje: 'magma' },
+      { id: 'beto', nombre: 'BETO', clase: 'explorador', camuflaje: 'bosque' },
+      { id: 'carla', nombre: 'CARLA', clase: 'inventada', camuflaje: 'nope' },
+    ],
+    ahora: 1000,
+  });
+  afirmar(p.jugadores.ana.clase === 'pesada' && p.jugadores.ana.camuflaje === 'magma', 'Ana conserva pesada/magma');
+  afirmar(p.jugadores.ana.vidaMax === 140 && p.jugadores.ana.vida === 140, 'Pesada entra con 140 de vida');
+  afirmar(p.jugadores.beto.clase === 'explorador' && p.jugadores.beto.camuflaje === 'bosque', 'Beto conserva explorador/bosque');
+  afirmar(p.jugadores.beto.vidaMax === 85 && p.jugadores.beto.vida === 85, 'Explorador entra con 85 de vida');
+  afirmar(p.jugadores.carla.clase === 'asalto' && p.jugadores.carla.camuflaje === 'chispa', 'lo inválido se normaliza');
+
+  p.jugadores.ana.vida = 60;
+  const snapshot = serializarPartidaRed(p);
+  const porId = Object.fromEntries(snapshot.jugadores.map((j) => [j.id, j]));
+  afirmar(porId.ana.clase === 'pesada' && porId.ana.camuflaje === 'magma', 'el snapshot serializa clase y camuflaje');
+  afirmar(porId.ana.vidaMax === 140 && porId.ana.vida === 60, 'el snapshot conserva vida y vidaMax de la clase');
+  const heredada = partidaDesdeSnapshotRed(snapshot, { ahora: 9000 });
+  afirmar(heredada.jugadores.ana.clase === 'pesada' && heredada.jugadores.ana.camuflaje === 'magma', 'la herencia conserva clase y camuflaje');
+  afirmar(heredada.jugadores.ana.vidaMax === 140 && heredada.jugadores.ana.vida === 60, 'la herencia conserva la vida de la clase');
+  afirmar(heredada.jugadores.beto.vidaMax === 85, 'la herencia conserva la vida del explorador');
+});
+
+await prueba('la cadencia del host depende de la clase del jugador', () => {
+  const p = crearPartidaRed({
+    limite: LIMITE_RED,
+    jugadores: [
+      { id: 'ana', nombre: 'ANA', clase: 'asalto' },
+      { id: 'beto', nombre: 'BETO', clase: 'explorador' },
+      { id: 'carla', nombre: 'CARLA', clase: 'pesada' },
+    ],
+    ahora: 1000,
+  });
+  actualizarPosicionRed(p, 'ana', { x: 0, y: 0.02, z: 18, yaw: 0 });
+  actualizarPosicionRed(p, 'beto', { x: 1, y: 0.02, z: 18, yaw: 0 });
+  actualizarPosicionRed(p, 'carla', { x: -1, y: 0.02, z: 18, yaw: 0 });
+  iniciarPartidaRed(p, 1000);
+  const disparoAna = disparoDeAna();
+  const disparoBeto = { ...disparoDeAna(), x: 1 };
+  const disparoCarla = { ...disparoDeAna(), x: -1 };
+
+  afirmar(registrarDisparoRed(p, 'ana', disparoAna, 2000).ok, 'Asalto dispara en t=2000');
+  afirmar(registrarDisparoRed(p, 'beto', disparoBeto, 2000).ok, 'Explorador dispara en t=2000');
+  afirmar(registrarDisparoRed(p, 'carla', disparoCarla, 2000).ok, 'Pesada dispara en t=2000');
+
+  // El host tolera un 20% de margen sobre el intervalo de la clase:
+  // Asalto (117.6 ms) valida desde 94.1 ms; Explorador (106.9 ms) desde 85.6;
+  // Pesada (133.7 ms) desde 107.0. A 90 ms solo el Explorador puede repetir.
+  afirmar(!validarDisparoRed(p, 'ana', disparoAna, 2090).ok, 'Asalto no recarga a 90 ms');
+  afirmar(validarDisparoRed(p, 'beto', disparoBeto, 2090).ok, 'Explorador ya recarga a 90 ms');
+  afirmar(!validarDisparoRed(p, 'carla', disparoCarla, 2090).ok, 'Pesada no recarga a 90 ms');
+
+  // A 100 ms: Asalto ya puede, Pesada todavía no.
+  afirmar(validarDisparoRed(p, 'ana', disparoAna, 2100).ok, 'Asalto recarga a 100 ms');
+  afirmar(!validarDisparoRed(p, 'carla', disparoCarla, 2100).ok, 'Pesada no recarga a 100 ms');
+  afirmar(validarDisparoRed(p, 'carla', disparoCarla, 2110).ok, 'Pesada recarga a 110 ms');
+});
+
+await prueba('el blindaje de la clase reduce el daño en la partida red', () => {
+  const p = crearPartidaRed({
+    limite: LIMITE_RED,
+    jugadores: [
+      { id: 'ana', nombre: 'ANA', clase: 'asalto' },
+      { id: 'beto', nombre: 'BETO', clase: 'pesada' },
+    ],
+    ahora: 1000,
+  });
+  actualizarPosicionRed(p, 'ana', { x: 0, y: 0.02, z: 18, yaw: 0 });
+  actualizarPosicionRed(p, 'beto', { x: 0, y: 0.02, z: 12, yaw: 0 });
+  iniciarPartidaRed(p, 1000);
+  const r = registrarDisparoRed(p, 'ana', disparoDeAna(), 2000);
+  afirmar(r.ok, 'el disparo de Ana sale');
+  const eventos = avanzar(p, 0.5, 2100);
+  const golpe = eventos.golpes.find((g) => g.id === 'beto');
+  afirmar(!!golpe, 'el golpe debería llegar a Beto');
+  afirmar(golpe.dano === 16, `Pesada debería recibir 16 de daño, recibe ${golpe.dano}`);
+  afirmar(p.jugadores.beto.vida === 124, `Beto debería quedar con 124 de vida, queda ${p.jugadores.beto.vida}`);
+  afirmar(golpe.vida === 124, 'el evento de golpe lleva la vida restante');
+});
+
+await prueba('la sala local propaga clase y camuflaje', async () => {
+  const salaA = crearSalaLocal({
+    codigo: 'CLSX',
+    nombre: 'UNIDAD-AAA',
+    clase: 'rara',
+    camuflaje: 'nope',
+  });
+  afirmar(salaA.yo.clase === 'asalto' && salaA.yo.camuflaje === 'chispa', 'la sala normaliza clase y camuflaje iniciales');
+  salaA.salir();
+
+  const a = crearSalaLocal({
+    codigo: 'CLAS',
+    nombre: 'UNIDAD-AAA',
+    clase: 'pesada',
+    camuflaje: 'magma',
+  });
+  const b = crearSalaLocal({ codigo: 'CLAS', nombre: 'UNIDAD-BBB' });
+  try {
+    a.entrar();
+    b.entrar();
+    await esperar(250);
+    const vistaA = b.jugadores.find((j) => j.nombre === 'UNIDAD-AAA');
+    afirmar(!!vistaA, 'B debería ver a A');
+    afirmar(vistaA.clase === 'pesada' && vistaA.camuflaje === 'magma', 'B ve la clase y camuflaje de A');
+    const host = a.anfitrion.id === a.yo.id ? a : b;
+    afirmar(
+      a.anfitrion.clase === host.yo.clase && a.anfitrion.camuflaje === host.yo.camuflaje,
+      'el anfitrión expone la clase y el camuflaje de quien preside'
+    );
+
+    a.cambiarAspecto({ clase: 'explorador', camuflaje: 'bosque' });
+    await esperar(200);
+    const vistaNueva = b.jugadores.find((j) => j.nombre === 'UNIDAD-AAA');
+    afirmar(vistaNueva.clase === 'explorador' && vistaNueva.camuflaje === 'bosque', 'B recibe el cambio de aspecto');
+    afirmar(a.yo.clase === 'explorador' && a.yo.camuflaje === 'bosque', 'A actualiza su propio aspecto');
+  } finally {
+    a.salir();
+    b.salir();
+  }
+});
+
 console.log('Ranking');
 
 await prueba('ordena por puntos, muertes y duración', () => {

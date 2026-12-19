@@ -74,6 +74,47 @@ try {
       menuPrincipal.campana === 'CAMPAÑA' && menuPrincipal.multi === 'MULTIJUGADOR',
     'Jugar abre el menú principal con Campaña y Multijugador'
   );
+  const perfilMenu = await pagina.evaluate(`({
+    perfil: juego.perfil,
+    clases: document.querySelectorAll('.menu-clase').length,
+    camos: document.querySelectorAll('.menu-camuflaje').length,
+    activa: document.querySelector('.menu-clase.activa')?.dataset.clase ?? null,
+    camoActiva: document.querySelector('.menu-camuflaje.activa')?.dataset.camuflaje ?? null,
+    cenizaBloqueada: document.querySelector('.menu-camuflaje[data-camuflaje="ceniza"]').disabled,
+    nivel: document.querySelector('.perfil-nivel').textContent,
+  })`);
+  afirmar(
+    perfilMenu.clases === 3 && perfilMenu.camos === 10 &&
+      perfilMenu.activa === 'asalto' && perfilMenu.camoActiva === 'chispa' &&
+      perfilMenu.cenizaBloqueada && perfilMenu.nivel === 'NIVEL 1',
+    'el menú muestra nivel, tres clases y diez camuflajes con Ceniza bloqueada'
+  );
+  const botonesVisibles = await pagina.evaluate(`({
+    campana: (() => { const r = document.querySelector('.menu-campana').getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= 720; })(),
+    multi: (() => { const r = document.querySelector('.menu-multijugador').getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= 720; })(),
+  })`);
+  afirmar(
+    botonesVisibles.campana && botonesVisibles.multi,
+    'CAMPAÑA y MULTIJUGADOR siguen visibles a 720 px con el panel de perfil'
+  );
+  await pagina.evaluate(`document.querySelector('.menu-clase[data-clase="pesada"]').click()`);
+  await esperar(120);
+  const pesada = await pagina.evaluate(`({
+    clase: juego.perfil.clase,
+    vidaMax: juego.jugador.vidaMax,
+    activa: document.querySelector('.menu-clase.activa')?.dataset.clase,
+    guardado: JSON.parse(localStorage.getItem('vatio:perfil:v1')).clase,
+  })`);
+  afirmar(
+    pesada.clase === 'pesada' && pesada.vidaMax === 140 &&
+      pesada.activa === 'pesada' && pesada.guardado === 'pesada',
+    'elegir Pesada persiste la clase y ajusta la vida a 140'
+  );
+  await pagina.evaluate(`document.querySelector('.menu-clase[data-clase="asalto"]').click()`);
+  await esperar(80);
+  afirmar(await pagina.evaluate(`juego.perfil.clase === 'asalto'`), 'se puede volver a Asalto antes de la campaña');
   await pagina.screenshot({ path: 'capturas/sesion-06-menu.png' });
 
   await pagina.evaluate(`document.querySelector('.menu-campana').click()`);
@@ -331,10 +372,21 @@ try {
     visible: !document.querySelector('.resultado').classList.contains('oculto'),
     titulo: document.querySelector('.resultado h1').textContent,
     boton: document.querySelector('.resultado button').textContent,
+    progreso: document.querySelector('.resultado .desbloqueos').textContent,
+    progresoOculto: document.querySelector('.resultado .desbloqueos').classList.contains('oculto'),
+    xp: juego.perfil.xp,
+    cenizaDesbloqueada: !document.querySelector('.menu-camuflaje[data-camuflaje="ceniza"]').disabled,
   })`);
   afirmar(
     resultado1.visible && resultado1.titulo === 'Misión completada' && resultado1.boton === 'Siguiente misión',
     'la misión 1 muestra el resultado con el botón Siguiente misión'
+  );
+  afirmar(
+    !resultado1.progresoOculto && resultado1.xp >= 100 &&
+      resultado1.progreso.includes('PROGRESO') &&
+      resultado1.progreso.includes('¡SUBISTE DE NIVEL!') &&
+      resultado1.progreso.toLowerCase().includes('ceniza') && resultado1.cenizaDesbloqueada,
+    'completar la misión 1 da XP, sube a nivel 2 y desbloquea el camuflaje Ceniza'
   );
   await pagina.evaluate(`document.querySelector('.resultado button').click()`);
   await esperar(200);

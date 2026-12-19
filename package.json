@@ -10,7 +10,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "captura": "node tools/captura.mjs",
-    "pruebas": "node tools/prueba-movimiento.mjs && node tools/prueba-combate.mjs && node tools/prueba-salas.mjs && node tools/prueba-red.mjs",
+    "pruebas": "node tools/prueba-movimiento.mjs && node tools/prueba-combate.mjs && node tools/prueba-salas.mjs && node tools/prueba-progresion.mjs && node tools/prueba-red.mjs",
     "humo": "node tools/humo-navegador.mjs",
     "simular": "node tools/simular.mjs"
   },

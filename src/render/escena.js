@@ -10,7 +10,34 @@ import {
   texturaGlow,
 } from './texturas.js';
 import { crearPersonaje, animarPersonaje } from './personaje.js';
+import { obtenerCamuflaje } from '../logic/progresion.js';
 import { crearCiudad } from './ciudad.js';
+
+// Envuelve un personaje reconstruible dentro de un grupo estable: así el menú
+// puede cambiar clase y camuflaje sin que la escena pierda la referencia.
+function liberarPersonaje(wrapper) {
+  for (const hijo of [...wrapper.children]) {
+    hijo.traverse((obj) => {
+      if (obj.geometry?.dispose) obj.geometry.dispose();
+      const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+      for (const m of mats) {
+        if (m.map?.dispose) m.map.dispose();
+        if (m.dispose) m.dispose();
+      }
+    });
+    wrapper.remove(hijo);
+  }
+  wrapper.userData = {};
+}
+
+function rellenarPersonaje(wrapper, escala, opciones) {
+  liberarPersonaje(wrapper);
+  const interno = crearPersonaje({ ...opciones, escala });
+  wrapper.add(interno);
+  // Las animaciones leen las piezas desde `wrapper.userData`.
+  wrapper.userData = { ...interno.userData };
+  return interno;
+}
 
 export function crearEscena() {
   const escena = new THREE.Scene();
@@ -452,29 +479,65 @@ export function crearEscena() {
   aroTitulo.position.set(0, 0.56, 0);
   vitrina.add(aroTitulo);
 
-  const heroe = crearPersonaje({
+  const aspectoInicial = {
     color: 0x2ec4d6,
     acento: 0xffd166,
-    escala: 1.8,
-    arma: true,
-    nombre: 'Chispa',
-    semilla: 3,
-  });
+    secundario: null,
+    patron: 'liso',
+    clase: 'asalto',
+  };
+  let aspectoActual = { ...aspectoInicial };
+
+  const heroe = new THREE.Group();
   heroe.position.set(0, 0.52, 0);
   heroe.rotation.y = -0.35;
   vitrina.add(heroe);
-
-  // Avatar en tercera persona: solo se muestra durante gestos y bailes.
-  const avatarJugador = crearPersonaje({
-    color: 0x2ec4d6,
-    acento: 0xffd166,
-    escala: 1,
+  rellenarPersonaje(heroe, 1.8, {
+    ...aspectoInicial,
     arma: true,
     nombre: 'Chispa',
     semilla: 3,
   });
+
+  // Avatar en tercera persona: solo se muestra durante gestos y bailes.
+  const avatarJugador = new THREE.Group();
   avatarJugador.visible = false;
   escena.add(avatarJugador);
+  rellenarPersonaje(avatarJugador, 1, {
+    ...aspectoInicial,
+    arma: true,
+    nombre: 'Chispa',
+    semilla: 3,
+  });
+
+  function aplicarAspecto(opciones = {}) {
+    const camo =
+      opciones.camuflaje != null
+        ? typeof opciones.camuflaje === 'string'
+          ? obtenerCamuflaje(opciones.camuflaje)
+          : opciones.camuflaje
+        : null;
+    aspectoActual = {
+      color: opciones.color ?? camo?.color ?? aspectoInicial.color,
+      acento: opciones.acento ?? camo?.acento ?? aspectoInicial.acento,
+      secundario: opciones.secundario ?? camo?.secundario ?? null,
+      patron: opciones.patron ?? camo?.patron ?? 'liso',
+      clase: opciones.clase ?? aspectoActual.clase ?? 'asalto',
+    };
+    rellenarPersonaje(heroe, 1.8, {
+      ...aspectoActual,
+      arma: true,
+      nombre: 'Chispa',
+      semilla: 3,
+    });
+    rellenarPersonaje(avatarJugador, 1, {
+      ...aspectoActual,
+      arma: true,
+      nombre: 'Chispa',
+      semilla: 3,
+    });
+    return { ...aspectoActual };
+  }
 
   const letreroTitulo = letrero('CHISPA', 'ESTACIÓN RELÁMPAGO', 0, 6.7, 0.2, 8.2, 2.05, '#8ffcff');
   letreroTitulo.rotation.y = 0;
@@ -640,5 +703,5 @@ export function crearEscena() {
 
   aplicarEntorno();
 
-  return { escena, camara, actualizar, ponerLucesBajas, ponerEntorno, avatarJugador };
+  return { escena, camara, actualizar, ponerLucesBajas, ponerEntorno, avatarJugador, aplicarAspecto };
 }

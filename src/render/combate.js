@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { crearPersonaje, animarPersonaje } from './personaje.js';
+import { crearPersonaje, animarPersonaje, animarMuertePersonaje } from './personaje.js';
 import { texturaGlow } from './texturas.js';
+import { obtenerCamuflaje } from '../logic/progresion.js';
 
 // Efectos de combate: avatares, trazadoras, fogonazos, chispas de impacto,
 // sangre en gotas y charcos, despojos con restos del implante y casquillos.
@@ -71,6 +72,7 @@ export function crearCombate(escena) {
   escena.add(grupoBots, grupoBalas, grupoChispas, grupoSangre, grupoCharcos, grupoDespojos);
 
   const mallasBots = new Map();
+  const muertesBots = new Map();
   const balas = [];
   const chispas = [];
   const fogonazos = [];
@@ -101,20 +103,33 @@ export function crearCombate(escena) {
   const MAX_GOTAS = 150;
   const MAX_CHARCOS = 28;
   const MAX_DESPOJOS = 36;
+  const DURACION_MUERTE = 1.3;
   let cursorCharco = 0;
+
+  function acentoDeBot(bot) {
+    if (bot?.acento != null) return bot.acento;
+    if (bot?.camuflaje) return obtenerCamuflaje(bot.camuflaje).acento;
+    return 0x8ffcff;
+  }
 
   function crearMallaBot(bot) {
     const esRival = bot.nombre === 'Trueno';
-    const color = bot.color ?? (esRival ? 0xd85a48 : 0x2ec4d6);
-    const acento = bot.acento ?? (esRival ? 0xffd166 : 0x8ffcff);
+    const camo = bot.camuflaje ? obtenerCamuflaje(bot.camuflaje) : null;
+    const color = camo?.color ?? bot.color ?? (esRival ? 0xd85a48 : 0x2ec4d6);
+    const acento = camo?.acento ?? bot.acento ?? (esRival ? 0xffd166 : 0x8ffcff);
     const malla = crearPersonaje({
       color,
       acento,
+      secundario: camo?.secundario ?? null,
+      patron: camo?.patron ?? 'liso',
+      clase: bot.clase ?? 'asalto',
       nombre: bot.nombre,
       etiqueta: String(bot.id).startsWith('remoto-') || esRival,
       escala: 1,
       arma: true,
     });
+    // Yaw primero y después la caída hacia delante de la muerte.
+    malla.rotation.order = 'YXZ';
     return malla;
   }
 
@@ -437,54 +452,134 @@ export function crearCombate(escena) {
     }
   }
 
-  // Muerte de un operativo: salpicadura fuerte, charco grande, despojos y
-  // chispas del implante que lleva en el cuerpo.
+  // --- Muerte por fases ---------------------------------------------------
+  // La baja no es una explosión instantánea: el operativo se tambalea, suelta
+  // sangre y chispas en varios tiempos y al caer suelta los despojos y el charco.
+  function faseMuerteSacudida(m) {
+    const y = Math.max(m.y - 0.1, m.sueloY + 0.45);
+    sangre(m.x, y, m.z, {
+      cantidad: 12,
+      fuerza: 1.15,
+      vx: m.vx,
+      vy: m.vy,
+      vz: m.vz,
+      sueloY: m.sueloY,
+    });
+    chispasDeImpacto(m.x, y + 0.1, m.z, m.acento, 5, 5);
+  }
+
+  function faseMuerteDerrumbe(m) {
+    const y = Math.max(m.y - 0.35, m.sueloY + 0.3);
+    sangre(m.x, y, m.z, {
+      cantidad: 10,
+      fuerza: 0.95,
+      vx: m.vx,
+      vy: m.vy,
+      vz: m.vz,
+      sueloY: m.sueloY,
+    });
+    ponerCharco(
+      m.x + (Math.random() - 0.5) * 0.5,
+      m.sueloY,
+      m.z + (Math.random() - 0.5) * 0.5,
+      0.95
+    );
+  }
+
+  function faseMuerteFinal(m) {
+    const y = m.sueloY + 0.35;
+    sangre(m.x, y, m.z, {
+      cantidad: 26,
+      fuerza: 1.55,
+      vx: m.vx,
+      vy: m.vy,
+      vz: m.vz,
+      sueloY: m.sueloY,
+      charco: true,
+      charcoX: m.x,
+      charcoZ: m.z,
+      charcoTamano: 2.1,
+    });
+    ponerCharco(
+      m.x + (Math.random() - 0.5) * 0.9,
+      m.sueloY,
+      m.z + (Math.random() - 0.5) * 0.9,
+      1.2
+    );
+    for (let i = 0; i < 7; i++) {
+      const implante = i < 3;
+      lanzarDespojo(
+        m.x + (Math.random() - 0.5) * 0.35,
+        m.sueloY + 0.25 + Math.random() * 0.35,
+        m.z + (Math.random() - 0.5) * 0.35,
+        m.sueloY,
+        m.vx * 0.16 + (Math.random() - 0.5) * 4.2,
+        2.1 + Math.random() * 3.2,
+        m.vz * 0.16 + (Math.random() - 0.5) * 4.2,
+        implante,
+        m.acento,
+        implante ? 1.4 : 1.5
+      );
+    }
+    chispasDeImpacto(m.x, m.sueloY + 0.5, m.z, m.acento, 14, 8);
+    destello(m.x, m.sueloY + 0.55, m.z, m.acento, 0.9, 0.6, 0.18);
+  }
+
+  const FASES_MUERTE = [
+    { t: 0.22, fn: faseMuerteSacudida },
+    { t: 0.55, fn: faseMuerteDerrumbe },
+    { t: 0.9, fn: faseMuerteFinal },
+  ];
+
+  // Muerte de un operativo: registra el estado cronometrado. El primer
+  // impacto (sangre y chispas) sale en el acto; el resto lo avanza `actualizar`.
   function muerteBot(bot, opciones = {}) {
-    if (!bot) return;
+    if (!bot) return null;
     const e = bot.estado ?? bot;
+    const id = bot.id ?? opciones.id;
+    if (id == null) return null;
     const x = Number.isFinite(opciones.x) ? opciones.x : e.x;
-    const y = Number.isFinite(opciones.y) ? opciones.y : e.y + 1.05;
+    const torsoY = Number.isFinite(opciones.y)
+      ? opciones.y
+      : Number.isFinite(e.y)
+        ? e.y + 1.05
+        : 1.05;
     const z = Number.isFinite(opciones.z) ? opciones.z : e.z;
     const sueloY = Number.isFinite(opciones.sueloY)
       ? opciones.sueloY
       : Number.isFinite(e.y)
         ? e.y + 0.03
         : 0.03;
-    const vx = opciones.vx ?? 0;
-    const vy = opciones.vy ?? 0;
-    const vz = opciones.vz ?? 0;
-    const acento = bot.acento ?? 0x8ffcff;
-    sangre(x, y + 0.2, z, {
-      cantidad: 34,
-      fuerza: 1.7,
-      vx,
-      vy,
-      vz,
+    const raizY = Number.isFinite(e.y) ? e.y : Math.max(0, torsoY - 1.05);
+    const acento = acentoDeBot(bot);
+    const m = {
+      id: String(id),
+      x,
+      y: raizY,
+      z,
       sueloY,
-      charco: true,
-      charcoX: x,
-      charcoZ: z,
-      charcoTamano: 2.1,
+      yaw: Number(opciones.yaw ?? e.yaw ?? 0),
+      vx: Number(opciones.vx) || 0,
+      vy: Number(opciones.vy) || 0,
+      vz: Number(opciones.vz) || 0,
+      acento,
+      tiempo: 0,
+      duracion: DURACION_MUERTE,
+      fase: 0,
+    };
+    // t=0: impacto y primer chorro de sangre; sin charcos ni despojos todavía.
+    sangre(x, torsoY + 0.2, z, {
+      cantidad: 16,
+      fuerza: 1.35,
+      vx: m.vx,
+      vy: m.vy,
+      vz: m.vz,
+      sueloY,
     });
-    ponerCharco(x + (Math.random() - 0.5) * 0.9, sueloY, z + (Math.random() - 0.5) * 0.9, 1.15);
-    // Restos orgánicos y piezas del implante (óptica, puerto, placas).
-    for (let i = 0; i < 7; i++) {
-      const implante = i < 3;
-      lanzarDespojo(
-        x + (Math.random() - 0.5) * 0.35,
-        y + (Math.random() - 0.5) * 0.5,
-        z + (Math.random() - 0.5) * 0.35,
-        sueloY,
-        vx * 0.16 + (Math.random() - 0.5) * 4.2,
-        2.1 + Math.random() * 3.2,
-        vz * 0.16 + (Math.random() - 0.5) * 4.2,
-        implante,
-        acento,
-        implante ? 1.4 : 1.5
-      );
-    }
-    chispasDeImpacto(x, y + 0.25, z, acento, 16, 8);
-    destello(x, y + 0.25, z, acento, 0.9, 0.6, 0.18);
+    chispasDeImpacto(x, torsoY + 0.25, z, acento, 7, 5.5);
+    destello(x, torsoY + 0.25, z, acento, 0.55, 0.45, 0.14);
+    muertesBots.set(m.id, m);
+    return m;
   }
 
   function disparo(x, y, z, color = 0xffc46b) {
@@ -530,22 +625,57 @@ export function crearCombate(escena) {
   function actualizar({ bots, proyectiles, dt, duenoLocal = 'jugador' }) {
     const vistos = new Set();
     for (const b of bots) {
-      vistos.add(b.id);
-      let malla = mallasBots.get(b.id);
+      const botId = String(b.id);
+      vistos.add(botId);
+      let malla = mallasBots.get(botId);
       if (!malla) {
         malla = crearMallaBot(b);
-        mallasBots.set(b.id, malla);
+        mallasBots.set(botId, malla);
         grupoBots.add(malla);
       }
-      malla.visible = b.vivo !== false;
-      malla.position.set(b.estado.x, b.estado.y, b.estado.z);
-      // El visor mira a +z; la lógica mira a -z con yaw 0.
-      malla.rotation.y = b.estado.yaw + Math.PI;
-      const velocidad = Math.hypot(b.estado.vx ?? 0, b.estado.vz ?? 0);
-      animarPersonaje(malla, dt, velocidad, b.gesto ?? null);
+      const clave = botId;
+      const muerte = muertesBots.get(clave);
+      if (b.vivo !== false) {
+        if (muerte) muertesBots.delete(clave);
+        malla.visible = true;
+        malla.rotation.x = 0;
+        malla.rotation.z = 0;
+        malla.position.set(b.estado.x, b.estado.y, b.estado.z);
+        // El visor mira a +z; la lógica mira a -z con yaw 0.
+        malla.rotation.y = b.estado.yaw + Math.PI;
+        if (malla.userData.cabeza) malla.userData.cabeza.rotation.z = 0;
+        const velocidad = Math.hypot(b.estado.vx ?? 0, b.estado.vz ?? 0);
+        animarPersonaje(malla, dt, velocidad, b.gesto ?? null);
+      } else if (muerte) {
+        muerte.tiempo += dt;
+        while (muerte.fase < FASES_MUERTE.length && muerte.tiempo >= FASES_MUERTE[muerte.fase].t) {
+          FASES_MUERTE[muerte.fase].fn(muerte);
+          muerte.fase += 1;
+        }
+        if (muerte.tiempo >= muerte.duracion) {
+          muertesBots.delete(clave);
+          malla.visible = false;
+        } else {
+          // El cuerpo queda en el punto de la baja mientras cae y sangra.
+          malla.visible = true;
+          malla.position.set(muerte.x, muerte.y, muerte.z);
+          malla.rotation.y = muerte.yaw + Math.PI;
+          animarMuertePersonaje(malla, muerte.tiempo, muerte.duracion);
+        }
+      } else {
+        malla.visible = false;
+        malla.rotation.x = 0;
+        malla.rotation.z = 0;
+      }
     }
     for (const [id, malla] of mallasBots) {
-      if (!vistos.has(id)) malla.visible = false;
+      if (!vistos.has(id)) {
+        malla.visible = false;
+        muertesBots.delete(id);
+      }
+    }
+    for (const id of [...muertesBots.keys()]) {
+      if (!vistos.has(id) && !mallasBots.has(id)) muertesBots.delete(id);
     }
 
     for (let i = 0; i < proyectiles.length; i++) {
