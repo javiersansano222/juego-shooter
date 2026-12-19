@@ -150,6 +150,27 @@ ocultaba las armas y las balas y dejaba la arena sin color. La presentación se 
 - **Audio procedural:** música de menú y efectos de disparo, slide y pared sintetizados con Web Audio
   (sin archivos). Arranca tras el primer gesto del usuario, como exige el navegador.
 
+### Rediseño «claridad y presencia» (0.6.0)
+
+Sin tocar reglas, bots, red ni pruebas, se elevó la presentación para que escena, interfaz y respuesta se
+lean de un vistazo:
+
+- **Escena:** cielo de atardecer más cálido, arquitectura con remates de neón, niebla por capas, rutas de
+  wall-run señalizadas hacia la plaza, balizas de objetivo/aparición y rejilla de energía. La ciudad gana
+  guías de luz en aceras, flechas hacia la plaza, toldos, antenas y pulsos de neón; el render sube a
+  `ACESFilmicToneMapping` con exposición 1,08 y sombras suaves, sin postprocesado pesado.
+- **Interfaz:** tokens compartidos (`src/ui/estilo.js`). Menú principal con tarjetas grandes, panel de perfil
+  con nivel/XP, comparativa de clases, rejilla de camuflajes con muestra procedural y **vista en vivo del
+  operativo** dentro del panel. HUD jerarquizado (objetivo arriba izquierda, vida/clase abajo izquierda,
+  marcador/tabla arriba derecha), briefing y resultado con medalla, barra de XP animada y tarjeta de
+  camuflaje desbloqueado. Multijugador, vestíbulo y ranking siguen el mismo estilo.
+- **Arma y personajes:** VK-7 reencuadrado, con líneas de energía que toman el acento del camuflaje, luces
+  propias y retroceso/fogonazo expuestos; personajes con mejores materiales, sombra de contacto y placas de
+  nombre legibles sobre fondo de cristal.
+- **Sensación:** retroceso de cámara al disparar, inclinación y FOV al deslizarse o correr por la pared,
+  sacudida y viñeta al recibir daño, pulso de retícula al disparar y marca distinta en impactos y bajas.
+  Todo es respuesta visual: la simulación no cambia.
+
 ## Las reglas del proyecto
 
 1. **Diseño en una página, con filtro de alcance.** Mínimo jugable, versión 1.0 y fuera.

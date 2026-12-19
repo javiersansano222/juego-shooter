@@ -141,27 +141,34 @@ function texturaHumo() {
 
 export function crearArma() {
   const escena = new THREE.Scene();
-  const camara = new THREE.PerspectiveCamera(64, innerWidth / innerHeight, 0.01, 12);
+  const camara = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.01, 12);
   camara.position.set(0, 0, 0);
 
-  escena.add(new THREE.AmbientLight(0xa9c4dc, 1.75));
-  const clave = new THREE.DirectionalLight(0xffe0b8, 3.5);
+  // Tres luces con intención: clave cálida del atardecer, contraluz cian de
+  // la estación y un rebote magenta que separa el arma del fondo oscuro.
+  escena.add(new THREE.AmbientLight(0x9fb8d4, 1.45));
+  const clave = new THREE.DirectionalLight(0xffe2bc, 4.4);
   clave.position.set(-1.6, 2.2, 1.4);
   escena.add(clave);
-  const rim = new THREE.DirectionalLight(0x58e8ff, 2.1);
+  const rim = new THREE.DirectionalLight(0x58e8ff, 2.9);
   rim.position.set(2, 0.6, -1.3);
   escena.add(rim);
-  const magenta = new THREE.DirectionalLight(0xff5fa2, 1.0);
+  const magenta = new THREE.DirectionalLight(0xff5fa2, 1.35);
   magenta.position.set(0.4, -1.4, -1);
   escena.add(magenta);
-  const relleno = new THREE.PointLight(0xffb070, 1.4, 3.5);
+  const relleno = new THREE.PointLight(0xffb070, 2.1, 3.5);
   relleno.position.set(-0.4, 0.2, 0.3);
   escena.add(relleno);
+  const rimFrio = new THREE.PointLight(0x6fe8ff, 1.5, 3.2);
+  rimFrio.position.set(0.55, 0.35, -0.95);
+  escena.add(rimFrio);
 
   const raiz = new THREE.Group();
-  raiz.position.set(0.32, -0.27, -0.82);
-  raiz.rotation.set(0.03, 0.24, -0.04);
-  raiz.scale.setScalar(0.6);
+  // Encuadre más despejado: el arma baja y se aleja para dejar respirar el
+  // centro de la pantalla sin perder presencia en el tercio inferior derecho.
+  raiz.position.set(0.37, -0.31, -0.98);
+  raiz.rotation.set(0.025, 0.22, -0.03);
+  raiz.scale.setScalar(0.52);
   escena.add(raiz);
 
   const texAcero = texturaAcero();
@@ -204,16 +211,16 @@ export function crearArma() {
     metalness: 0.02,
   });
   const matNaranja = new THREE.MeshStandardMaterial({
-    color: 0xe06a34,
-    emissive: 0x7a2a0a,
-    emissiveIntensity: 0.35,
-    roughness: 0.5,
-    metalness: 0.2,
+    color: 0xf07a3a,
+    emissive: 0x8a320a,
+    emissiveIntensity: 0.6,
+    roughness: 0.42,
+    metalness: 0.24,
   });
   const matCian = new THREE.MeshStandardMaterial({
     color: 0x8ffcff,
     emissive: 0x29e6ff,
-    emissiveIntensity: 1.8,
+    emissiveIntensity: 2.4,
     roughness: 0.2,
     metalness: 0.2,
   });
@@ -279,6 +286,9 @@ export function crearArma() {
   caja(0.15, 0.095, 0.36, matAcero, 0, 0.045, -0.02);
   caja(0.135, 0.095, 0.23, matAceroOscuro, 0, -0.04, 0.03);
   caja(0.128, 0.028, 0.3, matAceroClaro, 0, 0.1, -0.02);
+  // Línea de energía del arma: guía visual del operativo en primera persona.
+  caja(0.006, 0.012, 0.24, matCian, 0.076, 0.082, -0.04);
+  caja(0.006, 0.012, 0.14, matCian, -0.076, 0.082, 0.0);
   caja(0.11, 0.03, 0.11, matAceroOscuro, 0, -0.095, 0.055);
   // Ventana de expulsión, portacerrojos y deflector.
   caja(0.006, 0.048, 0.095, matGoma, 0.078, 0.045, 0.015);
@@ -547,8 +557,8 @@ export function crearArma() {
   let mira = 0;
   const base = raiz.position.clone();
   const baseRot = raiz.rotation.clone();
-  const ESCALA_BASE = 0.6;
-  const ESCALA_MIRA = 0.5;
+  const ESCALA_BASE = 0.52;
+  const ESCALA_MIRA = 0.48;
   // Pose de mira: el centro de la lente holográfica queda en el centro exacto
   // de la pantalla, alineado con la retícula del HUD.
   const POSE_MIRA = new THREE.Vector3(0, -ESCALA_MIRA * miraLocalY, -1.02);
@@ -675,5 +685,13 @@ export function crearArma() {
     redimensionar,
     mostrar(valor) { visible = !!valor; },
     get visible() { return visible; },
+    get retroceso() { return retroceso; },
+    get fogonazo() { return fogonTiempo > 0 ? fogonTiempo / 0.055 : 0; },
+    ponerAcento(color) {
+      if (color == null) return;
+      matCian.color.setHex(color);
+      matCian.emissive.setHex(color);
+      matRet.color.setHex(color);
+    },
   };
 }

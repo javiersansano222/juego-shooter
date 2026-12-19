@@ -25,9 +25,9 @@ export function crearCiudad() {
   // --- Materiales ---------------------------------------------------------
   const matAsfalto = new THREE.MeshStandardMaterial({
     map: texturaAsfalto(),
-    roughness: 0.96,
-    metalness: 0.04,
-    color: 0xbfc4cc,
+    roughness: 0.84,
+    metalness: 0.12,
+    color: 0xd2d6de,
   });
   const matSuelo = new THREE.MeshStandardMaterial({
     color: 0x15171d,
@@ -48,11 +48,11 @@ export function crearCiudad() {
   const fachadas = variantes.map((map, i) => {
     const lado = new THREE.MeshStandardMaterial({
       map,
-      roughness: 0.82,
-      metalness: 0.14,
+      roughness: 0.72,
+      metalness: 0.18,
       emissive: 0xffffff,
       emissiveMap: map,
-      emissiveIntensity: 0.22,
+      emissiveIntensity: 0.34,
     });
     return [lado, lado, matTechos[i], matTechos[i], lado, lado];
   });
@@ -101,6 +101,45 @@ export function crearCiudad() {
     color: 0xffb347,
     transparent: true,
     opacity: 0.75,
+    toneMapped: false,
+  });
+  // Neones compartidos por fachadas, rutas y balizas: pocos materiales, mucho
+  // contraste frente al asfalto azulado.
+  const neonFrio = new THREE.MeshBasicMaterial({ color: 0x8ffcff, toneMapped: false });
+  const neonCalido = new THREE.MeshBasicMaterial({ color: 0xffc46b, toneMapped: false });
+  const neonRosa = new THREE.MeshBasicMaterial({ color: 0xff6fae, toneMapped: false });
+  const neonSueloFrio = new THREE.MeshBasicMaterial({
+    color: 0x7defff,
+    transparent: true,
+    opacity: 0.5,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const neonSueloCalido = new THREE.MeshBasicMaterial({
+    color: 0xffc46b,
+    transparent: true,
+    opacity: 0.46,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const neonRuta = new THREE.MeshBasicMaterial({
+    color: 0x9ffcff,
+    transparent: true,
+    opacity: 0.42,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const neonRutaCalida = new THREE.MeshBasicMaterial({
+    color: 0xffc46b,
+    transparent: true,
+    opacity: 0.42,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
     toneMapped: false,
   });
 
@@ -171,6 +210,40 @@ export function crearCiudad() {
   for (const lado of [-1, 1]) {
     grupo.add(caja(140, 0.05, 3.4, matAcera, 0, 0.03, lado * 12.1));
     grupo.add(caja(3.4, 0.05, 140, matAcera, lado * 12.1, 0.03, 0));
+  }
+
+  // Guías de neón en los bordes de la calzada: dibujan las dos avenidas hasta
+  // la plaza y separan con claridad calle, acera y fachada.
+  for (const lado of [-1, 1]) {
+    for (const [desde, hasta] of [[-62, -14], [14, 62]]) {
+      const largo = hasta - desde;
+      const medio = (desde + hasta) / 2;
+      const guiaX = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.016, largo), lado < 0 ? neonSueloFrio : neonSueloCalido);
+      guiaX.position.set(lado * 10.35, 0.045, medio);
+      grupo.add(guiaX);
+      const guiaZ = new THREE.Mesh(new THREE.BoxGeometry(largo, 0.016, 0.09), lado < 0 ? neonSueloFrio : neonSueloCalido);
+      guiaZ.position.set(medio, 0.045, lado * 10.35);
+      grupo.add(guiaZ);
+    }
+  }
+  // Cuñas de dirección hacia la plaza en el centro de cada avenida.
+  for (let z = -54; z <= 54; z += 9) {
+    if (Math.abs(z) < 13) continue;
+    for (const ox of [-0.9, 0.9]) {
+      const punta = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.3, 3), neonSueloCalido);
+      punta.rotation.x = z < 0 ? Math.PI / 2 : -Math.PI / 2;
+      punta.position.set(ox, 0.045, z);
+      grupo.add(punta);
+    }
+  }
+  for (let x = -54; x <= 54; x += 9) {
+    if (Math.abs(x) < 13) continue;
+    for (const oz of [-0.9, 0.9]) {
+      const punta = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.3, 3), neonSueloFrio);
+      punta.rotation.z = x < 0 ? -Math.PI / 2 : Math.PI / 2;
+      punta.position.set(x, 0.045, oz);
+      grupo.add(punta);
+    }
   }
 
   // Líneas discontinuas de las dos avenidas.
@@ -275,6 +348,62 @@ export function crearCiudad() {
     // Caja de escalera en algunas azoteas (silueta reconocible).
     if (alto >= 9 && alto % 2 === 0) {
       grupo.add(caja(3.2, 2.1, 3.2, matTechos[1], x + ancho * 0.2, c.max[1] + 1.05, z - fondo * 0.18));
+    }
+
+    // --- Presencia nocturna de la torre -----------------------------------
+    const neon = [neonFrio, neonCalido, neonRosa][(Math.abs(Math.round(x + z)) + (c.variante ?? 0)) % 3];
+    const sx = x >= 0 ? -1 : 1;
+    const sz = z >= 0 ? -1 : 1;
+    const caraX = x + sx * (ancho / 2 + 0.035);
+    const caraZ = z + sz * (fondo / 2 + 0.035);
+    if (alto >= 6) {
+      // Aristas luminosas en las dos esquinas que miran a la calle.
+      const altoLuz = alto * 0.86;
+      const arista1 = caja(0.1, altoLuz, 0.1, neon, caraX, c.min[1] + altoLuz / 2, caraZ);
+      arista1.castShadow = false;
+      grupo.add(arista1);
+      const arista2 = caja(0.1, altoLuz, 0.1, neon, x - sx * (ancho / 2 - 0.5), c.min[1] + altoLuz / 2, caraZ);
+      arista2.castShadow = false;
+      grupo.add(arista2);
+      // Toldo de luz sobre la planta baja.
+      const toldo = caja(0.06, 0.16, fondo * 0.72, neon, caraX, c.min[1] + Math.min(4.4, alto * 0.3), z);
+      toldo.castShadow = false;
+      grupo.add(toldo);
+    }
+    if (alto >= 14) {
+      // Antena de neón y ventanal superior: hitos del perfil de la ciudad.
+      const aguja = caja(0.09, 3.2, 0.09, neon, x + ancho * 0.28, c.max[1] + 1.7, z - fondo * 0.22);
+      aguja.castShadow = false;
+      grupo.add(aguja);
+      const panel = caja(ancho * 0.44, 0.22, 0.08, neon, x, c.max[1] - 2.2, caraZ);
+      panel.castShadow = false;
+      grupo.add(panel);
+    }
+
+    // --- Carriles de wall-run en las fachadas que dan a las avenidas ------
+    if (alto >= 8) {
+      const caras = [];
+      if (c.max[0] >= -17 && c.max[0] <= -12) caras.push({ eje: 'x', pos: c.max[0] + 0.06, rotY: Math.PI / 2 });
+      if (c.min[0] >= 12 && c.min[0] <= 17) caras.push({ eje: 'x', pos: c.min[0] - 0.06, rotY: -Math.PI / 2 });
+      if (c.max[2] >= -17 && c.max[2] <= -12) caras.push({ eje: 'z', pos: c.max[2] + 0.06, rotY: 0 });
+      if (c.min[2] >= 12 && c.min[2] <= 17) caras.push({ eje: 'z', pos: c.min[2] - 0.06, rotY: Math.PI });
+      for (const cara of caras) {
+        const desde = cara.eje === 'x' ? c.min[2] + 2.2 : c.min[0] + 2.2;
+        const hasta = cara.eje === 'x' ? c.max[2] - 1.6 : c.max[0] - 1.6;
+        let i = 0;
+        for (let p = desde; p <= hasta && i < 14; p += 3.2, i++) {
+          for (const yy of [3.0, 4.15]) {
+            const raya = new THREE.Mesh(
+              new THREE.PlaneGeometry(2.2, 0.14),
+              i % 2 === 0 ? neonRuta : neonRutaCalida
+            );
+            if (cara.eje === 'x') raya.position.set(cara.pos, yy, p);
+            else raya.position.set(p, yy, cara.pos);
+            raya.rotation.y = cara.rotY;
+            grupo.add(raya);
+          }
+        }
+      }
     }
   }
 
@@ -490,6 +619,18 @@ export function crearCiudad() {
   letrero('MANTENIMIENTO', null, 14.12, 8.5, 24, 5.6, 1.4, '#ffb347', -Math.PI / 2);
 
   // --- Farolas ------------------------------------------------------------
+  // Charco de luz cálida sobre el asfalto: ancla cada farola al suelo y da
+  // contraste cálido/frío a las avenidas.
+  const geoCharcoLuz = new THREE.CircleGeometry(3.9, 20);
+  const matCharcoLuz = new THREE.MeshBasicMaterial({
+    map: texGlowCalido,
+    color: 0xffc070,
+    transparent: true,
+    opacity: 0.5,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
   function farola(x, z, giro = 0) {
     const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 6.2, 8), matMetalOscuro);
     poste.position.set(x, 3.1, z);
@@ -498,9 +639,15 @@ export function crearCiudad() {
     const brazo = caja(1.3, 0.12, 0.12, matMetalOscuro, x + Math.cos(giro) * 0.6, 6.1, z + Math.sin(giro) * 0.6);
     brazo.rotation.y = giro;
     grupo.add(brazo);
-    const bulbo = caja(0.34, 0.13, 0.2, matLuzCalida, x + Math.cos(giro) * 1.15, 6.02, z + Math.sin(giro) * 1.15);
+    const lx = x + Math.cos(giro) * 1.15;
+    const lz = z + Math.sin(giro) * 1.15;
+    const bulbo = caja(0.34, 0.13, 0.2, matLuzCalida, lx, 6.02, lz);
     grupo.add(bulbo);
-    glowSprite(texGlowCalido, 0xffd18a, 1.9, x + Math.cos(giro) * 1.15, 6.0, z + Math.sin(giro) * 1.15, 0.52);
+    glowSprite(texGlowCalido, 0xffd18a, 1.9, lx, 6.0, lz, 0.52);
+    const charcoLuz = new THREE.Mesh(geoCharcoLuz, matCharcoLuz);
+    charcoLuz.rotation.x = -Math.PI / 2;
+    charcoLuz.position.set(lx, 0.033, lz);
+    grupo.add(charcoLuz);
   }
   for (let z = -56; z <= 56; z += 16) {
     if (Math.abs(z) < 12) continue;
@@ -529,24 +676,61 @@ export function crearCiudad() {
   semaforo(-13.2, -13.2, Math.PI / 4);
   semaforo(13.2, 13.2, -Math.PI / 4);
 
-  // --- Apariciones: anillos de energía -----------------------------------
-  for (const a of APARICIONES_RED) {
+  // --- Apariciones: anillos de energía y haces guía ----------------------
+  const geoHazSpawn = new THREE.CylinderGeometry(1.05, 1.35, 9, 16, 1, true);
+  const matHazFrio = new THREE.MeshBasicMaterial({
+    color: 0x7defff,
+    transparent: true,
+    opacity: 0.09,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const matHazCalido = new THREE.MeshBasicMaterial({
+    color: 0xffc46b,
+    transparent: true,
+    opacity: 0.09,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const geoDiscoSpawn = new THREE.CircleGeometry(2.2, 22);
+  const matDiscoSpawn = new THREE.MeshBasicMaterial({
+    map: texGlowFrio,
+    color: 0x8ffcff,
+    transparent: true,
+    opacity: 0.45,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  APARICIONES_RED.forEach((a, i) => {
+    const calido = i % 2 === 1;
     const anillo = new THREE.Mesh(
       new THREE.TorusGeometry(0.95, 0.04, 6, 28),
       new THREE.MeshBasicMaterial({
-        color: 0x8ffcff,
+        color: calido ? 0xffc46b : 0x8ffcff,
         transparent: true,
-        opacity: 0.3,
+        opacity: 0.5,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         toneMapped: false,
       })
     );
     anillo.rotation.x = -Math.PI / 2;
-    anillo.position.set(a.x, a.y + 0.04, a.z);
+    anillo.position.set(a.x, a.y + 0.045, a.z);
     grupo.add(anillo);
     animados.anillos.push(anillo);
-  }
+    const disco = new THREE.Mesh(geoDiscoSpawn, matDiscoSpawn);
+    disco.rotation.x = -Math.PI / 2;
+    disco.position.set(a.x, a.y + 0.03, a.z);
+    grupo.add(disco);
+    const haz = new THREE.Mesh(geoHazSpawn, calido ? matHazCalido : matHazFrio);
+    haz.position.set(a.x, a.y + 4.5, a.z);
+    grupo.add(haz);
+  });
 
   // --- Antenas y balizas de azotea ---------------------------------------
   for (const t of torres) {
@@ -595,10 +779,10 @@ export function crearCiudad() {
   }
 
   // --- Luces de la ciudad -------------------------------------------------
-  const hemi = new THREE.HemisphereLight(0x9db8e8, 0x241f1d, 1.15);
+  const hemi = new THREE.HemisphereLight(0xb7d4ff, 0x2a2230, 1.35);
   grupo.add(hemi);
 
-  const sol = new THREE.DirectionalLight(0xffb07a, 2.3);
+  const sol = new THREE.DirectionalLight(0xffb480, 3.1);
   sol.position.set(62, 84, 28);
   sol.castShadow = true;
   sol.shadow.mapSize.set(1024, 1024);
@@ -611,17 +795,25 @@ export function crearCiudad() {
   sol.target.position.set(0, 0, 0);
   grupo.add(sol, sol.target);
 
-  const relleno = new THREE.DirectionalLight(0x5a7cff, 0.75);
+  const relleno = new THREE.DirectionalLight(0x6b8cff, 1.05);
   relleno.position.set(-58, 42, -64);
   grupo.add(relleno);
 
-  const luzPlaza = new THREE.PointLight(0x7ff4ff, 17, 30, 1.7);
+  const luzPlaza = new THREE.PointLight(0x7ff4ff, 24, 32, 1.7);
   luzPlaza.position.set(0, 6, 0);
   grupo.add(luzPlaza);
 
-  const luzCalle = new THREE.PointLight(0xffa25c, 18, 34, 1.8);
+  const luzCalle = new THREE.PointLight(0xffa25c, 24, 36, 1.8);
   luzCalle.position.set(0, 7, 24);
   grupo.add(luzCalle);
+
+  const luzNorte = new THREE.PointLight(0x5fe4ff, 26, 42, 1.8);
+  luzNorte.position.set(0, 9, -30);
+  grupo.add(luzNorte);
+
+  const luzEste = new THREE.PointLight(0xff6fae, 26, 42, 1.8);
+  luzEste.position.set(32, 8, 0);
+  grupo.add(luzEste);
 
   // --- Drones de tráfico aéreo -------------------------------------------
   for (let i = 0; i < 7; i++) {
@@ -682,7 +874,13 @@ export function crearCiudad() {
         Math.sin(ang) * d.radio
       );
     }
-    luzPlaza.intensity = 14 + Math.sin(t * 1.7) * 4;
+    luzPlaza.intensity = 20 + Math.sin(t * 1.7) * 5;
+    luzEste.intensity = 22 + Math.sin(t * 1.25 + 1.2) * 6;
+    luzNorte.intensity = 22 + Math.sin(t * 1.4 + 2.4) * 6;
+    neonRuta.opacity = 0.34 + 0.14 * Math.sin(t * 2.6);
+    neonRutaCalida.opacity = 0.34 + 0.14 * Math.sin(t * 2.6 + 1.7);
+    matHazFrio.opacity = 0.07 + 0.035 * (0.5 + 0.5 * Math.sin(t * 2.1));
+    matHazCalido.opacity = 0.07 + 0.035 * (0.5 + 0.5 * Math.sin(t * 2.1 + 2.0));
   }
 
   return { grupo, actualizar };

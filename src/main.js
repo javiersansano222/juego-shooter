@@ -63,7 +63,7 @@ const lienzo = document.getElementById('lienzo');
 const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true });
 configurarRenderer(renderer);
 
-const { escena, camara, actualizar, ponerLucesBajas, avatarJugador, aplicarAspecto } = crearEscena();
+const { escena, camara, actualizar, ponerLucesBajas, avatarJugador, aplicarAspecto, vitrina } = crearEscena();
 const pixel = crearPixel(renderer);
 const vista = crearPrimeraPersona(lienzo);
 const combate = crearCombate(escena);
@@ -127,6 +127,13 @@ let estabaDeslizando = false;
 let estabaEnPared = false;
 let acumulador = 0;
 let cuentaAtras = 0;
+// Respuesta visual de la cámara y la retícula (no afecta a la lógica).
+let retrocesoCamara = 0;
+let guinadaCamara = 0;
+let traumaCamara = 0;
+let ladeoCamara = 0;
+const _rayoVitrina = new THREE.Vector3();
+const _centroVitrina = new THREE.Vector3();
 let tiempo = 0;
 let estadisticas = { tiempo: 0, bajas: 0, derribos: 0, caidas: 0 };
 let despliegueTipo = null;
@@ -171,6 +178,8 @@ function reiniciarJugador() {
 
 function aplicarAspectoPerfil() {
   const camo = obtenerCamuflaje(perfil?.camuflaje);
+  arma.ponerAcento(camo.acento);
+  hud.ponerPerfil(perfil);
   return aplicarAspecto({
     color: camo.color,
     acento: camo.acento,
@@ -376,12 +385,25 @@ function actualizarEmote(dt) {
   }
 }
 
+// --- Respuesta de cámara y retícula ---------------------------------------
+function impulsarDisparo() {
+  retrocesoCamara = Math.min(0.06, retrocesoCamara + (apuntando ? 0.007 : 0.011));
+  guinadaCamara = (Math.random() - 0.5) * (apuntando ? 0.002 : 0.0045);
+  hud.pulsoDisparo();
+}
+
+function impulsarDano(fuerza = 0.5) {
+  traumaCamara = Math.min(1, traumaCamara + fuerza);
+  hud.marcarDano();
+}
+
 // --- Disparo del jugador ------------------------------------------------
 function dispararJugador() {
   if (enfriamientoDisparo > 0) return;
   const armaClase = armaJugador();
   enfriamientoDisparo = 1 / armaClase.cadencia;
   arma.disparar();
+  impulsarDisparo();
   audio.disparo();
   const d = direccionDesdeAngulos(vista.control.yaw, vista.control.pitch);
   const disp = armaClase.dispersion * (apuntando ? 0.22 : 1);
@@ -558,6 +580,7 @@ function manejarEventoRed(evento) {
     );
     if (esEntidad && (golpe.dueno === 'jugador' || String(golpe.dueno) === String(sala?.id))) hud.marcarGolpe();
     if (esEntidad && String(golpe.id) === String(sala?.id)) {
+      impulsarDano(0.42);
       hud.avisar(`Te dieron · ${Math.max(0, Math.round(golpe.vida ?? 0))} de vida`, 700);
     }
     return;
@@ -586,8 +609,10 @@ function manejarEventoRed(evento) {
       }
     }
     if (String(baja.victima) === String(sala?.id)) {
+      traumaCamara = Math.min(1, traumaCamara + 0.7);
       hud.avisar(`Te derribó ${baja.nombreAtacante}`, 1700);
     } else {
+      hud.marcarGolpe(true);
       hud.avisar(`${baja.nombreVictima} fuera · ${baja.nombreAtacante} ${baja.puntos}/${baja.limite}`, 1400);
     }
     return;
@@ -786,6 +811,7 @@ function dispararJugadorRed() {
     if (!resultado.ok) return;
     enfriamientoDisparo = 1 / armaRed.cadencia;
     arma.disparar();
+    impulsarDisparo();
     audio.disparo();
     agregarProyectilVisual(resultado.bala);
     sala.enviarTiro(resultado.bala);
@@ -794,6 +820,7 @@ function dispararJugadorRed() {
 
   enfriamientoDisparo = 1 / armaRed.cadencia;
   arma.disparar();
+  impulsarDisparo();
   audio.disparo();
   proyectiles.push(crearProyectil(disparo.x, disparo.y, disparo.z, d, armaRed, sala.id));
   sala.enviarDisparo(disparo);
@@ -1270,6 +1297,7 @@ function iniciarEntrada({
   disparoPendiente = false;
   ratonAbajo = false;
   hud.ocultarCuentaAtras();
+  hud.ocultarPartida();
   hud.mostrarCruceta(false);
   if (document.pointerLockElement) document.exitPointerLock();
   vista.permitirBloqueo(false);
@@ -1769,6 +1797,7 @@ function pasoLogica(dt) {
       });
       jugador.vida = Math.max(0, jugador.vida - danoRecibidoClase(perfil.clase, golpe.dano));
       hud.ponerVida(jugador.vida, jugador.vidaMax);
+      impulsarDano(jugador.vida <= 0 ? 0.85 : 0.42);
       if (jugador.vida <= 0) {
         derribado();
         return;
@@ -1794,6 +1823,7 @@ function pasoLogica(dt) {
           vz: golpe.vz,
           sueloY,
         });
+        hud.marcarGolpe(true);
         alMorirBot(bot);
       } else {
         // El impacto lo hace reaccionar: rompe la línea de fuego y esquiva.
@@ -2010,14 +2040,57 @@ function bucle() {
     camara.rotation.set(vista.control.pitch, vista.control.yaw, 0);
   }
 
-  const fovObjetivo = apuntando ? 58 : 76;
+  const enPrimeraPersona =
+    jugando && estado && !entradaActiva && !emote && !(despliegue.activo && despliegue.fase < 2);
+  retrocesoCamara *= Math.exp(-dt * 13);
+  guinadaCamara *= Math.exp(-dt * 13);
+  traumaCamara = Math.max(0, traumaCamara - dt * 1.7);
+  if (enPrimeraPersona) {
+    // Inclinación al deslizarse o correr por la pared, más el golpe de cámara.
+    let ladeoObjetivo = 0;
+    if (estado.deslizando) ladeoObjetivo = -0.04;
+    else if (estado.enPared && estado.pared) {
+      const nx = estado.pared.nx ?? 0;
+      const nz = estado.pared.nz ?? 0;
+      const lado = nx * Math.cos(vista.control.yaw) - nz * Math.sin(vista.control.yaw);
+      ladeoObjetivo = -0.09 * lado;
+    }
+    ladeoCamara += (ladeoObjetivo - ladeoCamara) * Math.min(1, dt * 9);
+    const sacudida = traumaCamara * traumaCamara;
+    camara.rotation.x += (apuntando ? 0.55 : 1) * retrocesoCamara + (Math.random() - 0.5) * 2 * sacudida * 0.022;
+    camara.rotation.y += guinadaCamara + (Math.random() - 0.5) * 2 * sacudida * 0.022;
+    camara.rotation.z += ladeoCamara + (Math.random() - 0.5) * 2 * sacudida * 0.03;
+  } else {
+    ladeoCamara += (0 - ladeoCamara) * Math.min(1, dt * 8);
+  }
+
+  const fovObjetivo = apuntando
+    ? 58
+    : enPrimeraPersona && estado.deslizando
+      ? 82
+      : enPrimeraPersona && estado.enPared
+        ? 79
+        : 76;
   if (Math.abs(camara.fov - fovObjetivo) > 0.02) {
     camara.fov += (fovObjetivo - camara.fov) * Math.min(1, dt * 12);
     camara.updateProjectionMatrix();
   }
 
+  // En el menú principal la vitrina se coloca delante de la cámara, dentro del
+  // marco transparente del panel de perfil, para enseñar al operativo en vivo.
+  const vitrinaEnMenu = enMenu && pantalla === 'menu' && !enCiudad;
+  if (vitrinaEnMenu) {
+    camara.updateMatrixWorld();
+    _rayoVitrina.set(0.585, 0.37, 0.5).unproject(camara).sub(camara.position).normalize();
+    _centroVitrina.copy(camara.position).addScaledVector(_rayoVitrina, 15.5);
+    vitrina.position.set(_centroVitrina.x, _centroVitrina.y - 2.1, _centroVitrina.z);
+  } else if (vitrina.position.x !== 2.2 || vitrina.position.y !== 0 || vitrina.position.z !== 12.5) {
+    vitrina.position.set(2.2, 0, 12.5);
+  }
+
   actualizar(dt, {
-    vitrinaVisible: enTitulo,
+    vitrinaVisible: enTitulo || vitrinaEnMenu,
+    vitrinaEnMenu,
     enMenu,
     entorno: enCiudad ? 'ciudad' : 'arena',
   });

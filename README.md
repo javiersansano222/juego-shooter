@@ -38,7 +38,7 @@ Arranque → pantalla de título (contexto) → menú principal
 - Si el anfitrión sale a mitad de partida, **el siguiente jugador hereda** el último estado y la partida continúa.
 - Al terminar, el resultado muestra la **clasificación de la partida**, el anfitrión guarda los resultados en el ranking local y todos pueden volver al vestíbulo para la revancha.
 - Cada partida abre con una **entrada cinematográfica** de 8,6 s (3,6 s si repites misión o revancha): plano del escenario, rótulo, objetivo, rival y una o dos líneas de Centinela. Se salta con **Espacio, Enter, Escape o clic**; después llega la cuenta atrás 3-2-1 de siempre. La entrada no depende del audio para terminar.
-- El menú es mínimo a propósito: Campaña, Multijugador y el panel de perfil con nivel, XP, clases y camuflajes. Ajustes y acabado llegan en la sesión 7.
+- El menú es claro y directo: Campaña y Multijugador como tarjetas grandes, y el panel de perfil con nivel, barra de XP, vista en vivo del operativo, clases y camuflajes. Ajustes y acabado llegan en la sesión 7.
 
 La red sigue siendo **local, entre pestañas del mismo navegador**, con `BroadcastChannel`
 (`src/red/salaLocal.js`). La interfaz ya habla el protocolo definitivo (`entrar`, `mover`, `empezar`,
@@ -105,6 +105,32 @@ los menús siguen en DOM para que el texto se lea nítido, con una viñeta suave
 
 La iluminación está contenida a propósito: exposición baja, luces de relleno suaves y destellos más cortos,
 para que el neón dé color sin deslumbrar la pantalla.
+
+### Rediseño «claridad y presencia» (0.6.0)
+
+- **Estilo compartido:** tokens CSS en `src/ui/estilo.js` (cian, ámbar, violeta, superficies, tipografía mono)
+  y generador de muestras de camuflaje para que menú, HUD y resultado hablen el mismo idioma visual.
+- **Menú:** título con vitrina del operativo; menú principal con tarjetas grandes de Campaña y Multijugador y
+  panel de perfil a la derecha con nivel, barra de XP animada, **vista en vivo del personaje** enmarcada en el
+  panel (la vitrina 3D se coloca delante de la cámara), comparativa de clases y rejilla de camuflajes con
+  muestra de patrón, nivel de desbloqueo y estado equipado. Multijugador, vestíbulo y ranking comparten el
+  mismo tratamiento.
+- **HUD:** objetivo y cronómetro arriba a la izquierda; vida, clase, camuflaje e iniciales abajo a la izquierda;
+  marcador y tabla de red arriba a la derecha; retícula con estado de mira, pulso de disparo y marca de golpe
+  (normal o de baja); avisos contextuales que se apagan solos y viñeta de daño/peligro.
+- **Resultado:** cabecera con medalla, cifras de la partida, clasificación y tarjeta de progreso con barra de XP
+  animada, aviso de subida de nivel y camuflaje desbloqueado con su muestra.
+- **Escena y ciudad:** atardecer más cálido y luminoso, arquitectura violeta con remates de neón, niebla por
+  capas, rutas de pared marcadas hacia la plaza, balizas de objetivo y de aparición, y suelo con rejilla de
+  energía. El Distrito 09 añade guías de luz en aceras, flechas hacia la plaza, toldos, antenas y pulsos de neón.
+- **Arma y personajes:** VK-7 reencuadrado con líneas de energía cian que adoptan el acento del camuflaje
+  equipado, luces propias y retroceso/fogonazo expuestos; operativos con materiales de ropa y placas más
+  contrastados, sombra de contacto y anillo de energía. La placa de nombre se dibuja sobre fondo de cristal
+  oscuro para leerse sobre cualquier escena.
+- **Sensación de juego:** la cámara acompaña cada disparo con un retroceso breve, se inclina al deslizarse o
+  correr por la pared y amplía un poco el FOV; recibir daño añade sacudida y viñeta roja; los impactos y las
+  bajas cambian la marca de la retícula y los avisos. Todo es respuesta visual: la lógica de bots y de red no
+  cambia y sigue siendo determinista.
 
 ## Sonido
 

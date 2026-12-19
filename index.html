@@ -20,21 +20,10 @@
       cursor: grab;
     }
     #lienzo:active { cursor: grabbing; }
-    #pista {
-      position: fixed;
-      left: 12px;
-      bottom: 10px;
-      color: #8fa3c4;
-      font-size: 12px;
-      text-shadow: 0 1px 2px #000;
-      pointer-events: none;
-      opacity: 0.85;
-    }
   </style>
 </head>
 <body>
   <canvas id="lienzo"></canvas>
-  <div id="pista">WASD mover · Espacio saltar · Q/Shift/C deslizar · clic derecho apuntar · 1-4 gestos · <b>F3</b> panel</div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

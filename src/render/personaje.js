@@ -8,6 +8,8 @@ import { texturaEtiqueta } from './texturas.js';
 
 const PIELES = [0xf0c9a8, 0xd9a47e, 0xb97c58, 0x8f5d3f, 0x6b4630];
 const PELOS = [0x17120f, 0x2b1d14, 0x432a19, 0x6f675f, 0x101216];
+// Caché de la textura de sombra de contacto compartida entre operativos.
+const texturaSombraContacto = {};
 
 function semillaTexto(texto) {
   let h = 0;
@@ -152,25 +154,33 @@ function crearMateriales(color, acento, piel, pelo, extra = {}) {
     ropa: new THREE.MeshStandardMaterial({
       color: conTextura ? 0xffffff : color,
       map: textura,
-      roughness: 0.86,
-      metalness: 0.04,
+      roughness: 0.8,
+      metalness: 0.06,
+      emissive: new THREE.Color(color).multiplyScalar(0.16),
+      emissiveIntensity: 0.5,
     }),
     ropaOscura: new THREE.MeshStandardMaterial({
       color: conTextura ? 0x8a8a8a : oscuro,
       map: textura,
-      roughness: 0.9,
-      metalness: 0.05,
+      roughness: 0.86,
+      metalness: 0.06,
+      emissive: new THREE.Color(color).multiplyScalar(0.08),
+      emissiveIntensity: 0.4,
     }),
     ropaClara: new THREE.MeshStandardMaterial({
       color: conTextura ? 0xe6e6e6 : claro,
       map: textura,
-      roughness: 0.82,
-      metalness: 0.04,
+      roughness: 0.78,
+      metalness: 0.05,
+      emissive: new THREE.Color(color).multiplyScalar(0.14),
+      emissiveIntensity: 0.45,
     }),
     chaleco: new THREE.MeshStandardMaterial({
       color: chalecoColor,
-      roughness: 0.72,
-      metalness: 0.16,
+      roughness: 0.66,
+      metalness: 0.2,
+      emissive: new THREE.Color(chalecoColor).multiplyScalar(0.22),
+      emissiveIntensity: 0.35,
     }),
     chalecoDetalle: new THREE.MeshStandardMaterial({
       color: chalecoDetalleColor,
@@ -200,7 +210,7 @@ function crearMateriales(color, acento, piel, pelo, extra = {}) {
     acento: new THREE.MeshStandardMaterial({
       color: acento,
       emissive: acento,
-      emissiveIntensity: 1.15,
+      emissiveIntensity: 1.55,
       roughness: 0.25,
       metalness: 0.2,
     }),
@@ -648,11 +658,11 @@ export function crearPersonaje({
 
   // --- Anillo de energía en el suelo --------------------------------------
   const anillo = new THREE.Mesh(
-    new THREE.TorusGeometry(0.52, 0.028, 6, 28),
+    new THREE.TorusGeometry(0.52, 0.034, 6, 28),
     new THREE.MeshBasicMaterial({
       color: acento,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.7,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     })
@@ -660,6 +670,35 @@ export function crearPersonaje({
   anillo.rotation.x = -Math.PI / 2;
   anillo.position.y = 0.025;
   grupo.add(anillo);
+
+  // Sombra de contacto: asienta al operativo sobre el suelo y lo separa del
+  // fondo aunque la luz ambiente sea baja.
+  if (!texturaSombraContacto._tex) {
+    const sc = document.createElement('canvas');
+    sc.width = 64;
+    sc.height = 64;
+    const sx = sc.getContext('2d');
+    const sg = sx.createRadialGradient(32, 32, 4, 32, 32, 31);
+    sg.addColorStop(0, 'rgba(0,0,0,0.85)');
+    sg.addColorStop(0.55, 'rgba(0,0,0,0.45)');
+    sg.addColorStop(1, 'rgba(0,0,0,0)');
+    sx.fillStyle = sg;
+    sx.fillRect(0, 0, 64, 64);
+    texturaSombraContacto._tex = new THREE.CanvasTexture(sc);
+  }
+  const sombraContacto = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.75, 1.75),
+    new THREE.MeshBasicMaterial({
+      map: texturaSombraContacto._tex,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      toneMapped: false,
+    })
+  );
+  sombraContacto.rotation.x = -Math.PI / 2;
+  sombraContacto.position.y = 0.012;
+  grupo.add(sombraContacto);
 
   // --- Placa con el nombre ------------------------------------------------
   let placa = null;

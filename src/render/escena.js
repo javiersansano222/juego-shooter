@@ -34,15 +34,14 @@ function rellenarPersonaje(wrapper, escala, opciones) {
   liberarPersonaje(wrapper);
   const interno = crearPersonaje({ ...opciones, escala });
   wrapper.add(interno);
-  // Las animaciones leen las piezas desde `wrapper.userData`.
   wrapper.userData = { ...interno.userData };
   return interno;
 }
 
 export function crearEscena() {
   const escena = new THREE.Scene();
-  escena.background = new THREE.Color(0x130726);
-  escena.fog = new THREE.Fog(0x2c1248, 70, 240);
+  escena.background = new THREE.Color(0x130a2a);
+  escena.fog = new THREE.Fog(0x2c164e, 70, 240);
 
   const camara = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.05, 400);
   camara.rotation.order = 'YXZ';
@@ -59,25 +58,42 @@ export function crearEscena() {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      arriba: { value: new THREE.Color(0x0b0620) },
-      medio: { value: new THREE.Color(0x54205f) },
-      abajo: { value: new THREE.Color(0xff7c58) },
+      arriba: { value: new THREE.Color(0x090a26) },
+      medio: { value: new THREE.Color(0x4b2472) },
+      abajo: { value: new THREE.Color(0xff8a5c) },
+      solDir: { value: new THREE.Vector3(0.42, 0.06, -0.9).normalize() },
+      solColor: { value: new THREE.Color(0xffd08a) },
     },
     vertexShader: `
-      varying vec3 vPos;
+      varying vec3 vDir;
       void main() {
-        vPos = position;
+        vDir = position;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: `
-      varying vec3 vPos;
+      varying vec3 vDir;
       uniform vec3 arriba;
       uniform vec3 medio;
       uniform vec3 abajo;
+      uniform vec3 solDir;
+      uniform vec3 solColor;
       void main() {
-        float h = normalize(vPos).y;
-        vec3 c = mix(abajo, medio, smoothstep(-0.15, 0.28, h));
-        c = mix(c, arriba, smoothstep(0.24, 0.85, h));
+        vec3 d = normalize(vDir);
+        float h = d.y;
+        vec3 c = mix(abajo, medio, smoothstep(-0.12, 0.26, h));
+        c = mix(c, arriba, smoothstep(0.22, 0.8, h));
+        // Banda cálida justo sobre el horizonte.
+        float horizonte = exp(-abs(h - 0.02) * 16.0);
+        c += vec3(1.0, 0.42, 0.28) * horizonte * 0.28;
+        // Resplandor del sol poniente y disco.
+        float s = max(dot(d, solDir), 0.0);
+        c += solColor * (pow(s, 14.0) * 0.42 + pow(s, 220.0) * 0.9);
+        c += vec3(1.0, 0.9, 0.72) * smoothstep(0.9975, 0.9992, s) * 1.4;
+        // Bandas tenues de vapor espacial.
+        c += vec3(0.35, 0.2, 0.55) * sin(h * 32.0 + d.x * 4.0) * 0.012;
+        // Dithering para evitar escalones en el degradado.
+        float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        c += (n - 0.5) * 0.012;
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
@@ -137,19 +153,19 @@ export function crearEscena() {
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      opacity: 0.5,
+      opacity: 0.6,
       fog: false,
       toneMapped: false,
     })
   );
-  halo.scale.set(120, 120, 1);
+  halo.scale.set(132, 132, 1);
   planeta.add(halo);
   const anillos = new THREE.Mesh(
     new THREE.RingGeometry(47, 66, 64),
     new THREE.MeshBasicMaterial({
       color: 0xffc46b,
       transparent: true,
-      opacity: 0.34,
+      opacity: 0.42,
       side: THREE.DoubleSide,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -164,34 +180,46 @@ export function crearEscena() {
 
   // Silueta de ciudad lejana para llenar el horizonte de la arena.
   const ciudadLejana = new THREE.Group();
-  for (let i = 0; i < 26; i++) {
-    const alto = 8 + Math.random() * 42;
+  for (let i = 0; i < 28; i++) {
+    const alto = 8 + Math.random() * 44;
     const ancho = 5 + Math.random() * 12;
     const torre = new THREE.Mesh(
       new THREE.BoxGeometry(ancho, alto, ancho * 0.8),
       new THREE.MeshStandardMaterial({
-        color: 0x1b1034,
+        color: 0x241448,
         roughness: 0.85,
         metalness: 0.2,
-        emissive: 0x140827,
-        emissiveIntensity: 0.5,
+        emissive: 0x2a1248,
+        emissiveIntensity: 0.65,
       })
     );
     torre.position.set(-90 + Math.random() * 180, -20 + alto / 2, -105 - Math.random() * 70);
     ciudadLejana.add(torre);
 
+    const alturaVentana = torre.position.y + alto * 0.22;
+    const ventana = new THREE.Mesh(
+      new THREE.PlaneGeometry(ancho * 0.62, 1.4),
+      new THREE.MeshBasicMaterial({
+        color: i % 2 ? 0x69f5ff : 0xffb070,
+        transparent: true,
+        opacity: 0.62,
+        toneMapped: false,
+      })
+    );
+    ventana.position.set(torre.position.x, alturaVentana, torre.position.z + ancho * 0.42);
+    ciudadLejana.add(ventana);
     if (i % 3 === 0) {
-      const ventana = new THREE.Mesh(
-        new THREE.PlaneGeometry(ancho * 0.55, 1.2),
+      const remate = new THREE.Mesh(
+        new THREE.PlaneGeometry(ancho * 1.02, 0.5),
         new THREE.MeshBasicMaterial({
-          color: i % 2 ? 0x69f5ff : 0xff9b6a,
+          color: i % 2 ? 0xff6fae : 0x8ffcff,
           transparent: true,
-          opacity: 0.55,
+          opacity: 0.8,
           toneMapped: false,
         })
       );
-      ventana.position.set(torre.position.x, torre.position.y + alto * 0.22, torre.position.z + ancho * 0.42);
-      ciudadLejana.add(ventana);
+      remate.position.set(torre.position.x, torre.position.y + alto / 2, torre.position.z + ancho * 0.41);
+      ciudadLejana.add(remate);
     }
   }
   grupoArena.add(ciudadLejana);
@@ -202,7 +230,7 @@ export function crearEscena() {
     new THREE.MeshBasicMaterial({
       map: texturaSuelo(),
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.8,
       depthWrite: false,
       toneMapped: false,
       fog: true,
@@ -213,10 +241,10 @@ export function crearEscena() {
   grupoArena.add(suelo);
 
   // --- Luces -------------------------------------------------------------
-  const cieloLuz = new THREE.HemisphereLight(0xffd8b8, 0x2a1040, 1.0);
+  const cieloLuz = new THREE.HemisphereLight(0xffd8c0, 0x2e1450, 1.3);
   grupoArena.add(cieloLuz);
 
-  const sol = new THREE.DirectionalLight(0xffc48a, 2.5);
+  const sol = new THREE.DirectionalLight(0xffc48a, 3.1);
   sol.position.set(28, 42, 18);
   sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048);
@@ -229,51 +257,69 @@ export function crearEscena() {
   grupoArena.add(sol, sol.target);
   sol.target.position.set(0, 2, -8);
 
-  const relleno = new THREE.DirectionalLight(0x58d8ff, 1.15);
+  const relleno = new THREE.DirectionalLight(0x62d8ff, 1.5);
   relleno.position.set(-34, 18, -46);
   grupoArena.add(relleno);
 
-  const rim = new THREE.DirectionalLight(0xff5fa2, 0.8);
+  const rim = new THREE.DirectionalLight(0xff6fb0, 1.05);
   rim.position.set(34, 12, 34);
   grupoArena.add(rim);
 
-  const contraluz = new THREE.PointLight(0xff9b5a, 34, 55, 1.7);
+  const contraluz = new THREE.PointLight(0xff9b5a, 42, 58, 1.7);
   contraluz.position.set(0, 12, 2);
   grupoArena.add(contraluz);
 
-  const luzCian = new THREE.PointLight(0x4de8ff, 40, 60, 1.8);
+  const luzCian = new THREE.PointLight(0x4de8ff, 46, 62, 1.8);
   luzCian.position.set(-13, 9, -15);
   grupoArena.add(luzCian);
+
+  const luzRosa = new THREE.PointLight(0xff6fae, 26, 48, 1.8);
+  luzRosa.position.set(12, 6, 10);
+  grupoArena.add(luzRosa);
 
   // --- Materiales de la arena -------------------------------------------
   const matTapa = new THREE.MeshStandardMaterial({
     map: texturaTapa(),
-    roughness: 0.84,
+    roughness: 0.74,
     metalness: 0.08,
-    color: 0xffe1b0,
+    color: 0xfff0d2,
+    emissive: 0x3a1c0a,
+    emissiveIntensity: 0.16,
   });
   const matLado = new THREE.MeshStandardMaterial({
     map: texturaPlataformaLado(),
-    roughness: 0.66,
-    metalness: 0.24,
+    roughness: 0.6,
+    metalness: 0.26,
+    emissive: 0x2a1420,
+    emissiveIntensity: 0.22,
   });
   const matMuro = new THREE.MeshStandardMaterial({
     map: texturaMuro(),
-    roughness: 0.55,
-    metalness: 0.36,
-    emissive: 0x0c2634,
-    emissiveIntensity: 0.45,
+    roughness: 0.52,
+    metalness: 0.38,
+    emissive: 0x123a4a,
+    emissiveIntensity: 0.42,
   });
 
   const neonCian = new THREE.MeshBasicMaterial({ color: 0x8ffcff, toneMapped: false });
   const neonNaranja = new THREE.MeshBasicMaterial({ color: 0xffb347, toneMapped: false });
   const neonRosa = new THREE.MeshBasicMaterial({ color: 0xff6fae, toneMapped: false });
+  const neonHaloCian = new THREE.MeshBasicMaterial({
+    color: 0x8ffcff,
+    transparent: true,
+    opacity: 0.16,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
   const bordesMat = new THREE.LineBasicMaterial({
     color: 0xfff0c4,
     transparent: true,
-    opacity: 0.7,
+    opacity: 0.78,
     toneMapped: false,
   });
+  const texGlowCian = texturaGlow('rgba(180,248,255,0.95)', 'rgba(60,200,255,0)');
+  const texGlowCalido = texturaGlow('rgba(255,226,170,1)', 'rgba(255,120,40,0)');
 
   function cinta(ancho, alto, fondo, material, x, y, z) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(ancho, alto, fondo), material);
@@ -282,6 +328,25 @@ export function crearEscena() {
     return m;
   }
 
+  function glowSprite(textura, color, escala, x, y, z, opacidad = 0.6) {
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: textura,
+        color,
+        transparent: true,
+        opacity: opacidad,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      })
+    );
+    sprite.position.set(x, y, z);
+    sprite.scale.set(escala, escala, 1);
+    grupoArena.add(sprite);
+    return sprite;
+  }
+
+  const balizasCamino = [];
   for (const caja of CAJAS) {
     const ancho = caja.max[0] - caja.min[0];
     const alto = caja.max[1] - caja.min[1];
@@ -305,19 +370,43 @@ export function crearEscena() {
     grupoArena.add(bordes);
 
     if (esPlataforma) {
-      const y = caja.max[1] + 0.025;
-      cinta(ancho + 0.12, 0.07, 0.1, neonCian, cx, y, caja.min[2] - 0.04);
-      cinta(ancho + 0.12, 0.07, 0.1, neonNaranja, cx, y, caja.max[2] + 0.04);
-      cinta(0.1, 0.07, fondo + 0.12, neonNaranja, caja.min[0] - 0.04, y, cz);
-      cinta(0.1, 0.07, fondo + 0.12, neonCian, caja.max[0] + 0.04, y, cz);
+      const y = caja.max[1] + 0.035;
+      // Marco de neón en el borde superior: cada plataforma se lee al instante.
+      cinta(ancho + 0.14, 0.075, 0.12, neonCian, cx, y, caja.min[2] - 0.05);
+      cinta(ancho + 0.14, 0.075, 0.12, neonNaranja, cx, y, caja.max[2] + 0.05);
+      cinta(0.12, 0.075, fondo + 0.14, neonNaranja, caja.min[0] - 0.05, y, cz);
+      cinta(0.12, 0.075, fondo + 0.14, neonCian, caja.max[0] + 0.05, y, cz);
+      // Halo suave sobre el borde.
+      cinta(ancho + 0.3, 0.02, 0.34, neonHaloCian, cx, y + 0.05, caja.max[2] + 0.05);
+      cinta(0.34, 0.02, fondo + 0.3, neonHaloCian, cx - ancho / 2 - 0.05, y + 0.05, cz);
 
       // Luz bajo la plataforma: refuerza que flota.
-      const bajo = cinta(ancho * 0.72, 0.05, 0.06, neonRosa, cx, caja.min[1] - 0.03, cz);
-      bajo.material = neonRosa;
+      cinta(ancho * 0.78, 0.06, 0.08, neonRosa, cx, caja.min[1] - 0.04, caja.min[2] + 0.2);
+      cinta(ancho * 0.78, 0.06, 0.08, neonCian, cx, caja.min[1] - 0.04, caja.max[2] - 0.2);
+      // Costillas laterales.
+      for (const lado of [-1, 1]) {
+        cinta(0.09, alto * 0.72, 0.1, neonNaranja, cx + lado * (ancho / 2 + 0.045), cy, caja.min[2] + 0.35);
+        cinta(0.09, alto * 0.72, 0.1, neonNaranja, cx + lado * (ancho / 2 + 0.045), cy, caja.max[2] - 0.35);
+      }
+
+      // Balizas flotantes en las esquinas de la plataforma.
+      for (const [sx, sz] of [[-1, -1], [1, 1]]) {
+        const baliza = glowSprite(
+          texGlowCian,
+          0x8ffcff,
+          1.5,
+          cx + sx * (ancho / 2 - 0.1),
+          caja.max[1] + 0.55,
+          cz + sz * (fondo / 2 - 0.1),
+          0.55
+        );
+        balizasCamino.push({ sprite: baliza, baseY: baliza.position.y, fase: Math.random() * 6.28 });
+      }
     } else {
       // Franjas verticales en los muros.
       for (let y = caja.min[1] + 2; y < caja.max[1]; y += 3.1) {
-        cinta(0.09, 1.4, 0.09, neonNaranja, caja.max[0] + 0.03, y, cz + fondo * 0.28);
+        cinta(0.09, 1.4, 0.09, neonNaranja, caja.max[0] + 0.04, y, cz + fondo * 0.28);
+        cinta(0.09, 0.5, 0.09, neonCian, caja.max[0] + 0.04, y + 0.9, cz - fondo * 0.3);
       }
     }
   }
@@ -339,23 +428,23 @@ export function crearEscena() {
     return malla;
   }
 
-  const letreroPrincipal = letrero('VATIO', 'ESTACIÓN RELÁMPAGO', 0, 10.5, -31, 15, 3.75, '#8ffcff');
-  letrero('ARENA 01', 'DUELOS DE CORRIENTE', 20, 6.8, -18, 9, 2.25, '#ffb347').rotation.y = -0.55;
+  const letreroPrincipal = letrero('VATIO', 'ESTACIÓN RELÁMPAGO', 0, 11.2, -31, 16, 4, '#8ffcff');
+  letrero('ARENA 01', 'DUELOS DE CORRIENTE', 20, 7.4, -18, 9.6, 2.4, '#ffb347').rotation.y = -0.55;
 
   const anillosHolo = [];
   for (let i = 0; i < 3; i++) {
     const anillo = new THREE.Mesh(
-      new THREE.TorusGeometry(6.4 + i * 1.6, 0.045, 6, 56),
+      new THREE.TorusGeometry(6.4 + i * 1.6, 0.055, 6, 64),
       new THREE.MeshBasicMaterial({
         color: [0x8ffcff, 0xffb347, 0xff6fae][i],
         transparent: true,
-        opacity: 0.42 - i * 0.07,
+        opacity: 0.5 - i * 0.08,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         toneMapped: false,
       })
     );
-    anillo.position.set(0, 8.5 + i * 1.1, -30);
+    anillo.position.set(0, 8.9 + i * 1.15, -30);
     anillo.rotation.set(Math.PI / 2 + i * 0.18, 0, i * 0.4);
     grupoArena.add(anillo);
     anillosHolo.push(anillo);
@@ -366,13 +455,14 @@ export function crearEscena() {
   for (const [x, z, color] of [
     [-15, -14, 0x5be8ff],
     [15, -10, 0xff9b5a],
+    [0, 6, 0xff6fae],
   ]) {
     const haz = new THREE.Mesh(
-      new THREE.ConeGeometry(5.4, 34, 18, 1, true),
+      new THREE.ConeGeometry(5.8, 36, 18, 1, true),
       new THREE.MeshBasicMaterial({
         color,
         transparent: true,
-        opacity: 0.055,
+        opacity: 0.07,
         side: THREE.DoubleSide,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
@@ -383,6 +473,27 @@ export function crearEscena() {
     grupoArena.add(haz);
     haces.push(haz);
   }
+
+  // --- Balizas de ruta: migas de luz entre plataformas --------------------
+  const ruta = [
+    [0, 3.4, 8.8], [0, 5.0, -1.4], [-5.1, 4.4, -12], [-5.1, 6.2, -19], [0, 4.6, -24.6], [0, 10.6, -33.4],
+  ];
+  const migasRuta = ruta.map(([x, y, z], i) => {
+    const malla = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.16, 0),
+      new THREE.MeshBasicMaterial({
+        color: i % 2 ? 0xffb347 : 0x8ffcff,
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      })
+    );
+    malla.position.set(x, y, z);
+    grupoArena.add(malla);
+    return { malla, baseY: y, fase: i * 1.3 };
+  });
 
   // --- Zona de recarga ---------------------------------------------------
   const pad = new THREE.Mesh(
@@ -403,7 +514,7 @@ export function crearEscena() {
     new THREE.MeshBasicMaterial({
       color: 0x6ff9ff,
       transparent: true,
-      opacity: 0.09,
+      opacity: 0.11,
       side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
@@ -414,14 +525,35 @@ export function crearEscena() {
   grupoArena.add(columna);
 
   const anillo = new THREE.Mesh(
-    new THREE.TorusGeometry(1.35, 0.07, 6, 30),
+    new THREE.TorusGeometry(1.35, 0.075, 6, 32),
     new THREE.MeshBasicMaterial({ color: 0xd8ffff, toneMapped: false })
   );
   anillo.rotation.x = -Math.PI / 2;
   anillo.position.set(0, ZONA.min[1] + 0.45, (ZONA.min[2] + ZONA.max[2]) / 2);
   grupoArena.add(anillo);
 
-  const luzZona = new THREE.PointLight(0x29e6ff, 45, 24, 1.8);
+  // Portal vertical de la meta: un aro gigante que señala la recarga desde lejos.
+  const portal = new THREE.Mesh(
+    new THREE.TorusGeometry(2.5, 0.07, 8, 48),
+    new THREE.MeshBasicMaterial({
+      color: 0x8ffcff,
+      transparent: true,
+      opacity: 0.75,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    })
+  );
+  portal.position.set(0, ZONA.min[1] + 0.4, ZONA.min[2] - 0.2);
+  portal.rotation.y = 0;
+  grupoArena.add(portal);
+  for (const lado of [-1, 1]) {
+    const pilar = cinta(0.16, 6.4, 0.16, neonCian, lado * 2.5, ZONA.min[1] + 2.8, ZONA.min[2] - 0.2);
+    pilar.material = neonCian;
+    glowSprite(texGlowCian, 0x8ffcff, 4.2, lado * 2.5, ZONA.min[1] + 6.1, ZONA.min[2] - 0.2, 0.6);
+  }
+
+  const luzZona = new THREE.PointLight(0x29e6ff, 45, 26, 1.8);
   luzZona.position.set(0, ZONA.min[1] + 1.4, (ZONA.min[2] + ZONA.max[2]) / 2);
   grupoArena.add(luzZona);
 
@@ -451,21 +583,37 @@ export function crearEscena() {
   // --- Figura de la pantalla de título ----------------------------------
   const vitrina = new THREE.Group();
   const pedestal = new THREE.Mesh(
-    new THREE.CylinderGeometry(2.1, 2.45, 0.5, 28),
+    new THREE.CylinderGeometry(2.1, 2.55, 0.55, 32),
     new THREE.MeshStandardMaterial({
-      color: 0x2b2340,
-      roughness: 0.5,
-      metalness: 0.55,
-      emissive: 0x190f2a,
-      emissiveIntensity: 0.6,
+      color: 0x2c2448,
+      roughness: 0.42,
+      metalness: 0.6,
+      emissive: 0x1c1032,
+      emissiveIntensity: 0.7,
     })
   );
-  pedestal.position.set(0, 0.25, 0);
+  pedestal.position.set(0, 0.28, 0);
+  pedestal.castShadow = true;
   pedestal.receiveShadow = true;
   vitrina.add(pedestal);
 
+  const pedestalAro = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.62, 2.7, 0.12, 32, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0x8ffcff,
+      transparent: true,
+      opacity: 0.7,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    })
+  );
+  pedestalAro.position.set(0, 0.5, 0);
+  vitrina.add(pedestalAro);
+
   const aroTitulo = new THREE.Mesh(
-    new THREE.TorusGeometry(2.6, 0.06, 8, 48),
+    new THREE.TorusGeometry(2.6, 0.06, 8, 56),
     new THREE.MeshBasicMaterial({
       color: 0x8ffcff,
       transparent: true,
@@ -476,8 +624,39 @@ export function crearEscena() {
     })
   );
   aroTitulo.rotation.x = -Math.PI / 2;
-  aroTitulo.position.set(0, 0.56, 0);
+  aroTitulo.position.set(0, 0.62, 0);
   vitrina.add(aroTitulo);
+
+  const aroTitulo2 = new THREE.Mesh(
+    new THREE.TorusGeometry(1.65, 0.035, 6, 48),
+    new THREE.MeshBasicMaterial({
+      color: 0xffb347,
+      transparent: true,
+      opacity: 0.6,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    })
+  );
+  aroTitulo2.rotation.x = -Math.PI / 2;
+  aroTitulo2.position.set(0, 0.7, 0);
+  vitrina.add(aroTitulo2);
+
+  // Haz vertical que escolta al operativo en la vitrina.
+  const hazVitrina = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.2, 2.3, 7.6, 22, 1, true),
+    new THREE.MeshBasicMaterial({
+      color: 0x7defff,
+      transparent: true,
+      opacity: 0.065,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    })
+  );
+  hazVitrina.position.set(0, 4.2, 0);
+  vitrina.add(hazVitrina);
 
   const aspectoInicial = {
     color: 0x2ec4d6,
@@ -489,10 +668,10 @@ export function crearEscena() {
   let aspectoActual = { ...aspectoInicial };
 
   const heroe = new THREE.Group();
-  heroe.position.set(0, 0.52, 0);
-  heroe.rotation.y = -0.35;
+  heroe.position.set(0, 0.55, 0);
+  heroe.rotation.y = -0.3;
   vitrina.add(heroe);
-  rellenarPersonaje(heroe, 1.8, {
+  rellenarPersonaje(heroe, 1.9, {
     ...aspectoInicial,
     arma: true,
     nombre: 'Chispa',
@@ -524,7 +703,7 @@ export function crearEscena() {
       patron: opciones.patron ?? camo?.patron ?? 'liso',
       clase: opciones.clase ?? aspectoActual.clase ?? 'asalto',
     };
-    rellenarPersonaje(heroe, 1.8, {
+    rellenarPersonaje(heroe, 1.9, {
       ...aspectoActual,
       arma: true,
       nombre: 'Chispa',
@@ -539,29 +718,34 @@ export function crearEscena() {
     return { ...aspectoActual };
   }
 
-  const letreroTitulo = letrero('CHISPA', 'ESTACIÓN RELÁMPAGO', 0, 6.7, 0.2, 8.2, 2.05, '#8ffcff');
+  const letreroTitulo = letrero('CHISPA', 'OPERATIVO DE LA ESTACIÓN', 0, 6.2, 0.2, 6.8, 1.7, '#8ffcff');
   letreroTitulo.rotation.y = 0;
   vitrina.add(letreroTitulo);
 
-  const focoTitulo = new THREE.SpotLight(0xffd8a8, 82, 30, 0.55, 0.45, 1.4);
-  focoTitulo.position.set(0, 13, 1.8);
+  const focoTitulo = new THREE.SpotLight(0xffe0b8, 110, 32, 0.6, 0.5, 1.4);
+  focoTitulo.position.set(0, 14, 2.2);
   focoTitulo.target = heroe;
   vitrina.add(focoTitulo);
 
-  const luzVitrina = new THREE.PointLight(0xfff0d0, 16, 18, 1.5);
-  luzVitrina.position.set(0, 4.2, 5.5);
+  const luzVitrina = new THREE.PointLight(0xfff0d0, 24, 20, 1.5);
+  luzVitrina.position.set(0, 4.4, 5.5);
   vitrina.add(luzVitrina);
 
-  const rimVitrina = new THREE.PointLight(0x58e8ff, 22, 16, 1.6);
-  rimVitrina.position.set(-3.6, 4.6, -2.4);
+  const rimVitrina = new THREE.PointLight(0x58e8ff, 32, 18, 1.6);
+  rimVitrina.position.set(-3.8, 4.8, -2.6);
   vitrina.add(rimVitrina);
+
+  const rimVitrina2 = new THREE.PointLight(0xff6fae, 24, 18, 1.6);
+  rimVitrina2.position.set(3.8, 3.2, -1.6);
+  vitrina.add(rimVitrina2);
+
   vitrina.position.set(2.2, 0, 12.5);
   vitrina.visible = true;
   grupoArena.add(vitrina);
 
   // --- Motas de energía flotando ----------------------------------------
   const motasPos = [];
-  for (let i = 0; i < 180; i++) {
+  for (let i = 0; i < 220; i++) {
     motasPos.push(
       -28 + Math.random() * 56,
       -2 + Math.random() * 22,
@@ -574,9 +758,9 @@ export function crearEscena() {
     geoMotas,
     new THREE.PointsMaterial({
       color: 0xffd08a,
-      size: 0.19,
+      size: 0.21,
       transparent: true,
-      opacity: 0.5,
+      opacity: 0.62,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       toneMapped: false,
@@ -588,16 +772,16 @@ export function crearEscena() {
   const cristales = [];
   const geoCristal = new THREE.OctahedronGeometry(0.5, 0);
   const coloresCristal = [0x8ffcff, 0xff6fae, 0xffd166, 0x9b8cff];
-  for (let i = 0; i < 22; i++) {
+  for (let i = 0; i < 26; i++) {
     const color = coloresCristal[i % coloresCristal.length];
     const mat = new THREE.MeshStandardMaterial({
       color,
       emissive: color,
-      emissiveIntensity: 0.42,
+      emissiveIntensity: 0.8,
       roughness: 0.24,
       metalness: 0.55,
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.9,
     });
     const malla = new THREE.Mesh(geoCristal, mat);
     const ang = Math.random() * Math.PI * 2;
@@ -622,25 +806,29 @@ export function crearEscena() {
     ciudad.grupo.visible = esCiudad;
 
     if (esCiudad) {
-      escena.background.setHex(0x0a0c17);
-      escena.fog.color.setHex(0x1b2032);
-      escena.fog.near = 55;
-      escena.fog.far = 235;
-      cieloMat.uniforms.arriba.value.setHex(0x04060f);
-      cieloMat.uniforms.medio.value.setHex(0x222a48);
-      cieloMat.uniforms.abajo.value.setHex(0xc07048);
+      escena.background.setHex(0x0b1226);
+      escena.fog.color.setHex(0x243254);
+      escena.fog.near = 58;
+      escena.fog.far = 250;
+      cieloMat.uniforms.arriba.value.setHex(0x070b22);
+      cieloMat.uniforms.medio.value.setHex(0x2a3a6e);
+      cieloMat.uniforms.abajo.value.setHex(0xe08a5a);
+      cieloMat.uniforms.solDir.value.set(-0.35, 0.08, -0.93).normalize();
+      cieloMat.uniforms.solColor.value.setHex(0xffb070);
       return;
     }
 
-    escena.background.setHex(lucesBajasActivo ? 0x08040f : 0x130726);
-    escena.fog.color.setHex(lucesBajasActivo ? 0x120720 : 0x2c1248);
+    escena.background.setHex(lucesBajasActivo ? 0x0b0618 : 0x130a2a);
+    escena.fog.color.setHex(lucesBajasActivo ? 0x181030 : 0x321a58);
     escena.fog.near = 70;
     escena.fog.far = 240;
-    cieloMat.uniforms.arriba.value.setHex(lucesBajasActivo ? 0x03020a : 0x0b0620);
-    cieloMat.uniforms.medio.value.setHex(lucesBajasActivo ? 0x180a2a : 0x54205f);
-    cieloMat.uniforms.abajo.value.setHex(lucesBajasActivo ? 0x3a1430 : 0xff7c58);
+    cieloMat.uniforms.arriba.value.setHex(lucesBajasActivo ? 0x05030f : 0x090a26);
+    cieloMat.uniforms.medio.value.setHex(lucesBajasActivo ? 0x231040 : 0x4b2472);
+    cieloMat.uniforms.abajo.value.setHex(lucesBajasActivo ? 0x4a1c3a : 0xff8a5c);
+    cieloMat.uniforms.solDir.value.set(0.42, 0.06, -0.9).normalize();
+    cieloMat.uniforms.solColor.value.setHex(lucesBajasActivo ? 0xff6fae : 0xffd08a);
     ciudadLejana.visible = !lucesBajasActivo;
-    suelo.material.opacity = lucesBajasActivo ? 0.3 : 0.72;
+    suelo.material.opacity = lucesBajasActivo ? 0.34 : 0.8;
   }
 
   function ponerEntorno(nuevo) {
@@ -650,7 +838,7 @@ export function crearEscena() {
     aplicarEntorno();
   }
 
-  function actualizar(dt, { vitrinaVisible = false, enMenu = false, entorno = 'arena' } = {}) {
+  function actualizar(dt, { vitrinaVisible = false, vitrinaEnMenu = false, enMenu = false, entorno = 'arena' } = {}) {
     ponerEntorno(entorno);
     t += dt;
 
@@ -660,48 +848,70 @@ export function crearEscena() {
 
     letreroPrincipal.visible = !enMenu;
     const pulso = 0.5 + 0.5 * Math.sin(t * 2.4);
-    luzZona.intensity = 16 + pulso * 9;
-    pad.material.emissiveIntensity = 1.0 + pulso * 0.45;
+    luzZona.intensity = 22 + pulso * 12;
+    pad.material.emissiveIntensity = 1.1 + pulso * 0.45;
     anillo.rotation.z = t * 0.7;
-    columna.material.opacity = 0.05 + pulso * 0.035;
-    for (const d of discos) d.material.opacity = 0.16 + pulso * 0.14;
+    portal.scale.setScalar(1 + pulso * 0.03);
+    portal.material.opacity = 0.55 + pulso * 0.25;
+    columna.material.opacity = 0.07 + pulso * 0.04;
+    for (const d of discos) d.material.opacity = 0.18 + pulso * 0.16;
     for (let i = 0; i < anillosHolo.length; i++) {
       anillosHolo[i].rotation.z = t * (0.12 + i * 0.05);
       anillosHolo[i].rotation.y = Math.sin(t * 0.3 + i) * 0.2;
+      anillosHolo[i].material.opacity = 0.42 + Math.sin(t * 1.8 + i) * 0.1;
     }
     planeta.rotation.y = t * 0.012;
     anillos.rotation.z = 0.34 + t * 0.018;
+    halo.material.opacity = 0.5 + Math.sin(t * 0.9) * 0.08;
     motas.rotation.y = t * 0.012;
     for (const c of cristales) {
       c.malla.rotation.y += dt * c.giro;
       c.malla.rotation.z += dt * c.giro * 0.5;
       c.malla.position.y = c.baseY + Math.sin(t * 0.5 + c.fase) * 0.55;
     }
+    for (const b of balizasCamino) {
+      b.sprite.position.y = b.baseY + Math.sin(t * 1.8 + b.fase) * 0.12;
+      b.sprite.material.opacity = 0.4 + 0.25 * Math.sin(t * 2.6 + b.fase);
+    }
+    for (const m of migasRuta) {
+      m.malla.position.y = m.baseY + Math.sin(t * 1.6 + m.fase) * 0.22;
+      m.malla.rotation.y = t * 1.1 + m.fase;
+      m.malla.material.opacity = 0.55 + 0.35 * Math.sin(t * 2.4 + m.fase);
+    }
     for (let i = 0; i < haces.length; i++) {
       haces[i].rotation.y = t * (0.16 + i * 0.07);
-      haces[i].material.opacity = 0.028 + pulso * 0.014;
+      haces[i].material.opacity = 0.04 + pulso * 0.025;
     }
     vitrina.visible = vitrinaVisible;
     if (vitrinaVisible) {
+      letreroTitulo.visible = !vitrinaEnMenu;
       animarPersonaje(heroe, dt, 0);
       aroTitulo.rotation.z = t * 0.35;
-      aroTitulo.material.opacity = 0.38 + pulso * 0.16;
+      aroTitulo2.rotation.z = -t * 0.5;
+      aroTitulo.material.opacity = 0.55 + pulso * 0.25;
+      haxPulse(pulso);
     }
+  }
+
+  function haxPulse(pulso) {
+    hazVitrina.material.opacity = 0.05 + pulso * 0.04;
+    pedestalAro.material.opacity = 0.5 + pulso * 0.3;
   }
 
   // La final se juega con las luces bajas: más contraste, neón intacto.
   function ponerLucesBajas(activo) {
     lucesBajasActivo = activo;
-    cieloLuz.intensity = activo ? 0.42 : 1.0;
-    sol.intensity = activo ? 0.8 : 2.5;
-    relleno.intensity = activo ? 0.4 : 1.15;
-    rim.intensity = activo ? 0.5 : 0.8;
-    contraluz.intensity = activo ? 16 : 34;
-    luzCian.intensity = activo ? 22 : 40;
+    cieloLuz.intensity = activo ? 0.7 : 1.3;
+    sol.intensity = activo ? 1.7 : 3.1;
+    relleno.intensity = activo ? 0.75 : 1.5;
+    rim.intensity = activo ? 0.7 : 1.05;
+    contraluz.intensity = activo ? 22 : 42;
+    luzCian.intensity = activo ? 28 : 46;
+    luzRosa.intensity = activo ? 14 : 26;
     if (entornoActivo === 'arena') aplicarEntorno();
   }
 
   aplicarEntorno();
 
-  return { escena, camara, actualizar, ponerLucesBajas, ponerEntorno, avatarJugador, aplicarAspecto };
+  return { escena, camara, actualizar, ponerLucesBajas, ponerEntorno, avatarJugador, aplicarAspecto, vitrina };
 }
