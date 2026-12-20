@@ -142,6 +142,18 @@ export function crearAudio() {
     ruido(0.28, 'bandpass', 320, 1400, 0.11);
   }
 
+  function recarga(tonoBase = 1) {
+    // Clic metálico del cargador al entrar/salir y pequeño golpe mecánico.
+    ruido(0.09, 'bandpass', 1900 * tonoBase, 520 * tonoBase, 0.2);
+    tono(520 * tonoBase, 0.07, 0.045, 'square');
+    tono(180 * tonoBase, 0.12, 0.045, 'triangle');
+  }
+
+  function cambioArma() {
+    ruido(0.12, 'bandpass', 900, 2400, 0.15);
+    tono(310, 0.08, 0.03, 'square');
+  }
+
   function sonarVozRadio(duracion = 2) {
     const c = crearContexto();
     if (!c || c.state !== 'running' || !desbloqueado) return false;
@@ -359,6 +371,8 @@ export function crearAudio() {
     disparo,
     deslizarse,
     pared,
+    recarga,
+    cambioArma,
     entrada,
     musicaMenu,
     desbloquear,

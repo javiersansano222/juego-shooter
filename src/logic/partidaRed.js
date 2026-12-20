@@ -2,6 +2,7 @@
 // Lógica pura (sin three, sin DOM, sin red) para que el anfitrión y las
 // pruebas de node ejecuten exactamente las mismas reglas.
 import { ARMAS, crearProyectil, avanzarProyectiles } from './proyectiles.js';
+import { resolverArmaRed } from './arsenal.js';
 import { APARICIONES_RED } from '../mundo/ciudad.js';
 import {
   armaConClase,
@@ -169,16 +170,25 @@ export function registrarDisparoRed(partida, id, disparo, ahora = Date.now()) {
   if (!validado.ok) return validado;
   const jugador = partida.jugadores[String(id)];
   jugador.disparoEn = ahora;
+  // Los clientes nuevos indican qué arma de su dotación usan; si el tiro no
+  // trae arma (clientes viejos) se conserva el fusil de la clase. La cadencia
+  // validada arriba sigue siendo la del fusil de clase, así que las armas
+  // primarias comparten cadencia y las secundarias (más lentas) nunca se
+  // rechazan por disparar demasiado rápido.
+  const armaBala = disparo?.armaId
+    ? resolverArmaRed(jugador.clase, disparo.armaId)
+    : { ...armaConClase(jugador.clase, ARMAS.rifle), id: 'vk7' };
   const bala = crearProyectil(
     validado.origen.x,
     validado.origen.y,
     validado.origen.z,
     validado.dir,
-    armaConClase(jugador.clase, ARMAS.rifle),
+    armaBala,
     jugador.id
   );
   bala.id = partida.siguienteBala++;
   bala.nacida = ahora;
+  bala.armaId = armaBala.id;
   partida.proyectiles.push(bala);
   partida.actualizado = ahora;
   return { ok: true, bala };

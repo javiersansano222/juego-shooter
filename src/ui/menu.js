@@ -11,12 +11,19 @@ import {
   obtenerClase,
 } from '../logic/progresion.js';
 import { fondoCamuflaje, inyectarTokens } from './estilo.js';
+import { armasDeClase } from '../logic/arsenal.js';
 
 const RASGO_CLASE = {
   asalto: 'EQUILIBRIO',
   pesada: '+20% AGUANTE',
   explorador: '+12% VELOCIDAD',
 };
+
+function armasDeClaseTexto(claseId) {
+  return Object.values(armasDeClase(claseId))
+    .map((a) => a.nombre.toUpperCase())
+    .join(' + ');
+}
 
 export function crearMenu(acciones = {}) {
   inyectarTokens();
@@ -196,6 +203,9 @@ export function crearMenu(acciones = {}) {
     .clase-vida { font-size: 9px; letter-spacing: 0.06em; color: #8fb0dc; }
     .clase-rasgo { font-size: 8px; letter-spacing: 0.08em; color: #60769f; text-transform: uppercase; }
     .menu-clase.activa .clase-rasgo { color: var(--v-ambar); }
+    .clase-armas { margin-top: 2px; padding-top: 4px; border-top: 1px solid rgba(125, 239, 255, 0.12);
+                   font-size: 7.5px; line-height: 1.4; letter-spacing: 0.04em; color: #7d97c2; text-transform: uppercase; }
+    .menu-clase.activa .clase-armas { color: #e6d3a8; border-top-color: rgba(255, 209, 102, 0.24); }
 
     .perfil-camos-fila { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
     .menu-camuflaje { position: relative; display: flex; flex-direction: column; align-items: stretch; padding: 0;
@@ -381,6 +391,7 @@ export function crearMenu(acciones = {}) {
                 `<span class="clase-nombre">${c.nombre.toUpperCase()}</span>` +
                 `<span class="clase-vida">${c.vida} VIDA</span>` +
                 `<span class="clase-rasgo">${RASGO_CLASE[c.id] ?? c.resumen}</span>` +
+                `<span class="clase-armas">${armasDeClaseTexto(c.id)}</span>` +
                 `</button>`
             ).join('')}
           </div>
@@ -585,7 +596,8 @@ export function crearMenu(acciones = {}) {
         const activa = id === claseId;
         boton.classList.toggle('activa', activa);
         boton.setAttribute('aria-pressed', activa ? 'true' : 'false');
-        boton.title = `${datos.descripcion} (${datos.resumen})`;
+        const armas = armasDeClase(id);
+        boton.title = `${datos.descripcion} (${datos.resumen}) — ${armas.primaria.nombre} + ${armas.secundaria.nombre}`;
       }
       for (const boton of botonesCamo) {
         const id = boton.dataset.camuflaje;
@@ -604,8 +616,10 @@ export function crearMenu(acciones = {}) {
           requisito.style.display = desbloqueado ? 'none' : '';
         }
       }
+      const armas = armasDeClase(claseId);
       perfilInfo.textContent =
-        `${clase.nombre.toUpperCase()} · ${clase.descripcion.trim()} — Camuflaje ${camo.nombre}: ${camo.descripcion}`;
+        `${clase.nombre.toUpperCase()} · ${clase.descripcion.trim()} — ${armas.primaria.nombre} (${armas.primaria.tipo}) + ` +
+        `${armas.secundaria.nombre} (${armas.secundaria.tipo}). Camuflaje ${camo.nombre}: ${camo.descripcion}`;
     },
     mostrarMultijugador() {
       mostrar('multijugador');

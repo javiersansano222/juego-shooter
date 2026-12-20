@@ -46,6 +46,17 @@ import {
 import { crearRankingLocal } from './red/rankingLocal.js';
 import { crearPerfilLocal } from './red/perfilLocal.js';
 import {
+  armaDeRanura,
+  cancelarRecargaMunicion,
+  dispararMunicion,
+  iniciarRecargaMunicion,
+  municionInicial,
+  otraRanura,
+  pasoRecargaMunicion,
+  progresoRecarga,
+  puedeDispararMunicion,
+} from './logic/arsenal.js';
+import {
   armaConClase,
   calcularNivel,
   danoRecibidoClase,
@@ -128,6 +139,9 @@ let apuntando = false;
 let emote = null;
 let emoteTiempo = 0;
 let enfriamientoDisparo = 0;
+// Arsenal del jugador: ranura activa y munición/recarga independiente por arma.
+let ranuraActiva = 'primaria';
+let municiones = { primaria: null, secundaria: null };
 let ojoSuave = 1.52;
 let estabaDeslizando = false;
 let estabaEnPared = false;
@@ -172,13 +186,80 @@ function claseJugador() {
   return perfil?.clase ?? 'asalto';
 }
 
-function armaJugador() {
-  return armaConClase(claseJugador(), ARMAS.rifle);
+function armaJugador(ranura = ranuraActiva) {
+  return armaDeRanura(claseJugador(), ranura);
+}
+
+function municionJugador() {
+  return municiones[ranuraActiva];
+}
+
+function actualizarHudArma() {
+  const municion = municionJugador();
+  if (!municion) return;
+  const actual = armaJugador();
+  const otra = armaJugador(otraRanura(ranuraActiva));
+  hud.ponerArma({
+    nombre: actual.nombre,
+    tipo: actual.tipo,
+    ranura: ranuraActiva,
+    otra: otra.nombre,
+    acento: actual.acento,
+    municion,
+  });
+}
+
+function reiniciarMunicion() {
+  ranuraActiva = 'primaria';
+  const primaria = armaJugador('primaria');
+  const secundaria = armaJugador('secundaria');
+  municiones = {
+    primaria: municionInicial(primaria),
+    secundaria: municionInicial(secundaria),
+  };
+  arma.equipar(primaria.id, { acento: primaria.acento });
+  actualizarHudArma();
+}
+
+function recargarArma() {
+  const municion = municionJugador();
+  if (!municion || municion.recargando || municion.enCargador >= municion.capacidad) return false;
+  municiones[ranuraActiva] = iniciarRecargaMunicion(municion, armaJugador());
+  audio.recarga();
+  actualizarHudArma();
+  return true;
+}
+
+function cambiarArma(ranura = null) {
+  if (!municiones.primaria) return false;
+  const destino = ranura === 'primaria' || ranura === 'secundaria' ? ranura : otraRanura(ranuraActiva);
+  if (destino === ranuraActiva) return false;
+  municiones[ranuraActiva] = cancelarRecargaMunicion(municiones[ranuraActiva]);
+  ranuraActiva = destino;
+  const datos = armaJugador();
+  arma.equipar(datos.id, { acento: datos.acento });
+  enfriamientoDisparo = Math.max(enfriamientoDisparo, 0.32);
+  audio.cambioArma();
+  actualizarHudArma();
+  return true;
+}
+
+function pasoRecargaJugador(dt) {
+  const municion = municionJugador();
+  if (!municion?.recargando) return;
+  const resultado = pasoRecargaMunicion(municion, dt);
+  municiones[ranuraActiva] = resultado.municion;
+  if (resultado.completada) {
+    audio.recarga(1.4);
+    hud.ponerRecarga(false, 1);
+    actualizarHudArma();
+  }
 }
 
 function reiniciarJugador() {
   const vidaMax = vidaDeClase(claseJugador());
   jugador = { vida: vidaMax, vidaMax, invulnerable: 0 };
+  reiniciarMunicion();
   return jugador;
 }
 
@@ -270,7 +351,11 @@ window.addEventListener('keydown', (e) => {
   teclas.add(e.code);
   if (e.code === 'Space' && !e.repeat) saltarPendiente = true;
   if (e.code === 'KeyE' && !e.repeat && jugando) habilidadPendiente = true;
-  if (e.code === 'KeyR' && mision && mision.completa) cargarMision(indiceMision);
+  if (e.code === 'KeyR' && !e.repeat) {
+    if (mision && mision.completa) cargarMision(indiceMision);
+    else if (jugando) recargarArma();
+  }
+  if (e.code === 'KeyX' && !e.repeat && jugando) cambiarArma();
   if (e.code === 'Escape' && emote) terminarEmote();
   if (!e.repeat && EMOTES[e.code] && jugando) {
     e.preventDefault();
@@ -411,6 +496,13 @@ function impulsarDano(fuerza = 0.5) {
 function dispararJugador() {
   if (enfriamientoDisparo > 0) return;
   const armaClase = armaJugador();
+  const municion = municionJugador();
+  if (!puedeDispararMunicion(municion)) {
+    // Gatillo en vacío: si no se está recargando, arranca la recarga.
+    if (municion && !municion.recargando && municion.enCargador <= 0) recargarArma();
+    return;
+  }
+  municiones[ranuraActiva] = dispararMunicion(municion);
   enfriamientoDisparo = 1 / armaClase.cadencia;
   arma.disparar();
   impulsarDisparo();
@@ -428,6 +520,7 @@ function dispararJugador() {
   proyectiles.push(
     crearProyectil(estado.x + d.x * 0.6, ojo + d.y * 0.6, estado.z + d.z * 0.6, d, armaClase, 'jugador')
   );
+  actualizarHudArma();
 }
 
 // --- Pantallas, menú y sala --------------------------------------------
@@ -503,6 +596,7 @@ function renacerPropio(indice = 0) {
   vista.control.pitch = 0;
   jugador.vida = jugador.vidaMax;
   ojoSuave = 1.52;
+  reiniciarMunicion();
   hud.ponerVida(jugador.vida, jugador.vidaMax);
   hud.avisar('De vuelta al distrito', 900);
 }
@@ -799,6 +893,11 @@ function dispararJugadorRed() {
   if (propio && !propio.vivo) return;
 
   const armaRed = armaJugador();
+  const municion = municionJugador();
+  if (!puedeDispararMunicion(municion)) {
+    if (municion && !municion.recargando && municion.enCargador <= 0) recargarArma();
+    return;
+  }
   const d = direccionDesdeAngulos(vista.control.yaw, vista.control.pitch);
   const disp = armaRed.dispersion * (apuntando ? 0.22 : 1);
   d.x += (Math.random() - 0.5) * disp;
@@ -814,26 +913,33 @@ function dispararJugadorRed() {
     y: ojo + d.y * 0.6,
     z: estado.z + d.z * 0.6,
     dir: d,
+    armaId: armaRed.id,
   };
 
   if (sala.esAnfitrion) {
     const resultado = registrarDisparoRed(partidaRed, sala.id, disparo, Date.now());
     if (!resultado.ok) return;
+    municiones[ranuraActiva] = dispararMunicion(municion);
     enfriamientoDisparo = 1 / armaRed.cadencia;
     arma.disparar();
     impulsarDisparo();
     audio.disparo();
     agregarProyectilVisual(resultado.bala);
     sala.enviarTiro(resultado.bala);
+    actualizarHudArma();
     return;
   }
 
+  municiones[ranuraActiva] = dispararMunicion(municion);
   enfriamientoDisparo = 1 / armaRed.cadencia;
   arma.disparar();
   impulsarDisparo();
   audio.disparo();
-  proyectiles.push(crearProyectil(disparo.x, disparo.y, disparo.z, d, armaRed, sala.id));
+  const bala = crearProyectil(disparo.x, disparo.y, disparo.z, d, armaRed, sala.id);
+  bala.armaId = armaRed.id;
+  proyectiles.push(bala);
   sala.enviarDisparo(disparo);
+  actualizarHudArma();
 }
 
 function terminarPartidaRed(fuente) {
@@ -1651,6 +1757,7 @@ function respawnJugador() {
   jugador.invulnerable = PROTECCION;
   proyectiles = proyectiles.filter((p) => p.dueno === 'jugador');
   ojoSuave = 1.52;
+  reiniciarMunicion();
   hud.ponerVida(jugador.vida, jugador.vidaMax);
 }
 
@@ -1708,6 +1815,7 @@ function pasoLogica(dt) {
     disparoPendiente = false;
   }
   enfriamientoDisparo = Math.max(0, enfriamientoDisparo - FIXED);
+  pasoRecargaJugador(FIXED);
 
   // Bots: decidir, moverse, disparar y reaparecer si la partida lo permite.
   const reaparecen = mision.tipo === 'sobrevivir' || mision.tipo === 'puntos';
@@ -1887,6 +1995,7 @@ function pasoLogicaRed() {
     disparoPendiente = false;
   }
   enfriamientoDisparo = Math.max(0, enfriamientoDisparo - FIXED);
+  pasoRecargaJugador(FIXED);
 
   // Las balas visuales solo chocan con el mundo. El daño lo decide el host.
   const resultado = avanzarProyectiles(proyectiles, { cajas: mapaRed.cajas, objetivos: [] }, FIXED);
@@ -1931,8 +2040,18 @@ function bucle() {
   }
 
   actualizarEmote(dt);
-  apuntando = jugando && ratonDerechoAbajo && vista.control.bloqueado && !emote;
+  apuntando =
+    jugando &&
+    ratonDerechoAbajo &&
+    vista.control.bloqueado &&
+    !emote &&
+    !municionJugador()?.recargando;
   hud.ponerMira(apuntando);
+  const municionPropia = municionJugador();
+  hud.ponerRecarga(
+    !!municionPropia?.recargando,
+    municionPropia ? progresoRecarga(municionPropia) : 0
+  );
 
   if (jugando) {
     if (modo === 'red') {
@@ -2121,6 +2240,10 @@ function bucle() {
     velocidad: estado ? Math.hypot(estado.vx, estado.vz) : 0,
     enSuelo: estado ? estado.enSuelo : true,
     apuntando,
+    recarga: {
+      activa: !!municionPropia?.recargando,
+      progreso: municionPropia ? progresoRecarga(municionPropia) : 0,
+    },
   });
 
   const metricas = pixel.render(escena, camara, dt, armaVisible);
@@ -2272,6 +2395,36 @@ window.juego = {
   get emote() { return emote; },
   get fov() { return camara.fov; },
   get enfriamientoDisparo() { return enfriamientoDisparo; },
+  get ranuraActiva() { return ranuraActiva; },
+  get municion() {
+    const m = municionJugador();
+    return m ? { ...m, progresoRecarga: progresoRecarga(m) } : null;
+  },
+  get armaActual() {
+    const a = armaJugador();
+    return {
+      id: a.id,
+      nombre: a.nombre,
+      tipo: a.tipo,
+      ranura: ranuraActiva,
+      cadencia: a.cadencia,
+      dano: a.dano,
+      dispersion: a.dispersion,
+      cargador: a.cargador,
+      recarga: a.recarga,
+      primaria: armaJugador('primaria').nombre,
+      secundaria: armaJugador('secundaria').nombre,
+    };
+  },
+  get recargando() { return !!municionJugador()?.recargando; },
+  get progresoRecarga() { const m = municionJugador(); return m ? progresoRecarga(m) : 1; },
+  get armaVisual() { return arma.armaId; },
+  recargar() {
+    return recargarArma();
+  },
+  cambiarArma(ranura = null) {
+    return cambiarArma(ranura);
+  },
   get avatarVisible() { return !!avatarJugador?.visible; },
   configurarSupabase(config) {
     return configurarSupabase(config);

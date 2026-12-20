@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { crearManos } from './manos.js';
+import { construirModelo } from './armasModelos.js';
 
-// Fusil de asalto VK-7 en primera persona: escena aparte que se pinta encima
-// del mundo para que el cañón no atraviese las paredes. Tiene piezas reales
-// (receptor superior e inferior, raíl Picatinny, guardamanos con ranuras
-// M-LOK, cañón con freno de boca, cargador curvo, culata regulable, mira
-// holográfica, linterna y manos enguantadas), retroceso, fogonazo, humo y
-// expulsión de casquillos.
+// Armas de primera persona de IRON VEIL: escena aparte que se pinta encima del
+// mundo para que el cañón no atraviese las paredes. Cada arma del arsenal tiene
+// su modelo procedural, su pose y su acento; el cargador y el cerrojo/ariete se
+// animan durante la recarga (inclinar el arma, sacar el cargador, insertar otro,
+// acerrojar y volver a la pose de tiro). Incluye retroceso, fogonazo, humo y
+// casquillos.
 
 function lienzo(ancho, alto) {
   const c = document.createElement('canvas');
@@ -19,7 +20,6 @@ function texturaAcero() {
   const { c, ctx } = lienzo(256, 256);
   ctx.fillStyle = '#4a505a';
   ctx.fillRect(0, 0, 256, 256);
-  // Grano y vetas horizontales del pavonado.
   for (let i = 0; i < 2600; i++) {
     const x = Math.random() * 256;
     const y = Math.random() * 256;
@@ -27,7 +27,6 @@ function texturaAcero() {
     ctx.fillStyle = `rgba(${l},${l + 4},${l + 9},${0.05 + Math.random() * 0.12})`;
     ctx.fillRect(x, y, 1 + Math.random() * 12, 1);
   }
-  // Rayones y desgaste en los bordes.
   for (let i = 0; i < 70; i++) {
     const x = Math.random() * 256;
     const y = Math.random() * 256;
@@ -86,7 +85,6 @@ function texturaFogon() {
   g.addColorStop(1, 'rgba(255,80,10,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 128, 128);
-  // Llamaradas en cruz.
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = 'rgba(255,214,130,0.85)';
   for (let i = 0; i < 4; i++) {
@@ -119,7 +117,16 @@ function texturaHumo() {
   return t;
 }
 
-export function crearArma({ renderer, entorno = null } = {}) {
+function limitar(x, a = 0, b = 1) {
+  return Math.max(a, Math.min(b, x));
+}
+
+function suave(x) {
+  const k = limitar(x);
+  return k * k * (3 - 2 * k);
+}
+
+export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0x29e6ff } = {}) {
   const escena = new THREE.Scene();
   if (entorno) {
     escena.environment = entorno;
@@ -129,8 +136,7 @@ export function crearArma({ renderer, entorno = null } = {}) {
   camara.position.set(0, 0, 0);
   void renderer;
 
-  // Tres luces con intención: clave cálida del atardecer, contraluz cian de
-  // la estación y un rebote magenta que separa el arma del fondo oscuro.
+  // Tres luces con intención: clave cálida, contraluz cian y rebote magenta.
   escena.add(new THREE.AmbientLight(0x9fb8d4, 1.45));
   const clave = new THREE.DirectionalLight(0xffe2bc, 4.4);
   clave.position.set(-1.6, 2.2, 1.4);
@@ -149,66 +155,22 @@ export function crearArma({ renderer, entorno = null } = {}) {
   escena.add(rimFrio);
 
   const raiz = new THREE.Group();
-  // Encuadre más despejado: el arma baja y se aleja para dejar respirar el
-  // centro de la pantalla sin perder presencia en el tercio inferior derecho.
-  raiz.position.set(0.37, -0.31, -0.98);
-  raiz.rotation.set(0.025, 0.22, -0.03);
-  raiz.scale.setScalar(0.52);
   escena.add(raiz);
 
   const texAcero = texturaAcero();
   const texPolimero = texturaPolimero();
 
-  const matAcero = new THREE.MeshStandardMaterial({
-    color: 0x9aa4b4,
-    map: texAcero,
-    roughness: 0.36,
-    metalness: 0.86,
-  });
-  const matAceroClaro = new THREE.MeshStandardMaterial({
-    color: 0xc4ccd8,
-    map: texAcero,
-    roughness: 0.28,
-    metalness: 0.92,
-  });
-  const matAceroOscuro = new THREE.MeshStandardMaterial({
-    color: 0x3d434d,
-    map: texAcero,
-    roughness: 0.44,
-    metalness: 0.8,
-  });
-  const matPolimero = new THREE.MeshStandardMaterial({
-    color: 0x2b2e35,
-    map: texPolimero,
-    roughness: 0.82,
-    metalness: 0.08,
-  });
-  const matPolimeroTan = new THREE.MeshStandardMaterial({
-    color: 0x5d5142,
-    map: texPolimero,
-    roughness: 0.86,
-    metalness: 0.06,
-  });
-  const matGoma = new THREE.MeshStandardMaterial({
-    color: 0x111216,
-    roughness: 0.96,
-    metalness: 0.02,
-  });
-  const matNaranja = new THREE.MeshStandardMaterial({
-    color: 0xf07a3a,
-    emissive: 0x8a320a,
-    emissiveIntensity: 0.6,
-    roughness: 0.42,
-    metalness: 0.24,
-  });
-  const matCian = new THREE.MeshStandardMaterial({
-    color: 0x8ffcff,
-    emissive: 0x29e6ff,
-    emissiveIntensity: 2.4,
-    roughness: 0.2,
-    metalness: 0.2,
-  });
-  const matRet = new THREE.MeshBasicMaterial({ color: 0xff3b30, toneMapped: false });
+  const matAcero = new THREE.MeshStandardMaterial({ color: 0x9aa4b4, map: texAcero, roughness: 0.36, metalness: 0.86 });
+  const matAceroClaro = new THREE.MeshStandardMaterial({ color: 0xc4ccd8, map: texAcero, roughness: 0.28, metalness: 0.92 });
+  const matAceroOscuro = new THREE.MeshStandardMaterial({ color: 0x3d434d, map: texAcero, roughness: 0.44, metalness: 0.8 });
+  const matPolimero = new THREE.MeshStandardMaterial({ color: 0x2b2e35, map: texPolimero, roughness: 0.82, metalness: 0.08 });
+  const matPolimeroTan = new THREE.MeshStandardMaterial({ color: 0x5d5142, map: texPolimero, roughness: 0.86, metalness: 0.06 });
+  const matGoma = new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.96, metalness: 0.02 });
+  const matNaranja = new THREE.MeshStandardMaterial({ color: 0xf07a3a, emissive: 0x8a320a, emissiveIntensity: 0.6, roughness: 0.42, metalness: 0.24 });
+  const matCian = new THREE.MeshStandardMaterial({ color: 0x8ffcff, emissive: 0x29e6ff, emissiveIntensity: 2.4, roughness: 0.2, metalness: 0.2 });
+  const matAcento = new THREE.MeshStandardMaterial({ color: acento, emissive: acento, emissiveIntensity: 1.1, roughness: 0.3, metalness: 0.4 });
+  const matRet = new THREE.MeshBasicMaterial({ color: acento, toneMapped: false });
+  const matLuzFria = new THREE.MeshBasicMaterial({ color: 0xfff3cf, toneMapped: false });
   const matLente = new THREE.MeshStandardMaterial({
     color: 0x69dff5,
     transparent: true,
@@ -218,188 +180,83 @@ export function crearArma({ renderer, entorno = null } = {}) {
     emissive: 0x1a7a90,
     emissiveIntensity: 0.5,
     depthWrite: false,
+    side: THREE.DoubleSide,
   });
-  const matLatón = new THREE.MeshStandardMaterial({
-    color: 0xc49a4a,
-    roughness: 0.3,
-    metalness: 0.9,
-  });
+  const matLatón = new THREE.MeshStandardMaterial({ color: 0xc49a30, roughness: 0.3, metalness: 0.9 });
+  const mats = {
+    acero: matAcero,
+    aceroClaro: matAceroClaro,
+    aceroOscuro: matAceroOscuro,
+    polimero: matPolimero,
+    polimeroTan: matPolimeroTan,
+    goma: matGoma,
+    naranja: matNaranja,
+    cian: matCian,
+    acento: matAcento,
+    ret: matRet,
+    lente: matLente,
+    luzFria: matLuzFria,
+  };
 
-  function malla(geo, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, padre = raiz) {
-    const m = new THREE.Mesh(geo, material);
-    m.position.set(x, y, z);
-    m.rotation.set(rx, ry, rz);
-    padre.add(m);
-    return m;
-  }
-  function caja(ancho, alto, fondo, material, x, y, z, rx = 0, ry = 0, rz = 0, padre = raiz) {
-    return malla(new THREE.BoxGeometry(ancho, alto, fondo), material, x, y, z, rx, ry, rz, padre);
-  }
-  function cilindro(rArriba, rAbajo, alto, seg, material, x, y, z, rx = 0, ry = 0, rz = 0, padre = raiz) {
-    return malla(
-      new THREE.CylinderGeometry(rArriba, rAbajo, alto, seg),
-      material,
-      x,
-      y,
-      z,
-      rx,
-      ry,
-      rz,
-      padre
-    );
-  }
+  // --- Modelo activo y cambio de arma -------------------------------------
+  let modelo = null;
+  let grupoModelo = null;
+  let manos = null;
+  let magBase = { y: 0, x: 0, z: 0, rx: 0 };
+  let boltBaseZ = 0;
+  let armaActual = null;
+  const base = new THREE.Vector3();
+  const baseRot = new THREE.Euler();
+  const poseMira = new THREE.Vector3();
+  let escalaBase = 0.52;
+  let escalaMira = 0.48;
 
-  // --- Receptor superior e inferior ---------------------------------------
-  caja(0.15, 0.095, 0.36, matAcero, 0, 0.045, -0.02);
-  caja(0.135, 0.095, 0.23, matAceroOscuro, 0, -0.04, 0.03);
-  caja(0.128, 0.028, 0.3, matAceroClaro, 0, 0.1, -0.02);
-  // Línea de energía del arma: guía visual del operativo en primera persona.
-  caja(0.006, 0.012, 0.24, matCian, 0.076, 0.082, -0.04);
-  caja(0.006, 0.012, 0.14, matCian, -0.076, 0.082, 0.0);
-  caja(0.11, 0.03, 0.11, matAceroOscuro, 0, -0.095, 0.055);
-  // Ventana de expulsión, portacerrojos y deflector.
-  caja(0.006, 0.048, 0.095, matGoma, 0.078, 0.045, 0.015);
-  caja(0.01, 0.03, 0.062, matAceroClaro, 0.082, 0.045, 0.026);
-  caja(0.014, 0.018, 0.03, matAceroOscuro, 0.081, 0.072, 0.072, 0, 0, -0.35);
-  // Ayudador de cierre y manivela de carga.
-  cilindro(0.013, 0.013, 0.065, 8, matAceroOscuro, 0.072, 0.067, 0.15, Math.PI / 2);
-  caja(0.09, 0.022, 0.045, matAceroOscuro, 0, 0.088, 0.195);
-  caja(0.026, 0.028, 0.034, matAcero, 0.06, 0.088, 0.2);
-  caja(0.026, 0.028, 0.034, matAcero, -0.06, 0.088, 0.2);
-  // Selector de fuego, pasadores y botón del cargador.
-  cilindro(0.019, 0.019, 0.02, 10, matAceroOscuro, -0.076, -0.03, 0.09, 0, 0, Math.PI / 2);
-  caja(0.016, 0.014, 0.05, matAceroClaro, -0.083, -0.03, 0.062, 0.3);
-  caja(0.01, 0.012, 0.01, matNaranja, -0.086, -0.006, 0.1);
-  for (const [z, r] of [[-0.08, 0.012], [0.01, 0.014], [0.12, 0.011]]) {
-    cilindro(r, r, 0.158, 8, matAceroClaro, 0, -0.012, z, 0, 0, Math.PI / 2);
-  }
-  cilindro(0.018, 0.018, 0.02, 8, matAceroOscuro, 0.074, -0.035, 0.11, 0, 0, Math.PI / 2);
-
-  // --- Raíl Picatinny superior --------------------------------------------
-  caja(0.062, 0.02, 0.5, matAceroOscuro, 0, 0.112, -0.1);
-  for (let i = 0; i < 16; i++) {
-    caja(0.068, 0.015, 0.018, matAcero, 0, 0.125, -0.33 + i * 0.032);
-  }
-
-  // --- Guardamanos con ranuras M-LOK, raíl inferior y bloque de gas -------
-  caja(0.128, 0.118, 0.38, matPolimero, 0, 0.045, -0.39);
-  caja(0.136, 0.028, 0.36, matAceroOscuro, 0, 0.066, -0.39);
-  for (const lado of [-1, 1]) {
-    for (let i = 0; i < 6; i++) {
-      caja(0.006, 0.026, 0.047, matGoma, lado * 0.066, 0.04, -0.25 - i * 0.055);
+  function equipar(id, opciones = {}) {
+    const datos = construirModelo(id ?? 'vk7', mats);
+    if (grupoModelo) {
+      raiz.remove(grupoModelo);
+      grupoModelo.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     }
-  }
-  for (let i = 0; i < 6; i++) {
-    caja(0.065, 0.016, 0.022, matAcero, 0, 0.119, -0.235 - i * 0.05);
-  }
-  for (let i = 0; i < 4; i++) {
-    caja(0.05, 0.015, 0.02, matAceroOscuro, 0, -0.028, -0.3 - i * 0.045);
-  }
-  caja(0.05, 0.055, 0.085, matPolimeroTan, 0, -0.075, -0.27, 0.2);
-  // Bloque de gas, tubo y cañón.
-  caja(0.078, 0.085, 0.05, matAceroOscuro, 0, 0.052, -0.67);
-  cilindro(0.009, 0.009, 0.25, 6, matAceroClaro, 0, 0.108, -0.53, Math.PI / 2);
-  cilindro(0.052, 0.052, 0.04, 10, matAceroOscuro, 0, 0.045, -0.595, Math.PI / 2);
-  cilindro(0.02, 0.022, 0.34, 12, matAcero, 0, 0.045, -0.77, Math.PI / 2);
-  // Freno de boca con puertos.
-  cilindro(0.034, 0.032, 0.125, 12, matAceroOscuro, 0, 0.045, -0.985, Math.PI / 2);
-  for (let i = 0; i < 3; i++) {
-    caja(0.072, 0.014, 0.02, matGoma, 0, 0.045, -0.955 - i * 0.03);
-  }
-  caja(0.05, 0.012, 0.02, matAceroClaro, 0, 0.045, -1.05);
-  // Linterna táctica en el lado derecho.
-  caja(0.04, 0.045, 0.06, matAceroOscuro, 0.075, -0.005, -0.47);
-  cilindro(0.025, 0.025, 0.12, 10, matAceroOscuro, 0.093, -0.01, -0.5, Math.PI / 2);
-  cilindro(0.028, 0.028, 0.02, 10, matAcero, 0.093, -0.01, -0.57, Math.PI / 2);
-  cilindro(0.021, 0.021, 0.006, 10, new THREE.MeshBasicMaterial({ color: 0xfff3cf, toneMapped: false }), 0.093, -0.01, -0.582, Math.PI / 2);
-
-  // --- Cargador curvo ------------------------------------------------------
-  const cargador = new THREE.Group();
-  cargador.position.set(0, -0.06, 0.065);
-  cargador.rotation.x = 0.08;
-  raiz.add(cargador);
-  for (let i = 0; i < 4; i++) {
-    const tramo = caja(
-      0.082,
-      0.09,
-      0.128,
-      matPolimero,
-      0,
-      -0.05 - i * 0.078,
-      -i * 0.018,
-      0.06 * i,
-      0,
-      0,
-      cargador
-    );
-    caja(0.086, 0.012, 0.132, matPolimeroTan, 0, -0.09 - i * 0.078, -i * 0.018, 0.06 * i, 0, 0, cargador);
-    for (const lado of [-1, 1]) {
-      caja(0.004, 0.06, 0.07, matGoma, lado * 0.043, -0.05 - i * 0.078, -i * 0.018, 0.06 * i, 0, 0, cargador);
+    grupoModelo = datos.grupo;
+    raiz.add(grupoModelo);
+    modelo = datos;
+    armaActual = ['vk7', 'titan12', 'avispa9', 'k9', 'colmillo50', 'halcon2'].includes(id) ? id : 'vk7';
+    manos = crearManos(grupoModelo);
+    const pos = datos.manos ?? {};
+    for (const nombre of ['derecha', 'izquierda']) {
+      const g = manos[nombre];
+      const d = pos[nombre];
+      if (!g || !d) continue;
+      g.position.set(d[0], d[1], d[2]);
+      g.rotation.set(d[3] ?? 0, d[4] ?? 0, d[5] ?? 0);
     }
-    void tramo;
+    base.fromArray(datos.pose.pos);
+    baseRot.set(datos.pose.rot[0], datos.pose.rot[1], datos.pose.rot[2]);
+    escalaBase = datos.pose.escala;
+    escalaMira = escalaBase * 0.92;
+    poseMira.set(0, -escalaMira * datos.mira.y, -1.02);
+    magBase = {
+      x: datos.cargador.position.x,
+      y: datos.cargador.position.y,
+      z: datos.cargador.position.z,
+      rx: datos.cargador.rotation.x,
+    };
+    boltBaseZ = datos.cerrojo.position.z;
+    if (opciones.acento != null) {
+      const c = new THREE.Color(opciones.acento);
+      matAcento.color.copy(c);
+      matAcento.emissive.copy(c);
+    }
+    // Fija de inmediato pose y piezas para que el primer fotograma sea correcto.
+    raiz.position.copy(base);
+    raiz.rotation.copy(baseRot);
+    raiz.scale.setScalar(escalaBase);
+    datos.cargador.position.set(magBase.x, magBase.y, magBase.z);
+    datos.cargador.rotation.x = magBase.rx;
+    datos.cargador.visible = true;
+    datos.cerrojo.position.z = boltBaseZ;
+    return armaActual;
   }
-  caja(0.092, 0.022, 0.145, matAceroOscuro, 0, -0.36, -0.075, 0.2, 0, 0, cargador);
-
-  // --- Empuñadura, guardamonte y disparador --------------------------------
-  const empune = new THREE.Group();
-  empune.position.set(0, -0.1, 0.17);
-  empune.rotation.x = -0.3;
-  raiz.add(empune);
-  caja(0.07, 0.19, 0.085, matPolimero, 0, -0.09, 0, 0, 0, 0, empune);
-  for (let i = 0; i < 3; i++) {
-    caja(0.016, 0.018, 0.088, matGoma, 0, -0.03 - i * 0.045, -0.033, 0, 0, 0, empune);
-  }
-  caja(0.074, 0.02, 0.09, matAceroOscuro, 0, -0.185, 0, 0, 0, 0, empune);
-  caja(0.018, 0.05, 0.018, matAceroOscuro, 0, -0.11, 0.02);
-  caja(0.018, 0.014, 0.105, matAceroOscuro, 0, -0.14, -0.025);
-  caja(0.018, 0.045, 0.018, matAceroOscuro, 0, -0.115, -0.07);
-  caja(0.014, 0.05, 0.02, matAceroClaro, 0, -0.108, -0.015, 0.25);
-
-  // --- Culata regulable ----------------------------------------------------
-  cilindro(0.028, 0.028, 0.3, 10, matAceroOscuro, 0, 0.045, 0.3, Math.PI / 2);
-  const culata = new THREE.Group();
-  culata.position.set(0, 0, 0.44);
-  raiz.add(culata);
-  caja(0.098, 0.14, 0.22, matPolimero, 0, 0.015, 0.02, 0, 0, 0, culata);
-  caja(0.082, 0.045, 0.21, matPolimeroTan, 0, 0.095, 0.02, 0, 0, 0, culata);
-  caja(0.108, 0.165, 0.035, matGoma, 0, 0.01, 0.14, 0, 0, 0, culata);
-  caja(0.03, 0.018, 0.08, matAcero, 0.058, -0.015, 0.02, 0, 0, 0, culata);
-  caja(0.065, 0.06, 0.02, matGoma, 0, 0.01, -0.09, 0, 0, 0, culata);
-  cilindro(0.018, 0.018, 0.02, 8, matAceroClaro, -0.056, 0.05, 0.02, 0, 0, Math.PI / 2, culata);
-
-  // --- Miras: alza y punto plegables + holográfica -------------------------
-  caja(0.07, 0.022, 0.05, matAceroOscuro, 0, 0.14, 0.17);
-  caja(0.018, 0.06, 0.018, matAceroOscuro, 0, 0.18, 0.16);
-  caja(0.018, 0.06, 0.018, matAceroOscuro, 0, 0.18, 0.18);
-  caja(0.075, 0.022, 0.05, matAceroOscuro, 0, 0.14, -0.54);
-  caja(0.016, 0.058, 0.02, matAceroOscuro, -0.024, 0.18, -0.54);
-  caja(0.016, 0.058, 0.02, matAceroOscuro, 0.024, 0.18, -0.54);
-  caja(0.007, 0.04, 0.01, matAceroClaro, 0, 0.172, -0.54);
-
-  const holo = new THREE.Group();
-  holo.position.set(0, 0.14, -0.03);
-  raiz.add(holo);
-  caja(0.086, 0.04, 0.11, matAceroOscuro, 0, 0.015, 0, 0, 0, 0, holo);
-  caja(0.08, 0.028, 0.03, matAceroOscuro, 0, 0.045, 0.045, 0, 0, 0, holo);
-  caja(0.016, 0.09, 0.055, matAcero, -0.044, 0.09, -0.02, 0, 0, 0, holo);
-  caja(0.016, 0.09, 0.055, matAcero, 0.044, 0.09, -0.02, 0, 0, 0, holo);
-  caja(0.104, 0.018, 0.055, matAcero, 0, 0.14, -0.02, 0, 0, 0, holo);
-  caja(0.02, 0.022, 0.022, matAceroClaro, 0.058, 0.038, 0.015, 0, 0, 0, holo);
-  const lente = new THREE.Mesh(new THREE.PlaneGeometry(0.072, 0.075), matLente);
-  lente.position.set(0, 0.095, 0.012);
-  holo.add(lente);
-  const retIC = new THREE.TorusGeometry(0.013, 0.0018, 6, 18);
-  const ret = new THREE.Mesh(retIC, matRet);
-  ret.position.set(0, 0.095, 0.014);
-  holo.add(ret);
-  const puntoRet = new THREE.Mesh(new THREE.SphereGeometry(0.0026, 6, 4), matRet);
-  puntoRet.position.set(0, 0.095, 0.015);
-  holo.add(puntoRet);
-  // Centro de la lente en coordenadas locales de la raíz (para la pose de mira).
-  const miraLocalY = 0.14 + 0.095;
-  const miraLocalZ = -0.03 + 0.014;
-
-  crearManos(raiz);
 
   // --- Fogonazo, humo y casquillos ----------------------------------------
   const texFogon = texturaFogon();
@@ -413,7 +270,6 @@ export function crearArma({ renderer, entorno = null } = {}) {
       depthTest: false,
     })
   );
-  fogon.position.set(0, 0.045, -1.09);
   fogon.scale.set(0.45, 0.45, 1);
   fogon.visible = false;
   raiz.add(fogon);
@@ -427,13 +283,11 @@ export function crearArma({ renderer, entorno = null } = {}) {
       depthTest: false,
     })
   );
-  fogonNucleo.position.set(0, 0.045, -1.075);
   fogonNucleo.scale.set(0.22, 0.22, 1);
   fogonNucleo.visible = false;
   raiz.add(fogonNucleo);
 
   const luzFogon = new THREE.PointLight(0xffb347, 0, 4.5);
-  luzFogon.position.set(0, 0.08, -1.0);
   raiz.add(luzFogon);
 
   const texHumo = texturaHumo();
@@ -479,20 +333,15 @@ export function crearArma({ renderer, entorno = null } = {}) {
   }
 
   const _tmp = new THREE.Vector3();
-  const _tmp2 = new THREE.Vector3();
   let t = 0;
   let retroceso = 0;
   let retrocesoYaw = 0;
   let fogonTiempo = 0;
   let visible = false;
   let mira = 0;
-  const base = raiz.position.clone();
-  const baseRot = raiz.rotation.clone();
-  const ESCALA_BASE = 0.52;
-  const ESCALA_MIRA = 0.48;
-  // Pose de mira: el centro de la lente holográfica queda en el centro exacto
-  // de la pantalla, alineado con la retícula del HUD.
-  const POSE_MIRA = new THREE.Vector3(0, -ESCALA_MIRA * miraLocalY, -1.02);
+  let recargaActual = { activa: false, progreso: 0 };
+
+  equipar(armaId, { acento });
 
   function disparar() {
     retroceso = Math.min(1.3, retroceso + 0.62);
@@ -505,12 +354,13 @@ export function crearArma({ renderer, entorno = null } = {}) {
     fogon.scale.set(escala * 1.15, escala, 1);
     fogonNucleo.scale.setScalar(escala * 0.55);
 
-    // Humo y casquillo salen de la ventana de expulsión / boca del cañón.
+    // Humo y casquillo salen de la boca del cañón y de la ventana de expulsión.
     raiz.updateMatrixWorld(true);
-    _tmp.set(0.02, 0.07, -1.06);
+    const [bx, by, bz] = modelo.boca;
+    _tmp.set(bx, by + 0.03, bz + 0.05);
     raiz.localToWorld(_tmp);
     humo(_tmp.x, _tmp.y, _tmp.z);
-    _tmp.set(0.088, 0.055, 0.02);
+    _tmp.fromArray(modelo.eyeccion);
     raiz.localToWorld(_tmp);
     const c = obtenerCasquillo();
     c.vida = 0.85;
@@ -526,13 +376,16 @@ export function crearArma({ renderer, entorno = null } = {}) {
     c.malla.visible = true;
   }
 
-  function actualizar(dt, { velocidad = 0, enSuelo = true, apuntando = false } = {}) {
+  function actualizar(dt, { velocidad = 0, enSuelo = true, apuntando = false, recarga = null } = {}) {
     if (!visible) return;
     t += dt;
     retroceso = Math.max(0, retroceso - dt * 7.2);
     retrocesoYaw += (0 - retrocesoYaw) * Math.min(1, dt * 14);
     fogonTiempo = Math.max(0, fogonTiempo - dt);
-    mira += ((apuntando ? 1 : 0) - mira) * Math.min(1, dt * 13);
+
+    const rec = recarga && recarga.activa ? limitar(Number(recarga.progreso) || 0) : null;
+    recargaActual = { activa: rec != null, progreso: rec ?? 0 };
+    mira += ((apuntando && rec == null ? 1 : 0) - mira) * Math.min(1, dt * 13);
 
     const rapido = Math.min(1, velocidad / 7) * (1 - mira * 0.86);
     const bobX = Math.sin(t * 10.5) * 0.013 * rapido;
@@ -541,17 +394,50 @@ export function crearArma({ renderer, entorno = null } = {}) {
     const respiraY = Math.sin(t * 1.7) * 0.0038 * (1 - mira * 0.8);
     const empuje = retroceso * (1 - mira * 0.58);
 
+    // --- Animación de recarga: fases sobre el progreso 0..1 -----------------
+    // 0.00-0.16 inclina el arma · 0.14-0.32 saca el cargador ·
+    // 0.38-0.60 inserta el nuevo · 0.54-0.66 lo asienta · 0.68-0.85 acerroja ·
+    // 0.84-1.00 vuelve a la pose de tiro.
+    const p = rec ?? 0;
+    const inclinar = rec == null
+      ? 0
+      : Math.min(suave(p / 0.16), 1 - suave((p - 0.84) / 0.16));
+    const sacar = rec == null ? 0 : suave((p - 0.14) / 0.18);
+    const meter = rec == null ? 0 : suave((p - 0.38) / 0.22);
+    const magFuera = rec == null ? 0 : Math.max(0, 1 - meter) * sacar;
+    const asentar = rec == null ? 0 : Math.sin(Math.PI * limitar((p - 0.54) / 0.12));
+    const bolt = rec == null ? 0 : Math.sin(Math.PI * limitar((p - 0.68) / 0.17));
+
+    if (modelo) {
+      const mag = modelo.cargador;
+      mag.visible = magFuera < 0.88;
+      mag.position.set(magBase.x, magBase.y - 0.72 * magFuera, magBase.z - 0.06 * magFuera);
+      mag.rotation.x = magBase.rx + 0.42 * magFuera;
+      mag.rotation.z = 0.12 * magFuera;
+      modelo.cerrojo.position.z = boltBaseZ + 0.085 * bolt;
+      const [bx, by, bz] = modelo.boca;
+      fogon.position.set(bx, by, bz);
+      fogonNucleo.position.set(bx, by, bz + 0.015);
+      luzFogon.position.set(bx, by + 0.035, bz + 0.09);
+    }
+
     raiz.position.set(
-      base.x + (POSE_MIRA.x - base.x) * mira + bobX + respiraX,
-      base.y + (POSE_MIRA.y - base.y) * mira + bobY + respiraY - empuje * 0.012,
-      base.z + (POSE_MIRA.z - base.z) * mira + empuje * 0.085
+      base.x + (poseMira.x - base.x) * mira + bobX + respiraX,
+      base.y + (poseMira.y - base.y) * mira + bobY + respiraY - empuje * 0.012,
+      base.z + (poseMira.z - base.z) * mira + empuje * 0.085
     );
     raiz.rotation.set(
       baseRot.x * (1 - mira) + empuje * 0.12,
       baseRot.y * (1 - mira) - bobX * 0.55 + retrocesoYaw * (1 - mira * 0.4),
       baseRot.z * (1 - mira) + bobX * 0.9 + empuje * 0.018
     );
-    raiz.scale.setScalar(ESCALA_BASE + (ESCALA_MIRA - ESCALA_BASE) * mira);
+    raiz.position.x += -0.15 * inclinar - 0.018 * asentar;
+    raiz.position.y += -0.13 * inclinar - 0.022 * asentar;
+    raiz.position.z += 0.035 * inclinar + 0.02 * asentar;
+    raiz.rotation.x += 0.3 * inclinar + 0.045 * asentar;
+    raiz.rotation.y += -0.2 * inclinar;
+    raiz.rotation.z += 0.58 * inclinar + 0.055 * asentar;
+    raiz.scale.setScalar(escalaBase + (escalaMira - escalaBase) * mira);
 
     fogon.visible = fogonTiempo > 0;
     fogonNucleo.visible = fogonTiempo > 0;
@@ -593,7 +479,6 @@ export function crearArma({ renderer, entorno = null } = {}) {
       c.malla.rotation.z += c.rz * dt;
       if (c.vida <= 0) c.malla.visible = false;
     }
-    void _tmp2;
   }
 
   function render(renderer) {
@@ -616,10 +501,14 @@ export function crearArma({ renderer, entorno = null } = {}) {
     disparar,
     render,
     redimensionar,
+    equipar,
     mostrar(valor) { visible = !!valor; },
     get visible() { return visible; },
     get retroceso() { return retroceso; },
     get fogonazo() { return fogonTiempo > 0 ? fogonTiempo / 0.055 : 0; },
+    get armaId() { return armaActual; },
+    get recargando() { return recargaActual.activa; },
+    get progresoRecarga() { return recargaActual.progreso; },
     ponerAcento(color) {
       if (color == null) return;
       matCian.color.setHex(color);

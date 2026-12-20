@@ -277,6 +277,44 @@ await prueba('el blindaje de la clase reduce el daño en la partida red', () => 
   afirmar(golpe.vida === 124, 'el evento de golpe lleva la vida restante');
 });
 
+await prueba('el host usa el arma de la dotación que indica el tiro', () => {
+  const conSecundaria = partidaDeDos();
+  const r = registrarDisparoRed(conSecundaria, 'ana', { ...disparoDeAna(), armaId: 'k9' }, 2000);
+  afirmar(r.ok && r.bala.armaId === 'k9' && r.bala.dano === 24, `P-9 debería hacer 24 de daño: ${JSON.stringify(r)}`);
+  const eventos = avanzar(conSecundaria, 0.5, 2100);
+  const golpe = eventos.golpes.find((g) => g.id === 'beto');
+  afirmar(!!golpe && golpe.dano === 24 && conSecundaria.jugadores.beto.vida === 76, 'la bala de P-9 baja 24 de vida');
+
+  const conPrimaria = partidaDeDos();
+  const r2 = registrarDisparoRed(conPrimaria, 'ana', { ...disparoDeAna(), armaId: 'titan12' }, 2000);
+  // titan12 no es arma de asalto: el host cae a la primaria de la clase (vk7).
+  afirmar(r2.ok && r2.bala.armaId === 'vk7' && r2.bala.dano === 20, 'un arma fuera de la dotación cae a la primaria');
+  const eventos2 = avanzar(conPrimaria, 0.5, 2100);
+  const golpe2 = eventos2.golpes.find((g) => g.id === 'beto');
+  afirmar(!!golpe2 && golpe2.dano === 20 && conPrimaria.jugadores.beto.vida === 80, 'la primaria de asalto hace 20');
+
+  const pesada = crearPartidaRed({
+    limite: LIMITE_RED,
+    jugadores: [
+      { id: 'ana', nombre: 'ANA', clase: 'pesada' },
+      { id: 'beto', nombre: 'BETO', clase: 'asalto' },
+    ],
+    ahora: 1000,
+  });
+  actualizarPosicionRed(pesada, 'ana', { x: 0, y: 0.02, z: 18, yaw: 0 });
+  actualizarPosicionRed(pesada, 'beto', { x: 0, y: 0.02, z: 12, yaw: 0 });
+  iniciarPartidaRed(pesada, 1000);
+  const r3 = registrarDisparoRed(pesada, 'ana', { ...disparoDeAna(), armaId: 'titan12' }, 2000);
+  afirmar(r3.ok && r3.bala.armaId === 'titan12' && Math.abs(r3.bala.dano - 28.35) < 1e-9, `Titán-12 pesada debería hacer 28.35: ${r3.bala?.dano}`);
+  const eventos3 = avanzar(pesada, 0.5, 2100);
+  const golpe3 = eventos3.golpes.find((g) => g.id === 'beto');
+  afirmar(!!golpe3 && Math.abs(golpe3.dano - 28.35) < 1e-9 && Math.abs(pesada.jugadores.beto.vida - 71.65) < 1e-9, 'la primaria de pesada hace 28.35 a asalto');
+
+  const viejo = partidaDeDos();
+  const r4 = registrarDisparoRed(viejo, 'ana', disparoDeAna(), 2000);
+  afirmar(r4.ok && r4.bala.dano === 20 && r4.bala.armaId === 'vk7', 'un tiro sin armaId conserva el fusil de clase');
+});
+
 await prueba('la sala local propaga clase y camuflaje', async () => {
   const salaA = crearSalaLocal({
     codigo: 'CLSX',

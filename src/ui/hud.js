@@ -94,6 +94,37 @@ export function crearHUD({ alMenu = null } = {}) {
     #hud-vida.herida .vida-estado { color: var(--v-ambar); }
     #hud-vida.critica .vida-estado { color: var(--v-rojo); }
 
+    /* --- Arma y munición (abajo a la derecha) ---------------------------- */
+    #hud-arma { position: fixed; right: 18px; bottom: 62px; z-index: 15; box-sizing: border-box;
+                width: min(252px, 36vw); padding: 11px 13px 10px; color: #eaf4ff; text-align: left;
+                font-family: var(--v-mono); text-shadow: 0 1px 3px #000;
+                background: linear-gradient(160deg, rgba(11, 15, 38, 0.88), rgba(6, 7, 20, 0.7));
+                border: 1px solid rgba(125, 239, 255, 0.22);
+                clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+                box-shadow: inset 3px 0 0 var(--v-acento-arma, var(--v-ambar)); }
+    #hud-arma.oculto { display: none; }
+    #hud-arma .arma-cabecera { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    #hud-arma .arma-ranura { font-size: 8px; letter-spacing: 0.2em; color: var(--v-acento-arma, var(--v-ambar)); text-transform: uppercase; }
+    #hud-arma .arma-tipo { font-size: 8px; letter-spacing: 0.1em; color: #7f97bd; text-transform: uppercase; text-align: right; }
+    #hud-arma .arma-nombre { margin-top: 3px; font-size: 14px; font-weight: 700; letter-spacing: 0.1em; color: #f0f8ff; text-transform: uppercase; }
+    #hud-arma .arma-municion { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 6px; }
+    #hud-arma .arma-cifras { display: flex; align-items: baseline; gap: 4px; }
+    #hud-arma .arma-cargador { font-size: 30px; line-height: 1; font-weight: 800; color: #c8f7ff; letter-spacing: 0.03em;
+                               text-shadow: 0 0 14px rgba(41, 230, 255, 0.36); }
+    #hud-arma .arma-reserva { font-size: 13px; color: #8fa9d3; }
+    #hud-arma .arma-otra { font-size: 8px; letter-spacing: 0.1em; color: #8fa9d3; text-align: right; text-transform: uppercase; line-height: 1.45; }
+    #hud-arma .arma-otra b { display: block; color: #b9d2f2; font-weight: 700; }
+    #hud-arma.recargando .arma-cargador { color: var(--v-ambar); text-shadow: 0 0 14px rgba(255, 209, 102, 0.5); }
+    #hud-arma .arma-barra { position: relative; height: 5px; margin-top: 8px; overflow: hidden; opacity: 0.25;
+                            background: #0a0d20; border: 1px solid rgba(125, 239, 255, 0.2); transition: opacity 0.12s; }
+    #hud-arma.recargando .arma-barra { opacity: 1; }
+    #hud-arma .arma-relleno { height: 100%; width: 0%; background: linear-gradient(90deg, #ffd166, #ff9b5a);
+                              box-shadow: 0 0 10px rgba(255, 179, 71, 0.6); transition: width 0.05s linear; }
+    #hud-arma .arma-estado { display: flex; justify-content: space-between; margin-top: 5px; font-size: 8px;
+                             letter-spacing: 0.18em; color: #7f97bd; }
+    #hud-arma .arma-recarga { color: var(--v-ambar); opacity: 0; transition: opacity 0.12s; }
+    #hud-arma.recargando .arma-recarga { opacity: 1; }
+
     /* --- Marcador y tabla (arriba a la derecha) -------------------------- */
     #hud-marcador { position: fixed; top: 18px; right: 18px; z-index: 15; min-width: 218px; box-sizing: border-box;
                     padding: 9px 18px 8px; color: #eaf4ff; font-family: var(--v-mono); text-align: center;
@@ -189,11 +220,13 @@ export function crearHUD({ alMenu = null } = {}) {
              background: rgba(6, 8, 22, 0.62); border: 1px solid rgba(125, 239, 255, 0.18); text-shadow: 0 1px 2px #000; }
     #raton.oculto { display: none; }
 
-    #hud-pistas { position: fixed; left: 50%; bottom: 62px; transform: translateX(-50%); z-index: 13;
-                  display: flex; align-items: center; gap: 14px; pointer-events: none; white-space: nowrap;
-                  padding: 6px 14px; color: #93abcf; font-family: var(--v-mono); font-size: 9px; letter-spacing: 0.14em;
-                  background: rgba(6, 8, 22, 0.56); border: 1px solid rgba(125, 239, 255, 0.14);
+    #hud-pistas { position: fixed; left: calc(50% + 14px); bottom: 62px; transform: translateX(-50%); z-index: 13;
+                  display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+                  column-gap: 10px; row-gap: 3px; pointer-events: none; max-width: calc(100vw - 660px);
+                  padding: 5px 10px; color: #93abcf; font-family: var(--v-mono); font-size: 8px; letter-spacing: 0.08em;
+                  background: rgba(6, 8, 22, 0.68); border: 1px solid rgba(125, 239, 255, 0.14);
                   transition: opacity 0.8s ease; }
+    #hud-pistas span { white-space: nowrap; }
     #hud-pistas b { color: #d8fbff; font-weight: 700; }
     #hud-pistas.apagada { opacity: 0; }
     #hud-pistas.oculto { display: none; }
@@ -298,12 +331,14 @@ export function crearHUD({ alMenu = null } = {}) {
     .resultado .desbloqueo-texto small { display: block; font-size: 9px; line-height: 1.4; color: #91a9ce; }
     .resultado > button { margin-top: 18px; }
 
+    @media (max-width: 960px) {
+      #hud-pistas { display: none; }
+    }
     @media (max-width: 760px) {
       .resultado .r-cuerpo { grid-template-columns: 1fr; }
       .resultado.sin-caja .r-caja-der { display: none; }
       #hud-objetivo { width: min(280px, 48vw); }
       #hud-vida { width: min(270px, 46vw); }
-      #hud-pistas { display: none; }
     }
   `;
   document.head.appendChild(estilos);
@@ -363,6 +398,28 @@ export function crearHUD({ alMenu = null } = {}) {
   const vidaClase = vidaEl.querySelector('.vida-clase');
   const vidaCamo = vidaEl.querySelector('.vida-camo');
   const vidaIniciales = vidaEl.querySelector('.vida-iniciales');
+
+  // Arma activa, munición del cargador y progreso de recarga.
+  const armaEl = document.createElement('div');
+  armaEl.id = 'hud-arma';
+  armaEl.className = 'oculto';
+  armaEl.innerHTML = `
+    <div class="arma-cabecera"><span class="arma-ranura">PRIMARIA</span><span class="arma-tipo"></span></div>
+    <div class="arma-nombre"></div>
+    <div class="arma-municion">
+      <div class="arma-cifras"><span class="arma-cargador">30</span><span class="arma-reserva">/ 30</span></div>
+      <div class="arma-otra"></div>
+    </div>
+    <div class="arma-barra"><div class="arma-relleno"></div></div>
+    <div class="arma-estado"><span class="arma-estado-texto">CARGADOR</span><span class="arma-recarga">RECARGANDO</span></div>`;
+  document.body.appendChild(armaEl);
+  const armaRanuraEl = armaEl.querySelector('.arma-ranura');
+  const armaTipoEl = armaEl.querySelector('.arma-tipo');
+  const armaNombreEl = armaEl.querySelector('.arma-nombre');
+  const armaCargadorEl = armaEl.querySelector('.arma-cargador');
+  const armaReservaEl = armaEl.querySelector('.arma-reserva');
+  const armaOtraEl = armaEl.querySelector('.arma-otra');
+  const armaRelleno = armaEl.querySelector('.arma-relleno');
 
   // --- Marcador (solo misiones por puntos) ---
   const marcador = document.createElement('div');
@@ -430,6 +487,9 @@ export function crearHUD({ alMenu = null } = {}) {
     <span><b>ESPACIO</b> SALTAR</span>
     <span><b>Q</b> DESLIZAR</span>
     <span><b>CLIC DER.</b> APUNTAR</span>
+    <span><b>E</b> HABILIDAD</span>
+    <span><b>R</b> RECARGAR</span>
+    <span><b>X</b> CAMBIAR ARMA</span>
     <span><b>1-4</b> GESTOS</span>`;
   document.body.appendChild(pistas);
   let pistasTimer = 0;
@@ -532,6 +592,29 @@ export function crearHUD({ alMenu = null } = {}) {
       vidaIniciales.textContent = INICIALES_CLASE[clase.id] ?? clase.nombre.slice(0, 2).toUpperCase();
       vidaEl.style.setProperty('--v-acento-clase', hex(camo.acento));
     },
+    ponerArma({ nombre = '—', tipo = '', ranura = 'primaria', otra = '', acento = null, municion = null } = {}) {
+      armaNombreEl.textContent = String(nombre).toUpperCase();
+      armaTipoEl.textContent = String(tipo).toUpperCase();
+      armaRanuraEl.textContent = ranura === 'secundaria' ? 'SECUNDARIA' : 'PRIMARIA';
+      armaOtraEl.innerHTML = '';
+      const tecla = document.createElement('b');
+      tecla.textContent = 'X · CAMBIAR';
+      const otraEl = document.createElement('span');
+      otraEl.textContent = String(otra).toUpperCase();
+      armaOtraEl.append(tecla, otraEl);
+      if (acento != null) armaEl.style.setProperty('--v-acento-arma', hex(acento));
+      if (municion) {
+        armaCargadorEl.textContent = String(municion.enCargador);
+        armaReservaEl.textContent = `/ ${municion.capacidad}`;
+        armaEl.dataset.arma = String(nombre);
+        armaEl.dataset.municion = `${municion.enCargador}/${municion.capacidad}`;
+      }
+    },
+    ponerRecarga(activa = false, progreso = 0) {
+      armaEl.classList.toggle('recargando', !!activa);
+      const p = Math.max(0, Math.min(1, Number(progreso) || 0));
+      armaRelleno.style.width = `${Math.round(p * 100)}%`;
+    },
     ponerObjetivo(texto, titulo) {
       oTexto.textContent = texto;
       if (titulo) oTitulo.textContent = titulo;
@@ -603,6 +686,7 @@ export function crearHUD({ alMenu = null } = {}) {
     mostrarPartida() {
       objetivoEl.classList.remove('oculto');
       vidaEl.classList.remove('oculto');
+      armaEl.classList.remove('oculto');
       cruceta.classList.remove('oculto');
       botonMenu.classList.remove('oculto');
       raton.classList.remove('oculto');
@@ -613,6 +697,7 @@ export function crearHUD({ alMenu = null } = {}) {
     ocultarPartida() {
       objetivoEl.classList.add('oculto');
       vidaEl.classList.add('oculto');
+      armaEl.classList.add('oculto');
       cruceta.classList.add('oculto');
       emoteEl.classList.remove('visible');
       aviso.classList.add('oculto');

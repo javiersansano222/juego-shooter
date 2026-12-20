@@ -448,6 +448,128 @@ try {
   );
   await pagina.screenshot({ path: 'capturas/sesion-03-combate.png' });
 
+  // Arsenal: cambio de arma, disparo con la secundaria y recarga animada.
+  const arsenalInicial = await pagina.evaluate(`(() => ({
+    arma: juego.armaActual.id,
+    visual: juego.armaVisual,
+    ranura: juego.ranuraActiva,
+    municion: juego.municion.enCargador,
+    capacidad: juego.municion.capacidad,
+    nombreHud: document.querySelector('#hud-arma .arma-nombre').textContent,
+  }))()`);
+  afirmar(
+    arsenalInicial.arma === 'vk7' &&
+      arsenalInicial.visual === 'vk7' &&
+      arsenalInicial.ranura === 'primaria' &&
+      arsenalInicial.municion === 30 &&
+      arsenalInicial.capacidad === 30 &&
+      arsenalInicial.nombreHud === 'FUSIL VK-7',
+    `la partida arranca con la primaria de asalto y su munición (${JSON.stringify(arsenalInicial)})`
+  );
+  await pagina.evaluate('juego.cambiarArma()');
+  await esperar(120);
+  const arsenalCambio = await pagina.evaluate(`(() => ({
+    arma: juego.armaActual.id,
+    visual: juego.armaVisual,
+    ranura: juego.ranuraActiva,
+    municion: juego.municion.enCargador,
+    espera: juego.enfriamientoDisparo,
+    nombreHud: document.querySelector('#hud-arma .arma-nombre').textContent,
+    otraHud: document.querySelector('#hud-arma .arma-otra').textContent,
+  }))()`);
+  afirmar(
+    arsenalCambio.arma === 'k9' &&
+      arsenalCambio.visual === 'k9' &&
+      arsenalCambio.ranura === 'secundaria' &&
+      arsenalCambio.municion === 15 &&
+      arsenalCambio.espera > 0 &&
+      arsenalCambio.nombreHud === 'P-9 CÓNDOR' &&
+      arsenalCambio.otraHud.includes('VK-7'),
+    `cambiar arma equipa la secundaria P-9 con su munición y su HUD (${JSON.stringify(arsenalCambio)})`
+  );
+  await pagina.evaluate(`(() => {
+    const e = juego.estado;
+    juego.saltarA(e.x, e.y, e.z, 0, 1.1);
+  })()`);
+  await pagina.waitForFunction('juego.enfriamientoDisparo <= 0', { timeout: 3000, polling: 50 });
+  await pagina.evaluate('juego.disparar()');
+  await esperar(80);
+  const trasDisparo = await pagina.evaluate(`({
+    municion: juego.municion.enCargador,
+    enfriamiento: juego.enfriamientoDisparo,
+    hud: document.querySelector('#hud-arma .arma-cargador').textContent,
+  })`);
+  afirmar(
+    trasDisparo.municion === 14 && trasDisparo.enfriamiento > 0 && trasDisparo.hud === '14',
+    `disparar con la P-9 gasta una bala y fija el enfriamiento (${JSON.stringify(trasDisparo)})`
+  );
+  await pagina.waitForFunction('juego.enfriamientoDisparo <= 0', { timeout: 3000, polling: 50 });
+  await pagina.evaluate('juego.recargar()');
+  await esperar(350);
+  const enRecarga = await pagina.evaluate(`({
+    recargando: juego.recargando,
+    progreso: juego.progresoRecarga,
+    hud: document.getElementById('hud-arma').classList.contains('recargando'),
+  })`);
+  afirmar(
+    enRecarga.recargando && enRecarga.progreso > 0 && enRecarga.progreso < 1 && enRecarga.hud,
+    `la recarga avanza con barra en el HUD (${JSON.stringify(enRecarga)})`
+  );
+  await pagina.waitForFunction(
+    `!juego.recargando && !document.getElementById('hud-arma').classList.contains('recargando')`,
+    { timeout: 4000, polling: 50 }
+  );
+  const trasRecarga = await pagina.evaluate(`(() => ({
+    municion: juego.municion.enCargador,
+    recargando: juego.recargando,
+    hud: document.getElementById('hud-arma').classList.contains('recargando'),
+    cifra: document.querySelector('#hud-arma .arma-cargador').textContent,
+  }))()`);
+  afirmar(
+    trasRecarga.municion === 15 && !trasRecarga.recargando && !trasRecarga.hud && trasRecarga.cifra === '15',
+    `al terminar la recarga el cargador vuelve a estar lleno (${JSON.stringify(trasRecarga)})`
+  );
+  await pagina.evaluate('juego.cambiarArma()');
+  await esperar(120);
+  const vueltaArsenal = await pagina.evaluate(`({
+    arma: juego.armaActual.id,
+    visual: juego.armaVisual,
+    ranura: juego.ranuraActiva,
+    municion: juego.municion.enCargador,
+  })`);
+  afirmar(
+    vueltaArsenal.arma === 'vk7' &&
+      vueltaArsenal.visual === 'vk7' &&
+      vueltaArsenal.ranura === 'primaria' &&
+      vueltaArsenal.municion === 30,
+    `volver a la primaria conserva su cargador lleno (${JSON.stringify(vueltaArsenal)})`
+  );
+
+  const solapes = await pagina.evaluate(`(() => {
+    const rect = (sel) => {
+      const el = document.querySelector(sel);
+      if (!el || el.hidden || el.classList.contains('oculto') || getComputedStyle(el).display === 'none') return null;
+      const b = el.getBoundingClientRect();
+      return { x: b.left, y: b.top, r: b.right, b: b.bottom };
+    };
+    const cruza = (a, b) => !!a && !!b && a.x < b.r && a.r > b.x && a.y < b.b && a.b > b.y;
+    const arma = rect('#hud-arma');
+    const vida = rect('#hud-vida');
+    const hab = rect('#habilidad-mov');
+    const pistas = rect('#hud-pistas');
+    return {
+      armaVida: cruza(arma, vida),
+      armaHab: cruza(arma, hab),
+      armaPistas: cruza(arma, pistas),
+      vidaPistas: cruza(vida, pistas),
+      habPistas: cruza(hab, pistas),
+    };
+  })()`);
+  afirmar(
+    !solapes.armaVida && !solapes.armaHab && !solapes.armaPistas && !solapes.vidaPistas && !solapes.habPistas,
+    `el panel de arma no se solapa con vida, habilidad ni pistas (${JSON.stringify(solapes)})`
+  );
+
   // Para probar el disparo, el jugador no muere y el bot casi no acierta.
   await pagina.evaluate(`
     juego.jugador.vida = 100000;

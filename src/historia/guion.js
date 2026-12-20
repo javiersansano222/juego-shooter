@@ -82,4 +82,4 @@ export const ENTRADA_RED = {
   lineas: [{ quien: 'VEIL', texto: 'Evaluación de sector iniciada. La red registrará los resultados de cada unidad.' }],
 };
 
-export const CONTROLES = 'WASD mover · ratón mirar · Espacio saltar · Q/Shift/C deslizarte · E habilidad de clase · 1-4 gestos';
+export const CONTROLES = 'WASD mover · ratón mirar · Espacio saltar · Q/Shift/C deslizarte · E habilidad de clase · clic disparar · clic der. apuntar · R recargar · X cambiar arma · 1-4 gestos';

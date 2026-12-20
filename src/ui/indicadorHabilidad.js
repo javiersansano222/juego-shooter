@@ -3,7 +3,7 @@ import { HABILIDADES } from '../logic/habilidadesMovimiento.js';
 export function crearIndicadorHabilidad() {
   const estilo = document.createElement('style');
   estilo.textContent = `
-    #habilidad-mov { position:fixed; right:3%; bottom:13%; z-index:12; pointer-events:none;
+    #habilidad-mov { position:fixed; right:18px; bottom:204px; z-index:12; pointer-events:none;
       color:#d5eff6; font:600 11px ui-monospace,monospace; text-shadow:0 2px 6px #000; text-align:right; }
     #habilidad-mov[hidden] { display:none; }
     #habilidad-mov .estado-hab { padding:8px 12px; background:#101a25d9; border-right:2px solid #82d6e8; }
