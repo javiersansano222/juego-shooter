@@ -16,17 +16,17 @@ export const DURACION_DESPLIEGUE =
 // sobre el suelo. Así el mismo dato sirve para cualquier spawn de la ciudad.
 export const DATOS_DESPLIEGUE = {
   campana: {
-    factionName: 'CENTINELA',
-    tagline: 'ESTACIÓN RELÁMPAGO · PROTOCOLO DE DESPLIEGUE',
-    voiceClip: 'centinela-despliegue',
-    voiceText: 'Unidad en línea. Despliegue autorizado. La arena te espera.',
+    factionName: 'VEIL',
+    tagline: 'IRON VEIL · PROTOCOLO DE ACCESO',
+    voiceClip: 'veil-despliegue',
+    voiceText: 'VEIL. Unidad en línea. Acceso autorizado.',
     cameraStartPoint: { x: 0, y: 7, z: 11, yaw: 0, pitch: -0.26 },
   },
   red: {
     factionName: 'DISTRITO 09',
-    tagline: 'SECTOR DE COMBATE · ELIMINACIÓN',
-    voiceClip: 'distrito09-despliegue',
-    voiceText: 'Distrito nueve. Combate de eliminación. Sincronizando unidades.',
+    tagline: 'IRON VEIL · SECTOR 09',
+    voiceClip: 'sector09-despliegue',
+    voiceText: 'Sector nueve. Enlace establecido.',
     cameraStartPoint: { x: 0, y: 7, z: 11, yaw: 0, pitch: -0.26 },
   },
 };

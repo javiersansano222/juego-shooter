@@ -55,7 +55,7 @@ export function crearMenu(acciones = {}) {
     .menu-kicker::before { content: ''; width: 26px; height: 2px; flex: 0 0 auto;
                            background: linear-gradient(90deg, var(--v-cian), rgba(125, 239, 255, 0.1));
                            box-shadow: 0 0 12px rgba(41, 230, 255, 0.6); }
-    .menu-logo { margin: 18px 0 4px -4px; font-size: clamp(84px, 11vw, 156px); line-height: 0.82;
+    .menu-logo { margin: 18px 0 4px -4px; font-size: clamp(48px, 8.2vw, 116px); line-height: 0.82;
                  letter-spacing: 0.08em; font-weight: 800; color: #b6f7ff;
                  background: linear-gradient(180deg, #f4fdff 0%, #b6f7ff 42%, #5cc8ff 78%, #2f8cff 100%);
                  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
@@ -325,26 +325,24 @@ export function crearMenu(acciones = {}) {
   raiz.className = 'menu';
   raiz.innerHTML = `
     <section class="menu-capa" data-pantalla="titulo">
-      <div class="menu-kicker">CHISPA · ESTACIÓN RELÁMPAGO</div>
-      <h1 class="menu-logo">VATIO</h1>
-      <div class="menu-lema">DUELOS DE CORRIENTE</div>
+      <div class="menu-kicker">SECTOR 09 · MEGACIUDAD</div>
+      <h1 class="menu-logo">IRON VEIL</h1>
+      <div class="menu-lema">ARCHIVOS DE LA CIUDAD</div>
       <p class="menu-premisa">
-        Llevas 400 ciclos sin recarga y tus implantes aguantan poco más. La estación
-        ofrece cinco duelos: ganas energía o te apagas. En la arena, otros operativos
-        con implantes ya están calentando.
+        VEIL gobierna la megaciudad y controla los recuerdos de sus habitantes. Un operativo sin identidad despierta en el sector nueve. Cada prueba lo acerca al archivo que la ciudad mantiene oculto.
       </p>
       <div class="menu-mundo">
-        <span>WALL-RUN</span><span>DOBLE SALTO</span><span>SLIDE</span><span>4 CLASES</span><span>10 CAMUFLAJES</span>
+        <span>WALL-RUN</span><span>DOBLE SALTO</span><span>SLIDE</span><span>3 CLASES</span><span>10 CAMUFLAJES</span>
       </div>
       <div class="menu-botones">
         <button type="button" class="menu-boton principal menu-jugar">Jugar</button>
       </div>
-      <div class="menu-pie">v0.6.0 · sesión 6 de 8</div>
+      <div class="menu-pie">IRON VEIL · PROYECTO</div>
     </section>
 
     <section class="menu-capa" data-pantalla="principal">
       <div class="principal-col">
-        <div class="menu-kicker">ESTACIÓN RELÁMPAGO</div>
+        <div class="menu-kicker">IRON VEIL</div>
         <h2 class="menu-titulo">MENÚ</h2>
         <div class="menu-sub">ELIGE CÓMO ENTRAR</div>
         <div class="menu-botones menu-modos">

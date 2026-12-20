@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { crearManos } from './manos.js';
 
 // Fusil de asalto VK-7 en primera persona: escena aparte que se pinta encima
 // del mundo para que el cañón no atraviese las paredes. Tiene piezas reales
@@ -75,27 +76,6 @@ function texturaPolimero() {
   return t;
 }
 
-function texturaTejido() {
-  const { c, ctx } = lienzo(128, 128);
-  ctx.fillStyle = '#2f3538';
-  ctx.fillRect(0, 0, 128, 128);
-  // Trama de tejido táctico.
-  for (let y = 0; y < 128; y += 4) {
-    ctx.fillStyle = `rgba(8,10,12,${0.18 + (y % 8 === 0 ? 0.12 : 0)})`;
-    ctx.fillRect(0, y, 128, 2);
-  }
-  for (let x = 0; x < 128; x += 4) {
-    ctx.fillStyle = 'rgba(120,130,140,0.06)';
-    ctx.fillRect(x, 0, 1, 128);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.RepeatWrapping;
-  t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(2, 2);
-  return t;
-}
-
 function texturaFogon() {
   const { c, ctx } = lienzo(128, 128);
   ctx.clearRect(0, 0, 128, 128);
@@ -139,10 +119,15 @@ function texturaHumo() {
   return t;
 }
 
-export function crearArma() {
+export function crearArma({ renderer, entorno = null } = {}) {
   const escena = new THREE.Scene();
+  if (entorno) {
+    escena.environment = entorno;
+    escena.environmentIntensity = 1.1;
+  }
   const camara = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 0.01, 12);
   camara.position.set(0, 0, 0);
+  void renderer;
 
   // Tres luces con intención: clave cálida del atardecer, contraluz cian de
   // la estación y un rebote magenta que separa el arma del fondo oscuro.
@@ -173,7 +158,6 @@ export function crearArma() {
 
   const texAcero = texturaAcero();
   const texPolimero = texturaPolimero();
-  const texTejido = texturaTejido();
 
   const matAcero = new THREE.MeshStandardMaterial({
     color: 0x9aa4b4,
@@ -234,23 +218,6 @@ export function crearArma() {
     emissive: 0x1a7a90,
     emissiveIntensity: 0.5,
     depthWrite: false,
-  });
-  const matGuante = new THREE.MeshStandardMaterial({
-    color: 0x3a3d42,
-    map: texTejido,
-    roughness: 0.9,
-    metalness: 0.04,
-  });
-  const matGuanteCuero = new THREE.MeshStandardMaterial({
-    color: 0x202226,
-    roughness: 0.78,
-    metalness: 0.06,
-  });
-  const matManga = new THREE.MeshStandardMaterial({
-    color: 0x3e453f,
-    map: texTejido,
-    roughness: 0.92,
-    metalness: 0.03,
   });
   const matLatón = new THREE.MeshStandardMaterial({
     color: 0xc49a4a,
@@ -432,43 +399,7 @@ export function crearArma() {
   const miraLocalY = 0.14 + 0.095;
   const miraLocalZ = -0.03 + 0.014;
 
-  // --- Manos enguantadas y antebrazos -------------------------------------
-  const manoDer = new THREE.Group();
-  manoDer.position.set(0.005, -0.1, 0.18);
-  manoDer.rotation.set(-0.3, 0, 0);
-  raiz.add(manoDer);
-  caja(0.092, 0.105, 0.095, matGuante, 0.022, -0.07, 0.015, 0, 0, -0.08, manoDer);
-  caja(0.025, 0.05, 0.085, matGuanteCuero, -0.035, -0.055, -0.02, 0, 0, 0.25, manoDer);
-  for (let i = 0; i < 4; i++) {
-    caja(0.085, 0.024, 0.062, matGuante, -0.015, -0.025 - i * 0.027, -0.046, 0.2, 0, 0, manoDer);
-    caja(0.02, 0.023, 0.04, matGuanteCuero, 0.03, -0.025 - i * 0.027, -0.078, 0.5, 0, 0, manoDer);
-  }
-  const antebrazoDer = new THREE.Group();
-  antebrazoDer.position.set(0.12, -0.34, 0.34);
-  antebrazoDer.rotation.set(0.55, 0.18, 0.1);
-  raiz.add(antebrazoDer);
-  cilindro(0.075, 0.085, 0.44, 10, matManga, 0, -0.2, 0, 0, 0, 0, antebrazoDer);
-  cilindro(0.08, 0.08, 0.07, 10, matGuanteCuero, 0, 0.01, 0, 0, 0, 0, antebrazoDer);
-  // Implante de muñeca del operativo (el jugador también lleva uno).
-  caja(0.035, 0.012, 0.075, matAceroOscuro, -0.055, -0.03, 0.025, 0, 0.12, 0, antebrazoDer);
-  caja(0.02, 0.008, 0.035, matCian, -0.061, -0.03, 0.025, 0, 0.12, 0, antebrazoDer);
-
-  const manoIzq = new THREE.Group();
-  manoIzq.position.set(0.005, -0.035, -0.37);
-  manoIzq.rotation.set(0.12, 0, 0.08);
-  raiz.add(manoIzq);
-  caja(0.095, 0.04, 0.13, matGuante, 0, -0.06, 0, 0, 0, 0, manoIzq);
-  for (let i = 0; i < 4; i++) {
-    caja(0.06, 0.036, 0.025, matGuante, 0.02, 0.005, -0.048 + i * 0.031, 0, 0, 0.15, manoIzq);
-    caja(0.022, 0.036, 0.025, matGuanteCuero, -0.02, 0.012, -0.048 + i * 0.031, 0, 0, -0.25, manoIzq);
-  }
-  caja(0.03, 0.045, 0.06, matGuanteCuero, -0.06, -0.02, 0.015, 0, 0, 0.35, manoIzq);
-  const antebrazoIzq = new THREE.Group();
-  antebrazoIzq.position.set(-0.13, -0.25, -0.04);
-  antebrazoIzq.rotation.set(0.32, -0.1, -0.35);
-  raiz.add(antebrazoIzq);
-  cilindro(0.07, 0.082, 0.44, 10, matManga, 0, -0.19, 0.02, 0, 0, 0, antebrazoIzq);
-  cilindro(0.075, 0.075, 0.065, 10, matGuanteCuero, 0, 0.045, 0, 0, 0, 0, antebrazoIzq);
+  crearManos(raiz);
 
   // --- Fogonazo, humo y casquillos ----------------------------------------
   const texFogon = texturaFogon();
@@ -679,6 +610,8 @@ export function crearArma() {
   }
 
   return {
+    escena,
+    camara,
     actualizar,
     disparar,
     render,

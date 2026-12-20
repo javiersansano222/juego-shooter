@@ -3,26 +3,143 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Vatio</title>
+  <title>IRON VEIL</title>
   <link rel="icon" href="data:," />
   <style>
     html, body {
-      margin: 0;
-      height: 100%;
-      overflow: hidden;
-      background: #0d1321;
-      font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+      margin:0; height:100%; overflow:hidden; background:#0d1321;
+      font-family:ui-monospace,"Cascadia Mono",Consolas,monospace;
     }
-    #lienzo {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-      cursor: grab;
+    #lienzo { display:block; width:100vw; height:100vh; cursor:grab; }
+    #lienzo:active { cursor:grabbing; }
+    #portada-iron-veil {
+      position:fixed; inset:0; z-index:3000; display:grid; place-items:center;
+      overflow:hidden; color:#e7edf1; cursor:pointer;
+      background:radial-gradient(ellipse at 50% 45%,#263746 0%,#111c28 35%,#080e16 75%);
+      transition:opacity .85s ease;
     }
-    #lienzo:active { cursor: grabbing; }
+    #portada-iron-veil::before {
+      content:""; position:absolute; inset:0; pointer-events:none; opacity:.2;
+      background:repeating-linear-gradient(90deg,transparent 0 3px,#000 4px 5px);
+    }
+    .luz-portada {
+      position:absolute; inset:-30%; pointer-events:none;
+      background:radial-gradient(ellipse at center,#a4d5e51d 0%,#679bb50d 24%,transparent 60%);
+      animation:luz-portada 4s ease-out both;
+    }
+    .marco-portada {
+      position:absolute; inset:5%; pointer-events:none; opacity:.42;
+      background:
+        linear-gradient(#77909e,#77909e) left top/36px 1px,
+        linear-gradient(#77909e,#77909e) left top/1px 36px,
+        linear-gradient(#77909e,#77909e) right top/36px 1px,
+        linear-gradient(#77909e,#77909e) right top/1px 36px,
+        linear-gradient(#77909e,#77909e) left bottom/36px 1px,
+        linear-gradient(#77909e,#77909e) left bottom/1px 36px,
+        linear-gradient(#77909e,#77909e) right bottom/36px 1px,
+        linear-gradient(#77909e,#77909e) right bottom/1px 36px;
+      background-repeat:no-repeat; animation:marco-portada 1.2s ease-out both;
+    }
+    .linea-portada {
+      position:absolute; top:50%; left:0; width:100%; height:1px; pointer-events:none;
+      background:linear-gradient(90deg,transparent,#a4d7e645,#d3edff8a,#a4d7e645,transparent);
+      box-shadow:0 0 18px #8bd1ef55;
+      animation:linea-portada 2.3s .15s ease-in-out both;
+    }
+    .marca-portada {
+      position:relative; text-align:center; padding:24px;
+      transition:transform .85s ease,filter .85s ease;
+    }
+    .marca-portada::before {
+      content:""; display:block; width:70px; height:3px; margin:0 auto 25px;
+      background:#c5a16d; box-shadow:0 0 16px #c5a16d55;
+      animation:barra-portada .8s .15s ease-out both;
+    }
+    .marca-portada h1 {
+      margin:0; font-family:Impact,"Arial Black",system-ui,sans-serif;
+      font-size:clamp(48px,12vw,170px); font-weight:900; line-height:.95;
+      letter-spacing:.075em; white-space:nowrap; color:#e3e9ee;
+      animation:revelar-titulo 1.35s .35s cubic-bezier(.22,.7,.2,1) both;
+    }
+    .titulo-metal {
+      display:inline-block; position:relative;
+      background:linear-gradient(180deg,#ffffff 8%,#b5c3cd 45%,#687d8d 75%,#c9d6df 100%);
+      background-clip:text; -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+      filter:drop-shadow(0 5px 14px #0008);
+    }
+    .reflejo-titulo {
+      position:absolute; inset:0; pointer-events:none;
+      background:linear-gradient(105deg,transparent 36%,#ffffffcc 49%,transparent 62%);
+      background-size:240% 100%; background-clip:text; -webkit-background-clip:text;
+      -webkit-text-fill-color:transparent;
+      animation:reflejo-portada 2.2s 1.1s ease-in-out both;
+    }
+    .marca-portada p {
+      margin:22px 0 0; color:#9cb1c1; font-size:clamp(10px,1.3vw,16px);
+      letter-spacing:.32em; text-transform:uppercase;
+      animation:marco-portada .8s 1.3s ease-out both;
+    }
+    #portada-iron-veil button, #activar-musica {
+      border:1px solid #728695; background:#101a25bb; color:#d5e0e8; padding:9px 16px;
+      font:600 11px ui-monospace,monospace; letter-spacing:.15em; cursor:pointer;
+    }
+    #portada-iron-veil button {
+      position:absolute; bottom:7%; left:50%; transform:translateX(-50%);
+      animation:marco-portada .7s 1.7s ease-out both;
+    }
+    #activar-musica {
+      position:fixed; right:22px; bottom:20px; z-index:3100;
+      background:#101a25e8; letter-spacing:.08em;
+    }
+    #activar-musica[hidden] { display:none; }
+    button:focus-visible { outline:2px solid #a7e9f4; outline-offset:3px; }
+    #portada-iron-veil.portada-salida { opacity:0; pointer-events:none; }
+    .portada-salida .marca-portada { transform:scale(1.055); filter:blur(3px); }
+    @keyframes luz-portada {
+      from { opacity:.15; transform:scale(.75); }
+      45% { opacity:1; }
+      to { opacity:.55; transform:scale(1.12); }
+    }
+    @keyframes marco-portada { from { opacity:0; } to { opacity:.8; } }
+    @keyframes barra-portada { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+    @keyframes revelar-titulo {
+      from { clip-path:inset(0 100% 0 0); transform:translateY(8px); opacity:.5; }
+      to { clip-path:inset(0 0 0 0); transform:translateY(0); opacity:1; }
+    }
+    @keyframes reflejo-portada {
+      from { background-position:120% 0; opacity:0; }
+      15% { opacity:1; }
+      85% { opacity:1; }
+      to { background-position:-80% 0; opacity:0; }
+    }
+    @keyframes linea-portada {
+      from { opacity:0; transform:translateY(-13vh); }
+      25% { opacity:.8; }
+      to { opacity:0; transform:translateY(12vh); }
+    }
+    @media(prefers-reduced-motion:reduce) {
+      #portada-iron-veil, .marca-portada { transition:none; }
+      #portada-iron-veil *, #portada-iron-veil *::after, .marca-portada::before {
+        animation:none!important;
+      }
+      .linea-portada { display:none; }
+      .reflejo-titulo { display:none; }
+      .portada-salida .marca-portada { transform:none; filter:none; }
+    }
   </style>
 </head>
 <body>
+  <section id="portada-iron-veil" aria-label="Pantalla de título">
+    <div class="luz-portada" aria-hidden="true"></div>
+    <div class="marco-portada" aria-hidden="true"></div>
+    <div class="linea-portada" aria-hidden="true"></div>
+    <div class="marca-portada">
+      <h1><span class="titulo-metal">IRON VEIL<span class="reflejo-titulo" aria-hidden="true">IRON VEIL</span></span></h1>
+      <p>Archivos de la ciudad</p>
+    </div>
+    <button type="button">CONTINUAR</button>
+  </section>
+  <button type="button" id="activar-musica" hidden>♪ ACTIVAR SONIDO</button>
   <canvas id="lienzo"></canvas>
   <script type="module" src="/src/main.js"></script>
 </body>

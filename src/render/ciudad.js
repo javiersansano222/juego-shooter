@@ -23,11 +23,23 @@ export function crearCiudad() {
   };
 
   // --- Materiales ---------------------------------------------------------
+  const cargador = new THREE.TextureLoader();
+  function cargarMapa(nombre, repX, repY, color = false) {
+    const mapa = cargador.load(import.meta.env.BASE_URL + 'materiales/' + nombre + '.jpg');
+    mapa.wrapS = mapa.wrapT = THREE.RepeatWrapping;
+    mapa.repeat.set(repX, repY);
+    mapa.anisotropy = 8;
+    mapa.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    return mapa;
+  }
+
   const matAsfalto = new THREE.MeshStandardMaterial({
-    map: texturaAsfalto(),
-    roughness: 0.84,
-    metalness: 0.12,
-    color: 0xd2d6de,
+    map: cargarMapa('asphalt_02-color', 18, 18, true),
+    normalMap: cargarMapa('asphalt_02-normal', 18, 18),
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughnessMap: cargarMapa('asphalt_02-roughness', 18, 18),
+    roughness: 1,
+    metalness: 0,
   });
   const matSuelo = new THREE.MeshStandardMaterial({
     color: 0x15171d,
@@ -45,14 +57,34 @@ export function crearCiudad() {
     new THREE.MeshStandardMaterial({ color: 0x2a2c35, roughness: 0.86, metalness: 0.16 }),
     new THREE.MeshStandardMaterial({ color: 0x30303a, roughness: 0.82, metalness: 0.2 }),
   ];
+  const normalHormigon = cargarMapa('granular_concrete-normal', 6, 12);
+  const rugosidadHormigon = cargarMapa('granular_concrete-roughness', 6, 12);
+  const colorCubierta = cargarMapa('granular_concrete-color', 3, 3, true);
+  const normalCubierta = cargarMapa('granular_concrete-normal', 3, 3);
+  const rugosidadCubierta = cargarMapa('granular_concrete-roughness', 3, 3);
+  for (const techo of matTechos) {
+    techo.map = colorCubierta;
+    techo.normalMap = normalCubierta;
+    techo.normalScale.set(0.5, 0.5);
+    techo.roughnessMap = rugosidadCubierta;
+    techo.color.setHex(0xb7b5af);
+    techo.roughness = 1;
+    techo.metalness = 0;
+  }
   const fachadas = variantes.map((map, i) => {
+    const relieve = map.clone();
+    relieve.colorSpace = THREE.NoColorSpace;
     const lado = new THREE.MeshStandardMaterial({
+      normalMap: normalHormigon,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughnessMap: rugosidadHormigon,
+
       map,
-      roughness: 0.72,
+      roughness: 0.78,
       metalness: 0.18,
       emissive: 0xffffff,
       emissiveMap: map,
-      emissiveIntensity: 0.34,
+      emissiveIntensity: 0.12,
     });
     return [lado, lado, matTechos[i], matTechos[i], lado, lado];
   });
@@ -202,16 +234,22 @@ export function crearCiudad() {
   grupo.add(base);
 
   // Aceras planas: guían la vista y separan calzada de fachada.
-  const matAcera = new THREE.MeshStandardMaterial({
-    color: 0x585c66,
-    roughness: 0.88,
-    metalness: 0.08,
-  });
+  function materialAcera(rx, ry) {
+    return new THREE.MeshStandardMaterial({
+      map: cargarMapa('concrete_pavement_02-color', rx, ry, true),
+      normalMap: cargarMapa('concrete_pavement_02-normal', rx, ry),
+      roughnessMap: cargarMapa('concrete_pavement_02-roughness', rx, ry),
+      normalScale: new THREE.Vector2(0.6, 0.6),
+      roughness: 1,
+      metalness: 0,
+    });
+  }
+  const matAcera = materialAcera(35, 1);
+  const matAceraCruzada = materialAcera(1, 35);
   for (const lado of [-1, 1]) {
     grupo.add(caja(140, 0.05, 3.4, matAcera, 0, 0.03, lado * 12.1));
-    grupo.add(caja(3.4, 0.05, 140, matAcera, lado * 12.1, 0.03, 0));
+    grupo.add(caja(3.4, 0.05, 140, matAceraCruzada, lado * 12.1, 0.03, 0));
   }
-
   // Guías de neón en los bordes de la calzada: dibujan las dos avenidas hasta
   // la plaza y separan con claridad calle, acera y fachada.
   for (const lado of [-1, 1]) {
@@ -314,6 +352,14 @@ export function crearCiudad() {
   // --- Edificios y props --------------------------------------------------
   const torres = [];
 
+  // Detalles arquitectónicos agrupados para reducir las llamadas de dibujo.
+  const detallesArquitectonicos = new Map();
+  function detalleArquitectonico(material, ancho, alto, fondo, x, y, z) {
+    if (!detallesArquitectonicos.has(material)) detallesArquitectonicos.set(material, []);
+    const matriz = new THREE.Matrix4().makeScale(ancho, alto, fondo);
+    matriz.setPosition(x, y, z);
+    detallesArquitectonicos.get(material).push(matriz);
+  }
   function anadirEdificio(c) {
     const ancho = c.max[0] - c.min[0];
     const alto = c.max[1] - c.min[1];
@@ -334,17 +380,36 @@ export function crearCiudad() {
     // Remate de azotea: cornisa y franja de neón en las torres altas.
     const cornisa = caja(ancho + 0.35, 0.22, fondo + 0.35, matTechos[0], x, c.max[1] - 0.02, z);
     grupo.add(cornisa);
-    if (alto >= 12) {
-      const color = alto >= 17 ? 0xff6fae : 0x8ffcff;
-      const cinta = caja(ancho + 0.42, 0.08, fondo + 0.42, new THREE.MeshBasicMaterial({
-        color,
-        transparent: true,
-        opacity: 0.55,
-        toneMapped: false,
-      }), x, c.max[1] + 0.09, z);
-      grupo.add(cinta);
+    // Petos de cubierta y equipos de ventilación con rejillas.
+    const techoY = c.max[1];
+    const peto = 0.18;
+    for (const lado of [-1, 1]) {
+      detalleArquitectonico(matTechos[0], ancho, 0.48, peto, x, techoY + 0.24, z + lado * (fondo / 2 - peto / 2));
+      detalleArquitectonico(matTechos[0], peto, 0.48, fondo, x + lado * (ancho / 2 - peto / 2), techoY + 0.24, z);
     }
-
+    if (ancho > 5 && fondo > 5) {
+      const ux = x - ancho * 0.24;
+      const uz = z + fondo * 0.2;
+      const uw = Math.min(2.4, ancho * 0.27);
+      const ud = Math.min(2.8, fondo * 0.3);
+      detalleArquitectonico(matMetalOscuro, uw + 0.18, 0.16, ud + 0.18, ux, techoY + 0.08, uz);
+      detalleArquitectonico(matMetal, uw, 0.85, ud, ux, techoY + 0.58, uz);
+      detalleArquitectonico(matGoma, uw * 0.88, 0.035, ud * 0.86, ux, techoY + 1.02, uz);
+      for (let l = 0; l < 7; l++) {
+        detalleArquitectonico(matMetal, uw * 0.86, 0.04, 0.07, ux, techoY + 1.05, uz + (l - 3) * ud * 0.115);
+      }
+    }
+    // Salientes de hormigón en las fachadas que dan a la calle.
+    const ladoX = x >= 0 ? -1 : 1;
+    const ladoZ = z >= 0 ? -1 : 1;
+    for (let altura = 3.1; altura < alto - 0.6; altura += 3.1) {
+      const repisaX = caja(0.22, 0.12, fondo + 0.12, matTechos[0],
+        x + ladoX * (ancho / 2 + 0.04), c.min[1] + altura, z);
+      const repisaZ = caja(ancho + 0.12, 0.12, 0.22, matTechos[0],
+        x, c.min[1] + altura, z + ladoZ * (fondo / 2 + 0.04));
+      repisaX.castShadow = repisaZ.castShadow = false;
+      grupo.add(repisaX, repisaZ);
+    }
     // Caja de escalera en algunas azoteas (silueta reconocible).
     if (alto >= 9 && alto % 2 === 0) {
       grupo.add(caja(3.2, 2.1, 3.2, matTechos[1], x + ancho * 0.2, c.max[1] + 1.05, z - fondo * 0.18));
@@ -435,7 +500,7 @@ export function crearCiudad() {
     const y = (c.min[1] + c.max[1]) / 2;
     const z = (c.min[2] + c.max[2]) / 2;
     const color = c.color ?? 0xb85a3c;
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.72, metalness: 0.38 });
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.38 });
     grupo.add(caja(ancho, alto, fondo, mat, x, y, z));
     // Costillas y puertas.
     for (let i = -2; i <= 2; i++) {
@@ -779,10 +844,10 @@ export function crearCiudad() {
   }
 
   // --- Luces de la ciudad -------------------------------------------------
-  const hemi = new THREE.HemisphereLight(0xb7d4ff, 0x2a2230, 1.35);
+  const hemi = new THREE.HemisphereLight(0xd8e5f2, 0x534b43, 1.05);
   grupo.add(hemi);
 
-  const sol = new THREE.DirectionalLight(0xffb480, 3.1);
+  const sol = new THREE.DirectionalLight(0xffdfb8, 2.5);
   sol.position.set(62, 84, 28);
   sol.castShadow = true;
   sol.shadow.mapSize.set(1024, 1024);
@@ -795,15 +860,15 @@ export function crearCiudad() {
   sol.target.position.set(0, 0, 0);
   grupo.add(sol, sol.target);
 
-  const relleno = new THREE.DirectionalLight(0x6b8cff, 1.05);
+  const relleno = new THREE.DirectionalLight(0xc2d8ef, 0.65);
   relleno.position.set(-58, 42, -64);
   grupo.add(relleno);
 
-  const luzPlaza = new THREE.PointLight(0x7ff4ff, 24, 32, 1.7);
+  const luzPlaza = new THREE.PointLight(0xd4e9f2, 10, 22, 1.7);
   luzPlaza.position.set(0, 6, 0);
   grupo.add(luzPlaza);
 
-  const luzCalle = new THREE.PointLight(0xffa25c, 24, 36, 1.8);
+  const luzCalle = new THREE.PointLight(0xffdbad, 12, 24, 1.8);
   luzCalle.position.set(0, 7, 24);
   grupo.add(luzCalle);
 
@@ -841,6 +906,13 @@ export function crearCiudad() {
 
   // --- Animación ----------------------------------------------------------
   let t = 0;
+  for (const [material, matrices] of detallesArquitectonicos) {
+    const lote = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, matrices.length);
+    matrices.forEach((matriz, i) => lote.setMatrixAt(i, matriz));
+    lote.instanceMatrix.needsUpdate = true;
+    lote.receiveShadow = true;
+    grupo.add(lote);
+  }
   function actualizar(dt) {
     t += dt;
     for (let i = 0; i < animados.anillos.length; i++) {

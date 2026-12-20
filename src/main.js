@@ -1,5 +1,8 @@
+import { iniciarPantallaTitulo } from './ui/pantallaTitulo.js';
+import { crearIndicadorHabilidad } from './ui/indicadorHabilidad.js';
 import * as THREE from 'three';
 import { crearEscena } from './render/escena.js';
+import { crearEntornos } from './render/entorno.js';
 import { crearPixel, configurarRenderer } from './render/pixel.js';
 import { crearPrimeraPersona } from './render/primeraPersona.js';
 import { crearCombate } from './render/combate.js';
@@ -60,17 +63,19 @@ import {
 } from './red/rankingSupabase.js';
 
 const lienzo = document.getElementById('lienzo');
-const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true });
+const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
 configurarRenderer(renderer);
+const entornos = crearEntornos(renderer);
 
-const { escena, camara, actualizar, ponerLucesBajas, avatarJugador, aplicarAspecto, vitrina } = crearEscena();
-const pixel = crearPixel(renderer);
+const { escena, camara, actualizar, ponerLucesBajas, avatarJugador, aplicarAspecto, vitrina } = crearEscena({ entornos });
 const vista = crearPrimeraPersona(lienzo);
 const combate = crearCombate(escena);
-const arma = crearArma();
+const arma = crearArma({ renderer, entorno: entornos.arena });
+const pixel = crearPixel(renderer, { arma });
 const audio = crearAudio();
 const f3 = crearPanelF3();
 const hud = crearHUD({ alMenu: volverAlMenu });
+const indicadorHabilidad = crearIndicadorHabilidad();
 const despliegue = crearDespliegue({
   alFase: entrarFaseDespliegue,
   alTerminar: terminarDespliegue,
@@ -115,6 +120,7 @@ let redAcumulador = 0;
 let tiempoSala = 0;
 let esperaUnion = 0;
 let saltarPendiente = false;
+let habilidadPendiente = false;
 let disparoPendiente = false;
 let ratonAbajo = false;
 let ratonDerechoAbajo = false;
@@ -241,6 +247,7 @@ function hudOcultoPorDespliegue() {
 
 function limpiarEntrada() {
   teclas.clear();
+  habilidadPendiente = false;
   saltarPendiente = false;
   disparoPendiente = false;
   ratonAbajo = false;
@@ -262,6 +269,7 @@ window.addEventListener('keydown', (e) => {
   if (controlesBloqueados()) return;
   teclas.add(e.code);
   if (e.code === 'Space' && !e.repeat) saltarPendiente = true;
+  if (e.code === 'KeyE' && !e.repeat && jugando) habilidadPendiente = true;
   if (e.code === 'KeyR' && mision && mision.completa) cargarMision(indiceMision);
   if (e.code === 'Escape' && emote) terminarEmote();
   if (!e.repeat && EMOTES[e.code] && jugando) {
@@ -315,6 +323,7 @@ function leerInput() {
     z,
     yaw: vista.control.yaw,
     saltar: saltarPendiente,
+    habilidad: habilidadPendiente,
     agacharse:
       teclas.has('ShiftLeft') ||
       teclas.has('ShiftRight') ||
@@ -322,6 +331,7 @@ function leerInput() {
       teclas.has('KeyQ'),
   };
   saltarPendiente = false;
+  habilidadPendiente = false;
   return input;
 }
 
@@ -1222,7 +1232,7 @@ function cargarPrologo() {
   hud.ocultarResultado();
   hud.ocultarMarcador();
   hud.ocultarCuentaAtras();
-  hud.ponerObjetivo('Registro de energía', 'ESTACIÓN RELÁMPAGO');
+  hud.ponerObjetivo('Registro de identidad', 'IRON VEIL');
   hud.actualizarTiempo(0);
   hud.ponerVida(jugador.vida, jugador.vidaMax);
   hud.mostrarBriefing(PROLOGO, () => cargarMision(0));
@@ -1359,7 +1369,7 @@ function empezar() {
   iniciarEntrada({
     tipo: 'campana',
     clave: cfg.id,
-    sistema: `ESTACIÓN RELÁMPAGO · MISIÓN ${guion.numero}`,
+    sistema: `IRON VEIL · MISIÓN ${guion.numero}`,
     titulo: guion.titulo,
     lugar: guion.lugar,
     objetivo: guion.objetivo,
@@ -1562,7 +1572,7 @@ function completar() {
   if (!gano) {
     hud.mostrarResultado(
       {
-        sistema: 'ESTACIÓN RELÁMPAGO · TORNEO',
+        sistema: 'IRON VEIL · TORNEO',
         titulo: 'Derrota',
         clase: 'derrota',
         datos: datosDeMision(),
@@ -1604,7 +1614,7 @@ function completar() {
   menu.mostrarPerfil(perfil);
   hud.mostrarResultado(
     {
-      sistema: 'ESTACIÓN RELÁMPAGO · MISIÓN SUPERADA',
+      sistema: 'IRON VEIL · MISIÓN SUPERADA',
       titulo: 'Misión completada',
       datos: datosDeMision(),
       progreso: progresoResultado(premio),
@@ -1685,6 +1695,7 @@ redimensionar();
 function pasoLogica(dt) {
   estado = paso(estado, leerInput(), mapa, FIXED, {
     velocidad: obtenerClase(perfil.clase).velocidad,
+    clase: perfil.clase,
   });
 
   if (jugador.invulnerable > 0) {
@@ -1862,6 +1873,7 @@ function pasoLogicaRed() {
   if (puedeJugar) {
     estado = paso(estado, leerInput(), mapaRed, FIXED, {
       velocidad: obtenerClase(perfil.clase).velocidad,
+      clase: perfil.clase,
     });
     if (ratonAbajo && vista.control.bloqueado) disparoPendiente = true;
     if (disparoPendiente && !emote) {
@@ -1911,6 +1923,7 @@ function bucle() {
 
   const enMenu = !jugando && ['titulo', 'menu', 'multijugador', 'sala'].includes(pantalla);
   audio.musicaMenu(enMenu);
+  indicadorHabilidad.actualizar(estado, perfil.clase, jugando && !controlesBloqueados());
 
   if (entradaActiva) {
     entradaTiempo += dt;
@@ -2110,8 +2123,7 @@ function bucle() {
     apuntando,
   });
 
-  const metricas = pixel.render(escena, camara);
-  arma.render(renderer);
+  const metricas = pixel.render(escena, camara, dt, armaVisible);
 
   frames += 1;
   acumMs += dt * 1000;
@@ -2184,6 +2196,7 @@ const menu = crearMenu({
 menu.mostrarPerfil(perfil);
 
 prepararFondo();
+iniciarPantallaTitulo(mostrarPrincipal);
 requestAnimationFrame(bucle);
 
 // --- API de depuración (la usan tools/captura.mjs y tools/humo-navegador.mjs) ---

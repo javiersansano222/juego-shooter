@@ -499,7 +499,7 @@ export function crearHUD({ alMenu = null } = {}) {
     mostrarBriefing(guion, cb) {
       alEmpezar = cb;
       bSistema.textContent =
-        guion.sistema ?? `ESTACIÓN RELÁMPAGO · MISIÓN ${guion.numero}`;
+        guion.sistema ?? `IRON VEIL · MISIÓN ${guion.numero}`;
       bTitulo.textContent = guion.titulo;
       bBoton.textContent = guion.boton ?? 'Empezar';
       bLineas.innerHTML = '';

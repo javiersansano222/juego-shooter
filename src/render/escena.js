@@ -38,10 +38,14 @@ function rellenarPersonaje(wrapper, escala, opciones) {
   return interno;
 }
 
-export function crearEscena() {
+export function crearEscena({ entornos = null } = {}) {
   const escena = new THREE.Scene();
   escena.background = new THREE.Color(0x130a2a);
   escena.fog = new THREE.Fog(0x2c164e, 70, 240);
+  if (entornos?.arena) {
+    escena.environment = entornos.arena;
+    escena.environmentIntensity = 0.9;
+  }
 
   const camara = new THREE.PerspectiveCamera(76, innerWidth / innerHeight, 0.05, 400);
   camara.rotation.order = 'YXZ';
@@ -58,6 +62,7 @@ export function crearEscena() {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
+      modoCiudad: { value: 0 },
       arriba: { value: new THREE.Color(0x090a26) },
       medio: { value: new THREE.Color(0x4b2472) },
       abajo: { value: new THREE.Color(0xff8a5c) },
@@ -72,6 +77,17 @@ export function crearEscena() {
       }`,
     fragmentShader: `
       varying vec3 vDir;
+      uniform float modoCiudad;
+      float hashCielo(vec2 p) {
+        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+      }
+      float ruidoCielo(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f*f*(3.0-2.0*f);
+        return mix(mix(hashCielo(i), hashCielo(i+vec2(1.0,0.0)), f.x),
+                   mix(hashCielo(i+vec2(0.0,1.0)), hashCielo(i+vec2(1.0)), f.x), f.y);
+      }
       uniform vec3 arriba;
       uniform vec3 medio;
       uniform vec3 abajo;
@@ -91,7 +107,16 @@ export function crearEscena() {
         c += vec3(1.0, 0.9, 0.72) * smoothstep(0.9975, 0.9992, s) * 1.4;
         // Bandas tenues de vapor espacial.
         c += vec3(0.35, 0.2, 0.55) * sin(h * 32.0 + d.x * 4.0) * 0.012;
-        // Dithering para evitar escalones en el degradado.
+        if (modoCiudad > 0.5) {
+          vec2 uv = d.xz / max(d.y + 0.12, 0.08) * 2.4;
+          float n = ruidoCielo(uv) * 0.58
+                  + ruidoCielo(uv * 2.03 + 11.7) * 0.28
+                  + ruidoCielo(uv * 4.11 + 23.1) * 0.14;
+          float nube = smoothstep(0.48, 0.76, n)
+                     * smoothstep(0.015, 0.14, d.y);
+          vec3 luzNube = mix(vec3(0.26, 0.30, 0.37), vec3(0.72, 0.58, 0.45), pow(s, 5.0));
+          c = mix(c, luzNube, nube * 0.52);
+        }        // Dithering para evitar escalones en el degradado.
         float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
         c += (n - 0.5) * 0.012;
         gl_FragColor = vec4(c, 1.0);
@@ -428,7 +453,7 @@ export function crearEscena() {
     return malla;
   }
 
-  const letreroPrincipal = letrero('VATIO', 'ESTACIÓN RELÁMPAGO', 0, 11.2, -31, 16, 4, '#8ffcff');
+  const letreroPrincipal = letrero('IRON VEIL', 'SECTOR 09', 0, 11.2, -31, 16, 4, '#8ffcff');
   letrero('ARENA 01', 'DUELOS DE CORRIENTE', 20, 7.4, -18, 9.6, 2.4, '#ffb347').rotation.y = -0.55;
 
   const anillosHolo = [];
@@ -802,22 +827,32 @@ export function crearEscena() {
 
   function aplicarEntorno() {
     const esCiudad = entornoActivo === 'ciudad';
+    cieloMat.uniforms.modoCiudad.value = esCiudad ? 1 : 0;
+    estrellas.visible = !esCiudad;
     grupoArena.visible = !esCiudad;
     ciudad.grupo.visible = esCiudad;
 
     if (esCiudad) {
+      if (entornos?.ciudad) {
+        escena.environment = entornos.ciudad;
+        escena.environmentIntensity = 1.0;
+      }
       escena.background.setHex(0x0b1226);
-      escena.fog.color.setHex(0x243254);
-      escena.fog.near = 58;
+      escena.fog.color.setHex(0x78838d);
+      escena.fog.near = 42;
       escena.fog.far = 250;
-      cieloMat.uniforms.arriba.value.setHex(0x070b22);
-      cieloMat.uniforms.medio.value.setHex(0x2a3a6e);
-      cieloMat.uniforms.abajo.value.setHex(0xe08a5a);
+      cieloMat.uniforms.arriba.value.setHex(0x354c65);
+      cieloMat.uniforms.medio.value.setHex(0x8197aa);
+      cieloMat.uniforms.abajo.value.setHex(0xc3ac98);
       cieloMat.uniforms.solDir.value.set(-0.35, 0.08, -0.93).normalize();
-      cieloMat.uniforms.solColor.value.setHex(0xffb070);
+      cieloMat.uniforms.solColor.value.setHex(0xffdbac);
       return;
     }
 
+    if (entornos?.arena) {
+      escena.environment = entornos.arena;
+      escena.environmentIntensity = lucesBajasActivo ? 0.7 : 0.9;
+    }
     escena.background.setHex(lucesBajasActivo ? 0x0b0618 : 0x130a2a);
     escena.fog.color.setHex(lucesBajasActivo ? 0x181030 : 0x321a58);
     escena.fog.near = 70;

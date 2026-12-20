@@ -46,8 +46,17 @@ try {
     if (m.type() === 'error') errores.push(m.text());
   });
 
-  await pagina.goto('http://127.0.0.1:5173/', { waitUntil: 'networkidle0', timeout: 30000 });
+  await pagina.goto('http://127.0.0.1:5173/', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await pagina.waitForFunction('window.__listo === true', { timeout: 15000 });
+
+  const portada = await pagina.evaluate(`({
+    existe: !!document.getElementById('portada-iron-veil'),
+    marca: document.querySelector('#portada-iron-veil .titulo-metal')?.childNodes[0]?.textContent.trim() ?? null,
+  })`);
+  afirmar(portada.existe && portada.marca === 'IRON VEIL', 'el juego arranca con la portada de IRON VEIL');
+  await pagina.screenshot({ path: 'capturas/sesion-06-portada.png' });
+  await pagina.evaluate(`document.querySelector('#portada-iron-veil button').click()`);
+  await pagina.waitForFunction("!document.getElementById('portada-iron-veil')", { timeout: 3000, polling: 50 });
 
   const titulo = await pagina.evaluate(`({
     pantalla: juego.pantalla,
@@ -56,8 +65,9 @@ try {
     boton: document.querySelector('.menu-jugar').textContent,
   })`);
   afirmar(
-    titulo.pantalla === 'titulo' && titulo.visible && titulo.logo === 'VATIO' && titulo.boton === 'Jugar',
-    'el juego arranca en la pantalla de título con el contexto'
+    (titulo.pantalla === 'menu' || titulo.pantalla === 'titulo') && titulo.visible &&
+      titulo.logo === 'IRON VEIL' && titulo.boton === 'Jugar',
+    'la portada da paso al menú principal de IRON VEIL con el botón Jugar'
   );
   await pagina.screenshot({ path: 'capturas/sesion-06-titulo.png' });
 
@@ -128,7 +138,7 @@ try {
   })`);
   afirmar(
     prologo.enPrologo && prologo.pantalla === 'prologo' && prologo.menuOculto &&
-      prologo.titulo === 'Unidad sin corriente' && prologo.boton === 'Aceptar el duelo',
+      prologo.titulo === 'Señal desconocida' && prologo.boton === 'Entrar en la ciudad',
     'Campaña abre el prólogo antes de la misión 1'
   );
   await pagina.screenshot({ path: 'capturas/sesion-04-prologo.png' });
@@ -142,8 +152,8 @@ try {
     oculto: document.querySelector('.panel').closest('.capa').classList.contains('oculto'),
   })`);
   afirmar(
-    !briefing1.enPrologo && briefing1.indice === 0 && briefing1.titulo === 'Despierta' && !briefing1.oculto,
-    'aceptar el duelo abre el briefing de la misión 1'
+    !briefing1.enPrologo && briefing1.indice === 0 && briefing1.titulo === 'La llegada' && !briefing1.oculto,
+    'entrar en la ciudad abre el briefing de la misión 1'
   );
   await pagina.evaluate(`document.querySelector('.panel button').click()`);
   await esperar(200);
@@ -154,7 +164,7 @@ try {
     titulo: document.querySelector('#entrada .titulo').textContent,
   })`);
   afirmar(
-    entrada1.activa && entrada1.visible && entrada1.duracion >= 8 && entrada1.titulo === 'Despierta',
+    entrada1.activa && entrada1.visible && entrada1.duracion >= 8 && entrada1.titulo === 'La llegada',
     'la misión 1 abre con la entrada cinematográfica'
   );
   await pagina.waitForFunction(
@@ -166,8 +176,8 @@ try {
     quien: document.querySelector('#entrada .dialogo .quien').textContent,
   })`);
   afirmar(
-    subtitulo1.quien === 'CENTINELA' && subtitulo1.texto.length > 20,
-    'la entrada presenta a Centinela y la transmisión de la misión'
+    subtitulo1.quien === 'NEXO' && subtitulo1.texto.length > 20,
+    'la entrada presenta a NEXO y la transmisión de la misión'
   );
   await pagina.screenshot({ path: 'capturas/entrada-campana.png' });
   await pagina.evaluate('juego.saltarEntrada()');
@@ -396,7 +406,7 @@ try {
     oculto: document.querySelector('.panel').closest('.capa').classList.contains('oculto'),
   })`);
   afirmar(
-    briefing2.indice === 1 && briefing2.titulo === 'Primer contacto' && !briefing2.oculto,
+    briefing2.indice === 1 && briefing2.titulo === 'Prueba de acceso' && !briefing2.oculto,
     'el botón Siguiente misión abre el briefing de la misión 2'
   );
 
@@ -486,7 +496,7 @@ try {
     oculto: document.querySelector('.panel').closest('.capa').classList.contains('oculto'),
   })`);
   afirmar(
-    briefing3.indice === 2 && briefing3.titulo === 'El rival' && !briefing3.oculto,
+    briefing3.indice === 2 && briefing3.titulo === 'La advertencia' && !briefing3.oculto,
     'el botón Siguiente misión abre el briefing de la misión 3'
   );
 
@@ -514,7 +524,7 @@ try {
     oculto: document.querySelector('.panel').closest('.capa').classList.contains('oculto'),
   })`);
   afirmar(
-    briefing4.indice === 3 && briefing4.titulo === 'El torneo' && !briefing4.oculto,
+    briefing4.indice === 3 && briefing4.titulo === 'El archivo' && !briefing4.oculto,
     'el botón Siguiente misión abre el briefing del torneo'
   );
 
@@ -610,7 +620,7 @@ try {
     visible: !document.querySelector('.resultado').classList.contains('oculto'),
   })`);
   afirmar(
-    epilogo.completa && epilogo.visible && epilogo.titulo === 'Campeón',
+    epilogo.completa && epilogo.visible && epilogo.titulo === 'Identidad recuperada',
     'ganar la final muestra el epílogo'
   );
   await pagina.screenshot({ path: 'capturas/sesion-04-epilogo.png' });
@@ -637,6 +647,8 @@ try {
   });
   await paginaB.goto('http://127.0.0.1:5173/', { waitUntil: 'networkidle0', timeout: 30000 });
   await paginaB.waitForFunction('window.__listo === true', { timeout: 15000 });
+  await paginaB.evaluate(`document.querySelector('#portada-iron-veil button')?.click()`);
+  await paginaB.waitForFunction("!document.getElementById('portada-iron-veil')", { timeout: 3000, polling: 50 });
 
   await pagina.evaluate(`document.querySelector('.menu-multijugador').click()`);
   await esperar(150);
@@ -752,7 +764,7 @@ try {
       entradaRedA.duracion >= 8 && entradaRedB.activa && entradaRedB.titulo === 'ELIMINACIÓN',
     'la partida en red abre con la entrada del Distrito 09 y el rival'
   );
-  afirmar(entradaRedA.texto.length > 20, 'Centinela presenta el Distrito 09 durante la entrada');
+  afirmar(entradaRedA.texto.length > 20, 'VEIL presenta el Sector 09 durante la entrada');
   await pagina.screenshot({ path: 'capturas/entrada-red.png' });
 
   await pagina.evaluate('juego.saltarEntrada()');

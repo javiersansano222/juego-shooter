@@ -1,8 +1,16 @@
+import { crearVozOperativa } from './vozOperativa.js';
+import { crearTemaMenu } from './temaMenu.js';
 // Audio procedural: no hay archivos de sonido, todo se sintetiza con Web Audio.
 // El contexto se crea tras el primer gesto del usuario (política de autoplay).
 // Si el navegador no tiene Web Audio, todo queda en no-op y el juego sigue.
 
 export function crearAudio() {
+  const vozOperativa = crearVozOperativa();
+  const temaMenu = crearTemaMenu();
+  const botonMusica = document.getElementById('activar-musica');
+  function actualizarBotonMusica() {
+    if (botonMusica) botonMusica.hidden = !musicaActiva || desbloqueado;
+  }
   let ctx = null;
   let master = null;
   let efectos = null;
@@ -54,6 +62,7 @@ export function crearAudio() {
     if (!c) return;
     const arrancar = () => {
       desbloqueado = true;
+      actualizarBotonMusica();
       if (ctx && ctx.state === 'running' && musicaActiva) iniciarMusica();
     };
     if (c.state === 'suspended') c.resume().then(arrancar).catch(() => {});
@@ -62,6 +71,7 @@ export function crearAudio() {
 
   window.addEventListener('pointerdown', desbloquear, { passive: true });
   window.addEventListener('keydown', desbloquear);
+  botonMusica?.addEventListener('click', desbloquear);
 
   function ruido(duracion, filtroTipo, frecuenciaInicio, frecuenciaFin, ganancia, volumen = 1) {
     const c = crearContexto();
@@ -149,51 +159,31 @@ export function crearAudio() {
   }
 
   function detenerVoz() {
-    if (vozTimer) {
-      window.clearTimeout(vozTimer);
-      vozTimer = null;
-    }
+    if (vozTimer) window.clearTimeout(vozTimer);
+    vozTimer = null;
     vozActiva = false;
-    try {
-      if (window.speechSynthesis?.cancel) window.speechSynthesis.cancel();
-    } catch {
-      // sin síntesis de voz disponible
-    }
+    vozOperativa.detener();
   }
 
   function vozDespliegue(clip = 'despliegue', opciones = {}) {
     detenerVoz();
-    const duracion = 2;
+    const duracion = 3.8;
     vozActiva = true;
     vozClip = String(clip);
     vozReproducciones += 1;
     const faccion = opciones.faccion ?? '';
-    const texto = opciones.texto ?? `Despliegue autorizado. ${faccion}`.trim();
+    const texto = opciones.texto ?? ('Despliegue autorizado. ' + faccion).trim();
     ultimaVoz = { clip: vozClip, faccion, texto };
-    const conRadio = sonarVozRadio(duracion);
-    let conVoz = false;
-    try {
-      const synth = window.speechSynthesis;
-      const Utterance = window.SpeechSynthesisUtterance;
-      if (synth && Utterance && typeof synth.speak === 'function') {
-        const locucion = new Utterance(texto);
-        locucion.lang = 'es-ES';
-        locucion.rate = 1.02;
-        locucion.pitch = 0.82;
-        locucion.volume = 0.92;
-        synth.speak(locucion);
-        conVoz = true;
-      }
-    } catch {
-      // La voz queda solo en el estado y el audio procedural.
+    const c = crearContexto();
+    if (c?.state === 'running' && desbloqueado) {
+      vozOperativa.reproducir(c, efectos, musica, vozClip, texto);
     }
     vozTimer = window.setTimeout(() => {
       vozTimer = null;
       vozActiva = false;
     }, duracion * 1000);
-    return { clip: vozClip, duracion, radio: conRadio, voz: conVoz };
+    return { clip: vozClip, duracion, radio: !!c, voz: !!c };
   }
-
   // Sting de la entrada: un drone corto que sube y un pulso metálico. Si el
   // contexto no está desbloqueado, no hace nada y la entrada sigue igual.
   function entrada() {
@@ -302,7 +292,7 @@ export function crearAudio() {
     if (sub % 2 === 1) ruidoEn(c, when, 0.03, 'highpass', 6800, 0.012, destino);
   }
 
-  function iniciarMusica() {
+  function iniciarSintesis() {
     const c = crearContexto();
     if (!c || !musicaActiva || musicaNodos || c.state !== 'running' || !desbloqueado) return;
 
@@ -323,12 +313,12 @@ export function crearAudio() {
         paso += 1;
       }
     };
+    musicaNodos = { salida, intervalo: null };
     programar();
-    const intervalo = window.setInterval(programar, 100);
-    musicaNodos = { salida, intervalo };
+    musicaNodos.intervalo = window.setInterval(programar, 100);
   }
 
-  function detenerMusica() {
+  function detenerSintesis() {
     if (!musicaNodos || !ctx) return;
     const { salida, intervalo } = musicaNodos;
     musicaNodos = null;
@@ -346,10 +336,21 @@ export function crearAudio() {
     }, 900);
   }
 
+  function iniciarMusica() {
+    if (!musicaActiva || !desbloqueado || musicaNodos) return;
+    const c = crearContexto();
+    if (!c || c.state !== 'running') return;
+    temaMenu.iniciar(c, musica, () => { if (musicaActiva) iniciarSintesis(); });
+  }
+  function detenerMusica() {
+    temaMenu.detener();
+    detenerSintesis();
+  }
   function musicaMenu(activa) {
     const nueva = !!activa;
     if (nueva === musicaActiva) return;
     musicaActiva = nueva;
+    actualizarBotonMusica();
     if (nueva) iniciarMusica();
     else detenerMusica();
   }

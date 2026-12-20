@@ -1,3 +1,4 @@
+import { actualizarHabilidad } from './habilidadesMovimiento.js';
 // Lógica pura del movimiento: SIN three, SIN DOM, SIN red (regla 2).
 // Se testea con `npm run pruebas` y corre igual en el navegador y en node.
 //
@@ -210,6 +211,7 @@ export function paso(estado, input, mapa, dt, opciones = {}) {
     wz = 0;
   }
 
+  actualizarHabilidad(e, input, opciones.clase, wx, wz, fx, fz, dt);
   // la edad de la pared crece cada tick; a más de 120 ms se olvida
   e.paredEdad += dt;
   if (e.paredEdad > CONST.WALL_SALIDA_TOLERANCIA) {
@@ -252,7 +254,11 @@ export function paso(estado, input, mapa, dt, opciones = {}) {
   }
 
   // --- movimiento horizontal ---
-  if (e.enSuelo) {
+  const impulsoActivo = e.habilidadTiempo > 0 && (e.habilidadTipo === 'asalto' || e.habilidadTipo === 'explorador');
+  if (impulsoActivo) {
+    const velocidad = e.habilidadTipo === 'asalto' ? 14 : 16;
+    acelerar(e, e.habilidadX, e.habilidadZ, velocidad, 120, dt);
+  } else if (e.enSuelo) {
     if (e.deslizando) {
       friccion(e, CONST.SLIDE_FRICCION, dt);
       acelerar(e, wx, wz, CONST.VEL_MAX_SUELO * velFactor, CONST.SLIDE_ACEL, dt);
@@ -298,7 +304,7 @@ export function paso(estado, input, mapa, dt, opciones = {}) {
       if (!e.enParedAntes) e.vy = Math.max(e.vy, CONST.WALL_ENTRADA_VY);
     }
   }
-  if (!e.enPared) e.vy -= CONST.GRAVEDAD * dt;
+  if (!e.enPared) e.vy -= CONST.GRAVEDAD * dt * (e.habilidadTipo === 'pesada' && e.habilidadTiempo > 0 ? .4 : 1);
   e.enParedAntes = e.enPared;
 
   // --- integrar con colisiones ---
