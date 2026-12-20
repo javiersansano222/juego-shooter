@@ -1,7 +1,8 @@
-# Vatio (título provisional)
+# IRON VEIL
 
 FPS 3D con wall-run: campaña en una arena neón de atardecer espacial y multijugador en el Distrito 09, una ciudad de calles, azoteas y pasarelas. Incluye salas por código e historia corta contra bots.
-Mundo de Chispa. **8 sesiones, versión 1.0 al final.** Ahora: **0.6.0 — multijugador completo y ranking**.
+
+Mundo de Chispa. **8 sesiones, versión 1.0 al final.** Ahora: **0.6.0 — multijugador completo, ranking, clases con arsenal y habilidades propias, audio y gráficos PBR**. El proyecto nació como *Vatio* (título provisional) y ahora se presenta como **IRON VEIL**.
 
 El diseño completo (qué entra, qué queda fuera y el guion de la historia): **[diseno.md](diseno.md)**.
 
@@ -11,8 +12,8 @@ El diseño completo (qué entra, qué queda fuera y el guion de la historia): **
 npm install
 npm start          # arranca el juego en http://127.0.0.1:5173 y lo abre en el navegador
 npm run dev        # servidor de desarrollo en http://127.0.0.1:5173 (sin abrir el navegador)
-npm run pruebas    # lógica pura en node, sin navegador (65 pruebas)
-npm run humo       # navegador real: campaña completa + dos pestañas jugando una partida en red
+npm run pruebas    # lógica pura en node, sin navegador (6 suites, 74 comprobaciones)
+npm run humo       # navegador real: portada, campaña completa, arsenal/recarga y dos pestañas en red
 npm run simular    # 450 partidas por misión: balance de las misiones 3, 4 y 5
 npm run captura    # captura sin pantalla → capturas/actual.png
 npm run build      # build de producción
@@ -21,24 +22,25 @@ npm run build      # build de producción
 ## Cómo se entra
 
 ```
-Arranque → pantalla de título (contexto) → menú principal
-                                            ├─ Campaña   → prólogo → m1…m5 → epílogo → menú
-                                            └─ Multijugador → crear sala / unirse con código
-                                                              → vestíbulo → el host inicia
-                                                              → eliminación a 10 → resultado
-                                                              → volver al vestíbulo (revancha)
+Arranque → portada animada IRON VEIL (pantalla de título) → menú principal
+                                             ├─ Campaña   → prólogo → m1…m5 → epílogo → menú
+                                             └─ Multijugador → crear sala / unirse con código
+                                                               → vestíbulo → el host inicia
+                                                               → eliminación a 10 → resultado
+                                                               → volver al vestíbulo (revancha)
 ```
 
+- **Portada IRON VEIL:** pantalla de título animada con logotipo metálico, subtítulo «Archivos de la ciudad», luz y marco animados y botón **CONTINUAR**. Se cierra con clic, **Enter**, **Espacio** o **Escape**, o automáticamente a los 5,2 s (1,8 s con `prefers-reduced-motion`), y da paso al menú.
 - **Crear sala** genera un código de 4 letras (sin I ni O, para leerlo en voz alta).
 - **Unirse** pide ese código. Si nadie contesta en 2,2 s, avisa de que la sala no existe.
 - El vestíbulo muestra el código, la lista de jugadores y quién es el **anfitrión** (el más antiguo).
 - Solo el anfitrión puede pulsar **EMPEZAR PARTIDA**; los demás ven «esperando a que el anfitrión empiece».
-- La partida es **todos contra todos, primero a 10 bajas**. La vida depende de la clase (85/100/140), respawn a los 2,5 s y cuenta atrás 3-2-1. Clase y camuflaje se comparten al entrar en la sala y en cada snapshot.
-- El **host valida los disparos** y simula las balas; los clientes predicen su movimiento y pintan los avatares.
+- La partida es **todos contra todos, primero a 10 bajas**. La vida depende de la clase (85/100/140), cada clase lleva su **primaria y secundaria propias** y el respawn es a los 2,5 s con cuenta atrás 3-2-1. Clase y camuflaje se comparten al entrar en la sala y en cada snapshot.
+- El **host valida los disparos** y simula las balas; los clientes predicen su movimiento y pintan los avatares. Cada disparo viaja con su `armaId` y el host lo valida contra la dotación de la clase.
 - Si el anfitrión sale a mitad de partida, **el siguiente jugador hereda** el último estado y la partida continúa.
 - Al terminar, el resultado muestra la **clasificación de la partida**, el anfitrión guarda los resultados en el ranking local y todos pueden volver al vestíbulo para la revancha.
-- Cada partida abre con una **entrada cinematográfica** de 8,6 s (3,6 s si repites misión o revancha): plano del escenario, rótulo, objetivo, rival y una o dos líneas de Centinela. Se salta con **Espacio, Enter, Escape o clic**; después llega la cuenta atrás 3-2-1 de siempre. La entrada no depende del audio para terminar.
-- El menú es claro y directo: Campaña y Multijugador como tarjetas grandes, y el panel de perfil con nivel, barra de XP, vista en vivo del operativo, clases y camuflajes. Ajustes y acabado llegan en la sesión 7.
+- Cada partida abre con una **entrada cinematográfica** de 8,6 s (3,6 s si repites misión o revancha): plano del escenario, rótulo, objetivo, rival y una o dos líneas de VEIL, NEXO o TRUENO. Se salta con **Espacio, Enter, Escape o clic**; después llega la cuenta atrás 3-2-1 de siempre. La entrada no depende del audio para terminar.
+- El menú es claro y directo: Campaña y Multijugador como tarjetas grandes, y el panel de perfil con nivel, barra de XP, vista en vivo del operativo, clases (con sus armas y habilidad), camuflajes y resumen de la dotación equipada. Ajustes y acabado llegan en la sesión 7.
 
 La red sigue siendo **local, entre pestañas del mismo navegador**, con `BroadcastChannel`
 (`src/red/salaLocal.js`). La interfaz ya habla el protocolo definitivo (`entrar`, `mover`, `empezar`,
@@ -86,25 +88,32 @@ una plaza central con un faro holográfico, callejones para wall-run, escalerill
 elevada, contenedores, coches y farolas. El horizonte lo cierra una silueta de rascacielos con ventanas encendidas.
 
 Cada partida abre con una **entrada cinematográfica** propia: la cámara recorre la arena o el distrito mientras
-aparecen el rótulo, el objetivo, el rival y la transmisión de Centinela. El briefing de la misión resume el
+aparecen el rótulo, el objetivo, el rival y la transmisión de VEIL, NEXO o TRUENO. El briefing de la misión resume el
 objetivo y deja el diálogo para la entrada, así no se cuenta dos veces. Al acabar (o al saltarla) empieza la
 cuenta atrás 3-2-1 y se cede el control.
 
 Los avatares son **personas con implantes tecnológicos**: rostro, pelo, ropa táctica y chaleco con placas,
 puerto pectoral iluminado, mochila de batería, un brazo y una pierna cibernéticos, óptica en un ojo y puertos en
-la nuca, además de anillo en los pies, fusil y placa de nombre. El jugador lleva el fusil de asalto **VK-7** en
-primera persona, modelado con receptor superior e inferior, raíl Picatinny, guardamanos con ranuras M-LOK, cañón
-con freno de boca, cargador curvo, culata regulable, mira holográfica, linterna táctica, manos enguantadas y un
-implante en la muñeca; tiene retroceso, balanceo, fogonazo, humo, casquillos expulsados y pose de mira al apuntar.
+la nuca, además de anillo en los pies, fusil y placa de nombre. El jugador lleva en primera persona el arma de su
+clase: las primarias **Fusil VK-7**, **Titán-12** y **Avispa-9**, y las secundarias **P-9 Cóndor**,
+**Colmillo .50** y **Halcón-2**, cada una con modelo procedural propio (`src/render/armasModelos.js`), materiales
+PBR, acento del camuflaje y boca, eyección, cargador, cerrojo y mira propios. Las manos enguantadas y el implante
+de muñeca se modelan en `src/render/manos.js`. Todas tienen retroceso, balanceo, fogonazo, humo, casquillos
+expulsados, pose de mira al apuntar y animación de recarga. El VK-7 conserva el diseño detallado de la sesión 6
+(receptor superior e inferior, raíl Picatinny, guardamanos M-LOK, cañón con freno de boca, culata regulable, mira
+holográfica y linterna táctica).
 
 Las balas se ven: núcleo blanco, halo, cola y una trazadora de energía. Las propias son cian y las rivales
 naranjas. Al impactar en paredes saltan chispas; al impactar en un operativo salen gotas de sangre en la
 dirección del disparo, y al caer deja un charco, restos orgánicos, piezas metálicas del implante y chispas del
-circuito. El render va a resolución completa con antialias, `ACESFilmicToneMapping` y sombras suaves; el HUD y
+circuito. El render pasa por una cadena ligera de posprocesado (`src/render/pixel.js`): RenderPass de mundo + arma,
+UnrealBloomPass HDR, OutputPass con `ACESFilmicToneMapping` y etalonaje propio (contraste, viñeta, grano fino y
+aberración cromática sutil en bordes); si el compositor no está disponible, vuelve al render directo. El HUD y
 los menús siguen en DOM para que el texto se lea nítido, con una viñeta suave que centra la mirada en la arena.
 
 La iluminación está contenida a propósito: exposición baja, luces de relleno suaves y destellos más cortos,
-para que el neón dé color sin deslumbrar la pantalla.
+para que el neón dé color sin deslumbrar la pantalla. Se completa con entornos HDR procedurales generados con
+`PMREMGenerator` (`src/render/entorno.js`) para el atardecer de la estación y la noche del Distrito 09.
 
 ### Rediseño «claridad y presencia» (0.6.0)
 
@@ -132,12 +141,33 @@ para que el neón dé color sin deslumbrar la pantalla.
   bajas cambian la marca de la retícula y los avisos. Todo es respuesta visual: la lógica de bots y de red no
   cambia y sigue siendo determinista.
 
+### Rebrand IRON VEIL, gráficos PBR y rendimiento (0.6.0)
+
+- **Nueva identidad:** el juego pasa a llamarse **IRON VEIL** en portada, menú, HUD, título de la pestaña y
+  textos de despliegue. La portada animada se añade en `index.html` + `src/ui/pantallaTitulo.js`; la historia se
+  reescribe en `src/historia/guion.js` con **VEIL**, **NEXO** y **TRUENO** como voces del Sector 09.
+- **Posprocesado ligero:** `src/render/pixel.js` compone el mundo y el arma con `RenderPass`, añade
+  `UnrealBloomPass` HDR, `OutputPass` con ACES Filmic y un etalonaje propio (contraste, viñeta, aberración
+  cromática sutil y grano). Si el compositor falla, se vuelve al render directo sin romper nada.
+- **Entornos HDR:** `src/render/entorno.js` genera dos entornos procedurales con `PMREMGenerator` (atardecer de la
+  estación y noche del Distrito 09) y se aplican como `environment` en la escena y en el arma.
+- **Materiales PBR:** biblioteca procedural `src/render/pbr.js` (albedo + normales derivadas de altura +
+  rugosidad, con caché) y assets reales 1K de **Poly Haven** (CC0) en `public/materiales/`: asfalto, acera de
+  hormigón y hormigón granular con color, normales y rugosidad, aplicados al Distrito 09; normales también en
+  fachadas y cubiertas. Créditos en `public/materiales/CREDITOS.txt`.
+- **Ciudad y rendimiento:** detalles arquitectónicos agrupados con instanciación, nueva iluminación y niebla de
+  ciudad, y nubes procedurales en el cielo.
+- **Manos y arma:** `src/render/manos.js` extrae manos y mangas en primera persona con geometría fusionada y
+  materiales propios; el arma usa material PBR con mapa de entorno.
+
 ## Sonido
 
-Todo el audio es procedural con Web Audio, sin archivos externos: no hay que descargar nada.
+El audio combina Web Audio procedural con clips generados para el proyecto en `public/audio/`, sin servicios externos.
 
-- **Música de menú:** un loop alegre a 116 BPM en Do mayor (bajo, arpegio, bombo y charles) que solo suena en el título, el menú, el multijugador y el vestíbulo.
+- **Música de menú:** tema estéreo original en bucle de 40 s a 96 BPM (`public/audio/iron-veil-menu.wav`), con cuerdas, bajo, arpegios, pulsos electrónicos, metales, percusión y reflexiones estéreo. Se genera con `src/audio/generarTemaMenu.mjs` y se reproduce con fundidos mediante `src/audio/temaMenu.js`; si el archivo no carga, cae a la música sintetizada. Solo suena en el título, el menú, el multijugador y el vestíbulo.
+- **Voz operativa:** locuciones de VEIL para las ceremonias de despliegue (`public/audio/veil.wav` y `public/audio/sector09.wav`), con voz sintética Sharvard (Piper, CC BY 3.0) procesada con filtro de radio. `src/audio/vozOperativa.js` las reproduce con Web Audio y recurre a `speechSynthesis` si fallan. Créditos en `public/audio/CREDITOS.txt`.
 - **Disparo:** ruido filtrado con caída de tono y un golpe grave; el de los bots baja de volumen con la distancia.
+- **Recarga y cambio de arma:** clic metálico del cargador al entrar y salir más un golpe mecánico al completar la recarga (`recarga(tonoBase)`), y sonido breve de saque al cambiar de ranura (`cambioArma()`).
 - **Slide:** siseo corto al empezar a deslizarse.
 - **Pared:** roce al engancharse a una pared para el wall-run.
 
@@ -147,26 +177,34 @@ el primer clic o pulsas una tecla; si recargas la página, volverá a esperar es
 ## Controles
 
 - **WASD** mover · **ratón** mirar (clic para capturar el ratón)
-- **Clic** disparar · **clic derecho** apuntar con la mira (más precisión, menos dispersión)
+- **Clic** disparar · **clic derecho** apuntar con la mira (más precisión, menos dispersión; se bloquea durante la recarga)
 - **Espacio** saltar (dos veces en el aire; en una pared, salto de pared)
 - **Q / Shift / C** deslizarse (slide)
+- **E** habilidad de la clase (Impulso, Descenso asistido o Paso aéreo)
+- **R** recargar el arma; si la misión recién completada ya está terminada, la repite desde su briefing
+- **X** cambiar entre arma primaria y secundaria
 - **1-4** gestos y bailes: saludar, bailar, celebrar y provocar (vista en tercera persona;
   dispara, salta o muévete para salir)
 - **F3** (o Fn+F3) panel de datos: fps, llamadas de dibujo, velocidad, estado, vida, red
-- **R** repite la misión recién completada (vuelve a su briefing)
 - **MENÚ** (abajo a la derecha) deja la partida y vuelve al menú principal
 
 ## La historia (0.6.0)
 
-Prólogo → 5 misiones → epílogo, todo contra operativos con implantes (los bots de la lógica):
+Prólogo «Señal desconocida» → 5 misiones → epílogo «Identidad recuperada», todo contra operativos con
+implantes (los bots de la lógica). La megaciudad está administrada por **VEIL**; **NEXO** te guía para recuperar
+tu registro y **TRUENO** advierte de que los archivos ocultan el origen de los operativos:
 
 | # | Misión | Regla |
 |---|---|---|
-| 1 | Despierta | Alcanza la zona de recarga |
-| 2 | Primer contacto | Elimina al operativo de prueba |
-| 3 | El rival | Sobrevive 45 s a Trueno |
-| 4 | El torneo | Primero a 10 bajas contra 3 operativos |
-| 5 | La final | Primero a 15 contra Trueno + 2 operativos; empiezas 0–3 y con las luces bajas |
+| 1 | La llegada | Alcanza el punto de acceso |
+| 2 | Prueba de acceso | Elimina a la unidad de prueba |
+| 3 | La advertencia | Resiste 45 s a Trueno |
+| 4 | El archivo | Alcanza 10 puntos contra 3 operativos |
+| 5 | Detrás del velo | Primero a 15 contra Trueno + 2 operativos; empiezas 0–3 y con las luces bajas |
+
+El prólogo y el epílogo usan los rótulos «IRON VEIL · ARCHIVO DE LA CIUDAD» e «IRON VEIL · ARCHIVO
+RECUPERADO»; los textos viven en `src/historia/guion.js`. El briefing de cada misión resume objetivo y lugar, y
+las líneas de VEIL, NEXO y TRUENO se reservan para la entrada cinematográfica.
 
 Los operativos llevan placas subdérmicas que reducen el daño recibido (`blindaje` en `src/logic/bots.js`).
 En combate no se quedan quietos: orbitan, alternan el strafe, hacen ráfagas de esquiva laterales, saltan y,
@@ -188,9 +226,21 @@ clase equipada y camuflaje equipado. La lógica pura vive en `src/logic/progresi
   | Pesada | 140 | 90 % | 88 % | 105 % | 115 % (más abierta) | 20 % menos daño recibido |
   | Explorador | 85 | 112 % | 110 % | 92 % | 80 % (más precisa) | 4 % menos daño recibido |
 
-  La clase cambia la vida máxima, el daño recibido, el arma y la velocidad de movimiento (también en red:
-  el host valida la cadencia con el arma de la clase y aplica su blindaje). Los operativos tienen piezas
-  distintas por clase (placas de muslo y peto extra en Pesada; capucha, bandana y visor en Explorador).
+  La clase cambia la vida máxima, el daño recibido, la dotación de armas (primaria + secundaria; ver más
+  abajo) y la velocidad de movimiento. Los multiplicadores de cadencia, daño y dispersión se aplican a las
+  estadísticas base de ambas armas con `armaConClase` (`src/logic/progresion.js`); también en red, donde el
+  host valida la cadencia con el fusil de la clase y aplica su blindaje. Los operativos tienen piezas distintas
+  por clase (placas de muslo y peto extra en Pesada; capucha, bandana y visor en Explorador).
+- **Habilidades de clase (E):** se integran con la física y las colisiones normales desde
+  `src/logic/habilidadesMovimiento.js`; el indicador `#habilidad-mov` (`src/ui/indicadorHabilidad.js`) muestra
+  la tecla, el nombre y el estado de recarga encima del panel del arma.
+
+  | Clase | Habilidad (E) | Recarga | Duración | Efecto |
+  |---|---|---:|---:|---|
+  | Asalto | Impulso | 8 s | 0,28 s | impulso horizontal de 14 m/s en la dirección de movimiento (o de la vista si no te mueves) |
+  | Pesada | Descenso asistido | 12 s | 1,1 s | salto/control de caída: 3,2 hacia arriba en suelo o caída limitada a −1,5 en el aire; cancela el deslizamiento |
+  | Explorador | Paso aéreo | 7 s | 0,34 s | impulso horizontal de 16 m/s en la dirección de movimiento (o de la vista si no te mueves) |
+
 - **Camuflajes (10):** se desbloquean al alcanzar los niveles 1, 2, 3, 4, 5, 7, 9, 12, 15 y 20. Cada uno
   define color, acento y patrón procedural (`liso`, `digital`, `camuflaje`, `rayas`, `hexagonal`) aplicado
   a la ropa del personaje; se puede cambiar en el menú principal y viaja por la red. Un camuflaje bloqueado
@@ -212,6 +262,66 @@ Reglas de las partidas por puntos:
 - Las estadísticas de campaña (tiempo, bajas, derribos, caídas) solo suman misiones ganadas.
 - Perder muestra **Derrota** con reintento; ganar la final muestra el epílogo con el total de la campaña.
 
+## Arsenal, munición y recarga (0.6.0)
+
+Cada clase tiene una dotación única de primaria y secundaria (seis armas distintas). El catálogo y toda la
+lógica de munición y recarga viven en `src/logic/arsenal.js` (módulo puro, sin three ni DOM): `ARSENAL`,
+`DOTACION`, `armasDeClase`, `armaDeRanura`, `resolverArmaRed`, `municionInicial`, `puedeDispararMunicion`,
+`dispararMunicion`, `iniciarRecargaMunicion`, `pasoRecargaMunicion`, `cancelarRecargaMunicion` y
+`progresoRecarga`.
+
+| Clase | Primaria | Cargador | Recarga | Secundaria | Cargador | Recarga |
+|---|---|---:|---:|---|---:|---:|
+| Asalto | Fusil VK-7 (fusil de asalto) | 30 | 1,8 s | P-9 Cóndor (pistola) | 15 | 1,35 s |
+| Pesada | Titán-12 (ametralladora ligera) | 60 | 2,8 s | Colmillo .50 (revólver pesado) | 6 | 2,2 s |
+| Explorador | Avispa-9 (subfusil) | 36 | 1,5 s | Halcón-2 (carabina de precisión) | 8 | 1,9 s |
+
+Estadísticas base de las seis armas (antes de aplicar los multiplicadores de la clase):
+
+| Arma | Tipo | Ranura | Cadencia (disparos/s) | Daño base | Velocidad (m/s) | Dispersión | Cargador | Recarga |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| Fusil VK-7 | Fusil de asalto | Primaria | 8,5 | 20 | 58 | 0,009 | 30 | 1,8 s |
+| Titán-12 | Ametralladora ligera | Primaria | 8,5 | 27 | 60 | 0,012 | 60 | 2,8 s |
+| Avispa-9 | Subfusil | Primaria | 8,5 | 15 | 54 | 0,011 | 36 | 1,5 s |
+| P-9 Cóndor | Pistola | Secundaria | 5,5 | 24 | 64 | 0,006 | 15 | 1,35 s |
+| Colmillo .50 | Revólver pesado | Secundaria | 2,4 | 58 | 72 | 0,0032 | 6 | 2,2 s |
+| Halcón-2 | Carabina de precisión | Secundaria | 3,4 | 44 | 78 | 0,003 | 8 | 1,9 s |
+
+`armaConClase` aplica los multiplicadores de la tabla de clases a cualquier arma. Por ejemplo, el VK-7 queda en
+la Pesada con 7,48 disparos/s, 21 de daño y 0,0104 de dispersión, y en el Explorador con 9,35, 18,4 y 0,0072.
+El VK-7 extiende las estadísticas originales de `ARMAS.rifle` (`src/logic/proyectiles.js`); cada arma define
+además su color de bala y su acento de camuflaje.
+
+- **Munición y cambio de arma:** `src/main.js` guarda munición independiente para primaria y secundaria
+  (`municiones`). Cada disparo gasta una bala del cargador; sin balas no se dispara y, al vaciar el cargador, la
+  recarga arranca sola. **X** cambia de ranura (con 0,32 s de enfriamiento de saque), cancela una recarga en
+  curso, conserva la munición de cada arma y equipa su modelo y acento. La munición se reinicia al reaparecer,
+  al cambiar de misión y en cada ronda de red. Apuntar con clic derecho queda bloqueado mientras se recarga.
+- **Recarga (R):** inicia la recarga si el cargador no está lleno y la llena al terminar; si la misión ya está
+  completada, **R** mantiene su función anterior de repetir la misión desde el briefing.
+- **Animación en primera persona:** `src/render/arma.js` equipa el modelo con `equipar(id, { acento })` y anima
+  la recarga según `progreso` de 0 a 1: inclinar (0–0,16), sacar el cargador (0,14–0,32), insertar el nuevo
+  (0,38–0,60), asentar (0,54–0,66), acerrojar (0,68–0,85) y volver a la pose (0,84–1). Conserva materiales PBR,
+  fogonazo, humo, casquillos, retroceso y `ponerAcento(color)`, y adapta boca, eyección y pose de mira a cada
+  arma.
+- **Modelos:** `src/render/armasModelos.js` construye los seis modelos procedurales con `construirModelo`, con
+  cargador, cerrojo, boca, eyección, mira y manos como piezas propias para que la recarga mueva geometría real.
+- **HUD y menú:** `#hud-arma` (`src/ui/hud.js`) muestra ranura, nombre, tipo, munición en cargador, barra y aviso
+  de recarga, y el arma alternativa con `X`; añade la clase `recargando`, `.arma-relleno` y `.arma-recarga`.
+  `#hud-pistas` incluye `R RECARGAR` y `X CAMBIAR ARMA`, y tanto las pistas como `#habilidad-mov` se recolocan
+  para no solaparse con el panel del arma. El menú muestra las armas de cada clase en `.clase-armas`, tooltip y
+  resumen de perfil. El guion y el briefing actualizan los controles.
+- **Red:** el cliente envía `armaId` en cada disparo. El host llama a `resolverArmaRed(clase, armaId)`: si el
+  arma pertenece a la dotación de la clase usa sus estadísticas de clase; si falta o no pertenece, cae a la
+  primaria. La bala guarda `bala.armaId` y la validación de cadencia sigue usando el fusil de la clase (las
+  primarias comparten cadencia y las secundarias son más lentas, así que no se rechazan).
+- **API de depuración:** `window.juego` expone `ranuraActiva`, `municion` (con `progresoRecarga`), `armaActual`,
+  `armaVisual`, `recargando`, `progresoRecarga`, `recargar()` y `cambiarArma(ranura)`.
+- **Pruebas:** `tools/prueba-arsenal.mjs` (incluida en `npm run pruebas`) cubre dotación única, multiplicadores,
+  munición y recarga de las seis armas; `tools/prueba-red.mjs` valida las armas por `armaId` y clase; y
+  `tools/humo-navegador.mjs` comprueba en navegador el cambio de arma, el disparo con secundaria, la recarga con
+  barra y estado en el HUD, el cargador lleno al terminar y que el HUD no se solape.
+
 ## Multijugador en red (0.6.0)
 
 | Pieza | Valor |
@@ -220,18 +330,21 @@ Reglas de las partidas por puntos:
 | Modo | Todos contra todos |
 | Victoria | Primero a 10 bajas |
 | Vida | Según clase: 85 (Explorador) / 100 (Asalto) / 140 (Pesada) |
-| Daño del rifle | 20 base × multiplicador de clase; el blindaje de la víctima reduce lo recibido |
+| Armas | Primaria + secundaria propias de cada clase (6 armas); el host resuelve `armaId` contra la dotación |
+| Daño | Estadística base del arma activa (15–58) × multiplicador de clase; el blindaje de la víctima reduce lo recibido |
 | Respawn | 2,5 s, con 1 s de protección |
 | Cuenta atrás | 3,35 s (3-2-1-¡YA!) |
 | Posiciones | 15 Hz por `BroadcastChannel` |
 | Estado del host | 5 Hz (snapshots) |
-| Balas | Simuladas por el host; el cliente pinta su trazadora y predice su movimiento |
+| Balas | Simuladas por el host con el arma resuelta (`bala.armaId`); el cliente pinta su trazadora y predice su movimiento |
 | Herencia | El siguiente más antiguo adopta el último snapshot y sigue |
 | Ranking | `localStorage` (`vatio:ranking:v1`, lo escribe el host con todos los jugadores); adaptador Supabase + SQL con RLS preparados |
 
 El host comprueba que el disparo venga de un jugador vivo, con cadencia válida y desde cerca de su
-última posición conocida. Así una pestaña no puede disparar desde el otro extremo de la arena ni
-saltarse el enfriamiento. La lógica está en `src/logic/partidaRed.js` y se prueba sin navegador.
+última posición conocida, y resuelve el arma con `disparo.armaId` validado contra la dotación de la clase del
+jugador (si falta o no le pertenece, usa la primaria). Así una pestaña no puede disparar desde el otro extremo
+de la arena, saltarse el enfriamiento ni usar un arma de otra clase. La lógica está en `src/logic/partidaRed.js`
+y se prueba sin navegador.
 
 ## Balance medido
 
@@ -260,7 +373,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - [x] **Sesión 3** — armas con proyectiles, bots de steering, vida y misiones 2 (eliminar) y 3 (sobrevivir) con briefing
 - [x] **Sesión 4** — hito 1: prólogo, misiones 4-5, cuenta atrás, marcador, derrota/epílogo y balance con partidas simuladas
 - [x] **Sesión 5** — título con contexto, menú, crear/unirse a sala por código, vestíbulo y avatares que se mueven entre pestañas
-- [x] **Sesión 6** — multijugador II: partidas a 10 en red, host autoritativo, disparos validados, respawn, herencia de anfitrión, ranking local y adaptador Supabase + SQL con RLS. Incluye el **rediseño visual**: arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y blindaje subdérmico, arma VK-7 detallada en primera persona, sangre y despojos, balas visibles, música procedural, mira y gestos/bailes. **Ampliación:** perfil con XP/niveles, tres clases jugables, diez camuflajes desbloqueables y muerte animada por fases
+- [x] **Sesión 6** — multijugador II: partidas a 10 en red, host autoritativo, disparos validados, respawn, herencia de anfitrión, ranking local y adaptador Supabase + SQL con RLS. Incluye el **rediseño visual**: arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y blindaje subdérmico, arma VK-7 detallada en primera persona, sangre y despojos, balas visibles, música procedural, mira y gestos/bailes. **Ampliación:** perfil con XP/niveles, tres clases jugables, diez camuflajes desbloqueables y muerte animada por fases. **Ampliación 0.6.0:** rebrand **IRON VEIL** con portada animada y nueva historia; habilidades de clase con **E**; arsenal único por clase (seis armas con modelos procedurales), munición, recarga animada con **R** y cambio con **X**; posprocesado, entornos HDR, materiales PBR de Poly Haven, manos en primera persona y audio propio con voz
 - [ ] Sesión 7 — juego completo: estados, ajustes, ayuda y acabado
 - [ ] Sesión 8 — release y defensa (1.0)
 
@@ -269,7 +382,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - `capturas/visual-titulo.png` — título con la vitrina del operativo con implantes y el letrero CHISPA
 - `capturas/visual-menu.png` — menú principal sobre la arena
 - `capturas/visual-ciudad.png` — Distrito 09 visto desde el menú de multijugador
-- `capturas/entrada-campana.png` — entrada cinematográfica de una misión con Centinela y el objetivo
+- `capturas/entrada-campana.png` — entrada cinematográfica de una misión con las voces de la historia y el objetivo
 - `capturas/entrada-red.png` — entrada de una partida en el Distrito 09 con el rival y el objetivo
 - `capturas/visual-vestibulo.png` — vestíbulo con el código y la lista de jugadores
 - `capturas/visual-arena.png` — partida de campaña con HUD, arma y trazadoras
@@ -277,6 +390,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - `capturas/visual-bot.png` — operativo con implantes del Distrito 09 de cerca, con el ojo cibernético y el fusil
 - `capturas/visual-emote.png` — gesto de saludo con el avatar en tercera persona
 - `capturas/visual-mira.png` — vista de mira con el arma centrada y el FOV reducido
+- `capturas/sesion-06-portada.png` — portada animada de IRON VEIL con el botón CONTINUAR
 - `capturas/sesion-06-titulo.png` — pantalla de título con el contexto
 - `capturas/sesion-06-menu.png` — menú principal
 - `capturas/sesion-06-multijugador.png` — crear sala, unirse con código y ranking local
