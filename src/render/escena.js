@@ -42,8 +42,8 @@ function rellenarPersonaje(wrapper, escala, opciones) {
 
 export function crearEscena({ entornos = null } = {}) {
   const escena = new THREE.Scene();
-  escena.background = new THREE.Color(0x130a2a);
-  escena.fog = new THREE.Fog(0x2c164e, 70, 240);
+  escena.background = new THREE.Color(0x383c86);
+  escena.fog = new THREE.Fog(0x5a3c8e, 70, 240);
   if (entornos?.arena) {
     escena.environment = entornos.arena;
     escena.environmentIntensity = 0.9;
@@ -61,13 +61,13 @@ export function crearEscena({ entornos = null } = {}) {
 
   // --- Cielo ilustrado: degradado de atardecer espacial -------------------
   const cieloMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
+    side: THREE.DoubleSide,
     depthWrite: false,
     uniforms: {
       modoCiudad: { value: 0 },
-      arriba: { value: new THREE.Color(0x090a26) },
-      medio: { value: new THREE.Color(0x4b2472) },
-      abajo: { value: new THREE.Color(0xff8a5c) },
+      arriba: { value: new THREE.Color(0x33448f) },
+      medio: { value: new THREE.Color(0x6d4aa6) },
+      abajo: { value: new THREE.Color(0xff9e6c) },
       solDir: { value: new THREE.Vector3(0.42, 0.06, -0.9).normalize() },
       solColor: { value: new THREE.Color(0xffd08a) },
     },
@@ -101,70 +101,119 @@ export function crearEscena({ entornos = null } = {}) {
         vec3 c = mix(abajo, medio, smoothstep(-0.12, 0.26, h));
         c = mix(c, arriba, smoothstep(0.22, 0.8, h));
         // Banda cálida justo sobre el horizonte.
-        float horizonte = exp(-abs(h - 0.02) * 16.0);
-        c += vec3(1.0, 0.42, 0.28) * horizonte * 0.28;
+        float horizonte = exp(-abs(h - 0.02) * 14.0);
+        c += vec3(1.0, 0.44, 0.30) * horizonte * 0.30;
         // Resplandor del sol poniente y disco.
         float s = max(dot(d, solDir), 0.0);
-        c += solColor * (pow(s, 14.0) * 0.42 + pow(s, 220.0) * 0.9);
-        c += vec3(1.0, 0.9, 0.72) * smoothstep(0.9975, 0.9992, s) * 1.4;
-        // Bandas tenues de vapor espacial.
-        c += vec3(0.35, 0.2, 0.55) * sin(h * 32.0 + d.x * 4.0) * 0.012;
+        c += solColor * (pow(s, 10.0) * 0.34 + pow(s, 120.0) * 0.75);
+        c += vec3(1.0, 0.9, 0.72) * smoothstep(0.9975, 0.9992, s) * 1.3;
         if (modoCiudad > 0.5) {
-          vec2 uv = d.xz / max(d.y + 0.12, 0.08) * 2.4;
-          float n = ruidoCielo(uv) * 0.58
-                  + ruidoCielo(uv * 2.03 + 11.7) * 0.28
-                  + ruidoCielo(uv * 4.11 + 23.1) * 0.14;
-          float nube = smoothstep(0.48, 0.76, n)
-                     * smoothstep(0.015, 0.14, d.y);
-          vec3 luzNube = mix(vec3(0.26, 0.30, 0.37), vec3(0.72, 0.58, 0.45), pow(s, 5.0));
-          c = mix(c, luzNube, nube * 0.52);
-        }        // Dithering para evitar escalones en el degradado.
-        float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-        c += (n - 0.5) * 0.012;
+          vec2 uv = d.xz / max(d.y + 0.12, 0.08) * 2.8;
+          float n = ruidoCielo(uv) * 0.50
+                  + ruidoCielo(uv * 2.03 + 11.7) * 0.25
+                  + ruidoCielo(uv * 4.11 + 23.1) * 0.15
+                  + ruidoCielo(uv * 8.23 + 5.2) * 0.10;
+          // Nubes suaves solo en la bóveda baja: cerca del cenit el cielo queda
+          // limpio y sin manchas oscuras de ruido.
+          float techoNubes = 1.0 - smoothstep(0.28, 0.64, d.y);
+          float nube = smoothstep(0.46, 0.80, n)
+                     * smoothstep(0.01, 0.14, d.y) * techoNubes;
+          vec3 luzNube = mix(vec3(0.52, 0.60, 0.72), vec3(0.95, 0.82, 0.68), pow(s, 3.0));
+          c = mix(c, luzNube, nube * 0.50);
+        } else {
+          // Vapor espacial y una banda suave de Vía Láctea que cruza el cenit:
+          // mirar hacia arriba muestra cielo profundo con color, nunca negro.
+          vec2 uvNeb = d.xz / max(abs(d.y) + 0.38, 0.28) * 1.8;
+          float gas = ruidoCielo(uvNeb * 1.7 + 3.1) * 0.62
+                    + ruidoCielo(uvNeb * 3.6 + 17.4) * 0.28
+                    + ruidoCielo(uvNeb * 7.2 + 41.0) * 0.10;
+          float surco = d.x * 0.62 - d.z * 0.78 + (gas - 0.5) * 0.10;
+          float banda = exp(-surco * surco * 10.0);
+          vec3 neb = mix(vec3(0.16, 0.10, 0.42), vec3(0.46, 0.20, 0.54), gas);
+          c += neb * banda * (0.14 + 0.22 * gas) * smoothstep(0.0, 0.42, h);
+          // Airglow frío en el cenit para dar profundidad y evitar el negro.
+          c += vec3(0.055, 0.085, 0.24) * smoothstep(0.22, 1.0, h) * (0.6 + 0.4 * gas);
+          // Un velo tenue de vapor estelar uniforme: incluso sin banda, el
+          // cielo profundo siempre conserva color y luminosidad.
+          c += vec3(0.045, 0.06, 0.17) * smoothstep(0.12, 0.7, h) * (0.45 + 0.55 * gas);
+        }
+        // Suelo de color: en cualquier dirección el cielo conserva un azul
+        // profundo legible, de modo que nunca puede verse negro.
+        c = max(c, vec3(0.045, 0.055, 0.13));
+        // Dithering para evitar escalones en el degradado.
+        float grano = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+        c += (grano - 0.5) * 0.012;
         gl_FragColor = vec4(c, 1.0);
       }`,
   });
   const cielo = new THREE.Mesh(new THREE.SphereGeometry(320, 32, 20), cieloMat);
   escena.add(cielo);
 
-  // Estrellas de colores.
-  const posEstrellas = [];
-  const colEstrellas = [];
+  // Estrellas redondas y suaves, en dos capas para dar profundidad. El shader
+  // dibuja un núcleo brillante con halo circular (no píxeles cuadrados).
   const paletaEstrellas = [
     new THREE.Color(0xffffff),
-    new THREE.Color(0x9ffcff),
-    new THREE.Color(0xffc46b),
-    new THREE.Color(0xff7ab8),
+    new THREE.Color(0xbfe8ff),
+    new THREE.Color(0xffd9a8),
+    new THREE.Color(0xffb7d9),
+    new THREE.Color(0xd7c8ff),
   ];
-  for (let i = 0; i < 850; i++) {
-    const radio = 170 + Math.random() * 90;
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
-    posEstrellas.push(
-      radio * Math.sin(phi) * Math.cos(theta),
-      radio * Math.cos(phi) * 0.8 + 20,
-      radio * Math.sin(phi) * Math.sin(theta)
-    );
-    const c = paletaEstrellas[Math.floor(Math.random() * paletaEstrellas.length)];
-    colEstrellas.push(c.r, c.g, c.b);
+  const estrellaMat = (tamano, opacidad) => new THREE.ShaderMaterial({
+    uniforms: {
+      tamano: { value: tamano },
+      opacidad: { value: opacidad },
+    },
+    vertexShader: `
+      attribute vec3 color;
+      varying vec3 vColor;
+      uniform float tamano;
+      void main() {
+        vColor = color;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = tamano * (320.0 / max(1.0, -mv.z));
+      }`,
+    fragmentShader: `
+      varying vec3 vColor;
+      uniform float opacidad;
+      void main() {
+        vec2 p = gl_PointCoord - 0.5;
+        float d = length(p);
+        if (d > 0.5) discard;
+        float halo = smoothstep(0.5, 0.04, d);
+        float nucleo = smoothstep(0.16, 0.0, d);
+        float a = halo * halo * 0.62 + nucleo;
+        gl_FragColor = vec4(vColor * (0.8 + nucleo * 1.7), a * opacidad);
+      }`,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  function capaEstrellas(cantidad, tamano, opacidad, radioMin, radioMax) {
+    const pos = [];
+    const col = [];
+    for (let i = 0; i < cantidad; i++) {
+      const radio = radioMin + Math.random() * (radioMax - radioMin);
+      const theta = Math.random() * Math.PI * 2;
+      const phi = Math.acos(2 * Math.random() - 1);
+      pos.push(
+        radio * Math.sin(phi) * Math.cos(theta),
+        radio * Math.cos(phi) * 0.82 + 18,
+        radio * Math.sin(phi) * Math.sin(theta)
+      );
+      const c = paletaEstrellas[Math.floor(Math.random() * paletaEstrellas.length)];
+      const brillo = 0.65 + Math.random() * 0.35;
+      col.push(c.r * brillo, c.g * brillo, c.b * brillo);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    return new THREE.Points(geo, estrellaMat(tamano, opacidad));
   }
-  const geoEstrellas = new THREE.BufferGeometry();
-  geoEstrellas.setAttribute('position', new THREE.Float32BufferAttribute(posEstrellas, 3));
-  geoEstrellas.setAttribute('color', new THREE.Float32BufferAttribute(colEstrellas, 3));
-  const estrellas = new THREE.Points(
-    geoEstrellas,
-    new THREE.PointsMaterial({
-      size: 1.15,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.95,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      fog: false,
-      toneMapped: false,
-    })
-  );
-  escena.add(estrellas);
+  const estrellasGrupo = new THREE.Group();
+  estrellasGrupo.add(capaEstrellas(950, 1.45, 0.95, 170, 250));
+  estrellasGrupo.add(capaEstrellas(120, 5.2, 0.9, 165, 235));
+  escena.add(estrellasGrupo);
 
   // Planeta anillado al fondo: da color y escala al conjunto.
   const planeta = new THREE.Group();
@@ -794,14 +843,30 @@ export function crearEscena({ entornos = null } = {}) {
   geoMotas.setAttribute('position', new THREE.Float32BufferAttribute(motasPos, 3));
   const motas = new THREE.Points(
     geoMotas,
-    new THREE.PointsMaterial({
-      color: 0xffd08a,
-      size: 0.21,
+    new THREE.ShaderMaterial({
+      uniforms: {
+        color: { value: new THREE.Color(0xffd08a) },
+        opacidad: { value: 0.62 },
+      },
+      vertexShader: `
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = 0.25 * (320.0 / max(1.0, -mv.z));
+        }`,
+      fragmentShader: `
+        uniform vec3 color;
+        uniform float opacidad;
+        void main() {
+          vec2 p = gl_PointCoord - 0.5;
+          float d = length(p);
+          if (d > 0.5) discard;
+          float a = smoothstep(0.5, 0.0, d);
+          gl_FragColor = vec4(color * (0.7 + a * 0.7), a * a * opacidad);
+        }`,
       transparent: true,
-      opacity: 0.62,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      toneMapped: false,
     })
   );
   grupoArena.add(motas);
@@ -841,7 +906,7 @@ export function crearEscena({ entornos = null } = {}) {
   function aplicarEntorno() {
     const esCiudad = entornoActivo === 'ciudad';
     cieloMat.uniforms.modoCiudad.value = esCiudad ? 1 : 0;
-    estrellas.visible = !esCiudad;
+    estrellasGrupo.visible = !esCiudad;
     grupoArena.visible = !esCiudad;
     ciudad.grupo.visible = esCiudad;
 
@@ -850,13 +915,13 @@ export function crearEscena({ entornos = null } = {}) {
         escena.environment = entornos.ciudad;
         escena.environmentIntensity = 1.0;
       }
-      escena.background.setHex(0x0b1226);
+      escena.background.setHex(0x8fa9c2);
       escena.fog.color.setHex(0x78838d);
       escena.fog.near = 42;
       escena.fog.far = 250;
-      cieloMat.uniforms.arriba.value.setHex(0x354c65);
-      cieloMat.uniforms.medio.value.setHex(0x8197aa);
-      cieloMat.uniforms.abajo.value.setHex(0xc3ac98);
+      cieloMat.uniforms.arriba.value.setHex(0x6289ae);
+      cieloMat.uniforms.medio.value.setHex(0xa6c0d4);
+      cieloMat.uniforms.abajo.value.setHex(0xe8ccb0);
       cieloMat.uniforms.solDir.value.set(-0.35, 0.08, -0.93).normalize();
       cieloMat.uniforms.solColor.value.setHex(0xffdbac);
       return;
@@ -866,13 +931,13 @@ export function crearEscena({ entornos = null } = {}) {
       escena.environment = entornos.arena;
       escena.environmentIntensity = lucesBajasActivo ? 0.7 : 0.9;
     }
-    escena.background.setHex(lucesBajasActivo ? 0x0b0618 : 0x130a2a);
-    escena.fog.color.setHex(lucesBajasActivo ? 0x181030 : 0x321a58);
+    escena.background.setHex(lucesBajasActivo ? 0x2a2a66 : 0x383c86);
+    escena.fog.color.setHex(lucesBajasActivo ? 0x4c3a80 : 0x5a3c8e);
     escena.fog.near = 70;
     escena.fog.far = 240;
-    cieloMat.uniforms.arriba.value.setHex(lucesBajasActivo ? 0x0a0722 : 0x14163a);
-    cieloMat.uniforms.medio.value.setHex(lucesBajasActivo ? 0x231040 : 0x4b2472);
-    cieloMat.uniforms.abajo.value.setHex(lucesBajasActivo ? 0x4a1c3a : 0xff8a5c);
+    cieloMat.uniforms.arriba.value.setHex(lucesBajasActivo ? 0x2c3679 : 0x33448f);
+    cieloMat.uniforms.medio.value.setHex(lucesBajasActivo ? 0x5a3a8e : 0x6d4aa6);
+    cieloMat.uniforms.abajo.value.setHex(lucesBajasActivo ? 0xc2607e : 0xff9e6c);
     cieloMat.uniforms.solDir.value.set(0.42, 0.06, -0.9).normalize();
     cieloMat.uniforms.solColor.value.setHex(lucesBajasActivo ? 0xff6fae : 0xffd08a);
     ciudadLejana.visible = !lucesBajasActivo;

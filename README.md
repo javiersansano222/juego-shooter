@@ -87,6 +87,14 @@ El multijugador se juega en el **Distrito 09**: cuatro manzanas de edificios alr
 una plaza central con un faro holográfico, callejones para wall-run, escalerillas a las azoteas, una pasarela
 elevada, contenedores, coches y farolas. El horizonte lo cierra una silueta de rascacielos con ventanas encendidas.
 
+El cielo es una bóveda procedural (`ShaderMaterial` en `src/render/escena.js`) que acompaña siempre a la cámara y se
+dibuja a doble cara, de modo que mirar hacia arriba o girar la vista nunca descubre un hueco negro. En la estación
+es un atardecer espacial con degradado violeta-azul, banda de Vía Láctea, airglow en el cenit y estrellas redondas;
+en el Distrito 09 es un cielo diurno azul con nubes suaves limitadas a la bóveda baja. El fragment shader aplica
+además un suelo de color azul profundo (`max(c, vec3(0.045, 0.055, 0.13))`) para garantizar que ninguna dirección
+del cielo, con o sin luces bajas, llegue nunca al negro. El color de fondo de la escena y la niebla usan los mismos
+tonos luminosos como red de seguridad.
+
 Cada partida abre con una **entrada cinematográfica** propia: la cámara recorre la arena o el distrito mientras
 aparecen el rótulo, el objetivo, el rival y la transmisión de VEIL, NEXO o TRUENO. El briefing de la misión resume el
 objetivo y deja el diálogo para la entrada, así no se cuenta dos veces. Al acabar (o al saltarla) empieza la
@@ -114,6 +122,20 @@ los menús siguen en DOM para que el texto se lea nítido, con una viñeta suave
 La iluminación está contenida a propósito: exposición baja, luces de relleno suaves y destellos más cortos,
 para que el neón dé color sin deslumbrar la pantalla. Se completa con entornos HDR procedurales generados con
 `PMREMGenerator` (`src/render/entorno.js`) para el atardecer de la estación y la noche del Distrito 09.
+
+### Cielo siempre luminoso (corrección definitiva)
+
+- **Sin negro al mirar arriba:** la bóveda del cielo (`src/render/escena.js`) se dibuja a doble cara, sigue a la
+  cámara y aplica un suelo de color azul profundo en el shader; el fondo de escena y la niebla usan tonos claros
+  equivalentes como red de seguridad.
+- **Estación (campaña):** paleta de atardecer más luminosa (`#33448f` / `#6d4aa6` / `#ff9e6c`, y su variante de
+  luces bajas `#2c3679` / `#5a3a8e` / `#c2607e`), Vía Láctea y airglow reforzados, y un velo de vapor estelar que
+  mantiene el cenit con color en cualquier dirección.
+- **Distrito 09 (multijugador):** cielo diurno más claro (`#6289ae` / `#a6c0d4` / `#e8ccb0`), con las nubes
+  procedurales limitadas a la bóveda baja para dejar el cenit limpio.
+- **Estrellas y motas:** puntos redondos suaves en dos capas con shader propio, sin píxeles cuadrados.
+- **Comprobado** con un barrido de cámara (yaw y pitch de 0 a 1,45 rad) en campaña, final con luces bajas y
+  Distrito 09, tanto con GPU real como con render por software: ninguna vista baja de luminancia media 115/255.
 
 ### Rediseño «claridad y presencia» (0.6.0)
 
