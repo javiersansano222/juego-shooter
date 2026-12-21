@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { crearManos } from './manos.js';
 import { construirModelo } from './armasModelos.js';
+import { aceroArmaPBR, polimeroPBR, aplicarPBR } from './pbr.js';
+import { cilindroSuave } from './geometria.js';
 
 // Armas de primera persona de IRON VEIL: escena aparte que se pinta encima del
 // mundo para que el cañón no atraviese las paredes. Cada arma del arsenal tiene
@@ -14,65 +16,6 @@ function lienzo(ancho, alto) {
   c.width = ancho;
   c.height = alto;
   return { c, ctx: c.getContext('2d') };
-}
-
-function texturaAcero() {
-  const { c, ctx } = lienzo(256, 256);
-  ctx.fillStyle = '#4a505a';
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2600; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
-    const l = 20 + Math.random() * 40;
-    ctx.fillStyle = `rgba(${l},${l + 4},${l + 9},${0.05 + Math.random() * 0.12})`;
-    ctx.fillRect(x, y, 1 + Math.random() * 12, 1);
-  }
-  for (let i = 0; i < 70; i++) {
-    const x = Math.random() * 256;
-    const y = Math.random() * 256;
-    const len = 8 + Math.random() * 60;
-    ctx.strokeStyle = Math.random() < 0.55
-      ? `rgba(185,195,210,${0.04 + Math.random() * 0.1})`
-      : `rgba(10,12,16,${0.08 + Math.random() * 0.16})`;
-    ctx.lineWidth = 0.5 + Math.random();
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + len, y + (Math.random() - 0.5) * 2);
-    ctx.stroke();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.RepeatWrapping;
-  t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(1.5, 1.5);
-  t.anisotropy = 4;
-  return t;
-}
-
-function texturaPolimero() {
-  const { c, ctx } = lienzo(128, 128);
-  ctx.fillStyle = '#1b1d22';
-  ctx.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 1800; i++) {
-    const x = Math.random() * 128;
-    const y = Math.random() * 128;
-    const l = 24 + Math.random() * 22;
-    ctx.fillStyle = `rgba(${l},${l + 2},${l + 5},${0.16 + Math.random() * 0.18})`;
-    ctx.fillRect(x, y, 1, 1);
-  }
-  for (let i = 0; i < 30; i++) {
-    const x = Math.random() * 128;
-    const y = Math.random() * 128;
-    ctx.fillStyle = `rgba(150,160,175,${0.04 + Math.random() * 0.08})`;
-    ctx.fillRect(x, y, 1 + Math.random() * 9, 1);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = THREE.RepeatWrapping;
-  t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(2, 2);
-  t.anisotropy = 4;
-  return t;
 }
 
 function texturaFogon() {
@@ -157,32 +100,59 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
   const raiz = new THREE.Group();
   escena.add(raiz);
 
-  const texAcero = texturaAcero();
-  const texPolimero = texturaPolimero();
+  const setAcero = aceroArmaPBR({ key: 'arma', base: '#3b414b', claro: '#6a7482', semilla: 23 });
+  const setAceroClaro = aceroArmaPBR({ key: 'armaClaro', base: '#5a626e', claro: '#9aa4b2', semilla: 31 });
+  const setAceroOscuro = aceroArmaPBR({ key: 'armaOscuro', base: '#23262c', claro: '#3d434d', semilla: 47 });
+  const setPolimero = polimeroPBR('#2b2e35', { semilla: 17 });
+  const setPolimeroTan = polimeroPBR('#5d5142', { semilla: 29 });
 
-  const matAcero = new THREE.MeshStandardMaterial({ color: 0x9aa4b4, map: texAcero, roughness: 0.36, metalness: 0.86 });
-  const matAceroClaro = new THREE.MeshStandardMaterial({ color: 0xc4ccd8, map: texAcero, roughness: 0.28, metalness: 0.92 });
-  const matAceroOscuro = new THREE.MeshStandardMaterial({ color: 0x3d434d, map: texAcero, roughness: 0.44, metalness: 0.8 });
-  const matPolimero = new THREE.MeshStandardMaterial({ color: 0x2b2e35, map: texPolimero, roughness: 0.82, metalness: 0.08 });
-  const matPolimeroTan = new THREE.MeshStandardMaterial({ color: 0x5d5142, map: texPolimero, roughness: 0.86, metalness: 0.06 });
-  const matGoma = new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.96, metalness: 0.02 });
-  const matNaranja = new THREE.MeshStandardMaterial({ color: 0xf07a3a, emissive: 0x8a320a, emissiveIntensity: 0.6, roughness: 0.42, metalness: 0.24 });
-  const matCian = new THREE.MeshStandardMaterial({ color: 0x8ffcff, emissive: 0x29e6ff, emissiveIntensity: 2.4, roughness: 0.2, metalness: 0.2 });
-  const matAcento = new THREE.MeshStandardMaterial({ color: acento, emissive: acento, emissiveIntensity: 1.1, roughness: 0.3, metalness: 0.4 });
+  const matAcero = aplicarPBR(new THREE.MeshPhysicalMaterial({
+    color: 0x9aa4b4, roughness: 0.34, metalness: 0.88,
+    clearcoat: 0.35, clearcoatRoughness: 0.22,
+  }), setAcero);
+  const matAceroClaro = aplicarPBR(new THREE.MeshPhysicalMaterial({
+    color: 0xc4ccd8, roughness: 0.26, metalness: 0.92,
+    clearcoat: 0.45, clearcoatRoughness: 0.18,
+  }), setAceroClaro);
+  const matAceroOscuro = aplicarPBR(new THREE.MeshPhysicalMaterial({
+    color: 0x3d434d, roughness: 0.42, metalness: 0.82,
+    clearcoat: 0.25, clearcoatRoughness: 0.3,
+  }), setAceroOscuro);
+  const matPolimero = aplicarPBR(new THREE.MeshPhysicalMaterial({
+    color: 0x2b2e35, roughness: 0.8, metalness: 0.06,
+    clearcoat: 0.08, clearcoatRoughness: 0.6,
+  }), setPolimero);
+  const matPolimeroTan = aplicarPBR(new THREE.MeshPhysicalMaterial({
+    color: 0x5d5142, roughness: 0.84, metalness: 0.05,
+    clearcoat: 0.06, clearcoatRoughness: 0.65,
+  }), setPolimeroTan);
+  const matGoma = new THREE.MeshPhysicalMaterial({
+    color: 0x111216, roughness: 0.94, metalness: 0.02,
+    clearcoat: 0.04, clearcoatRoughness: 0.8,
+  });
+  const matNaranja = new THREE.MeshStandardMaterial({ color: 0xf07a3a, emissive: 0x8a320a, emissiveIntensity: 0.55, roughness: 0.42, metalness: 0.24 });
+  const matCian = new THREE.MeshStandardMaterial({ color: 0x8ffcff, emissive: 0x29e6ff, emissiveIntensity: 2.2, roughness: 0.2, metalness: 0.2 });
+  const matAcento = new THREE.MeshStandardMaterial({ color: acento, emissive: acento, emissiveIntensity: 1.05, roughness: 0.3, metalness: 0.4 });
   const matRet = new THREE.MeshBasicMaterial({ color: acento, toneMapped: false });
   const matLuzFria = new THREE.MeshBasicMaterial({ color: 0xfff3cf, toneMapped: false });
-  const matLente = new THREE.MeshStandardMaterial({
+  const matLente = new THREE.MeshPhysicalMaterial({
     color: 0x69dff5,
     transparent: true,
-    opacity: 0.2,
-    roughness: 0.05,
-    metalness: 0.9,
+    opacity: 0.22,
+    roughness: 0.04,
+    metalness: 0.0,
+    transmission: 0.55,
+    thickness: 0.02,
+    ior: 1.5,
     emissive: 0x1a7a90,
-    emissiveIntensity: 0.5,
+    emissiveIntensity: 0.45,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
-  const matLatón = new THREE.MeshStandardMaterial({ color: 0xc49a30, roughness: 0.3, metalness: 0.9 });
+  const matLatón = new THREE.MeshPhysicalMaterial({
+    color: 0xc49a30, roughness: 0.28, metalness: 0.92,
+    clearcoat: 0.3, clearcoatRoughness: 0.25,
+  });
   const mats = {
     acero: matAcero,
     aceroClaro: matAceroClaro,
@@ -319,7 +289,7 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     h.sprite.visible = true;
   }
 
-  const geoCasquillo = new THREE.CylinderGeometry(0.011, 0.011, 0.034, 8);
+  const geoCasquillo = cilindroSuave(0.011, 0.011, 0.034, 16);
   const casquillos = [];
   function obtenerCasquillo() {
     let c = casquillos.find((u) => u.vida <= 0);

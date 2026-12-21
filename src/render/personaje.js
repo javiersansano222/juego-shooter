@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { texturaEtiqueta } from './texturas.js';
+import { cajaRedondeada, cilindroSuave, esferaSuave, capsulaSuave, toroSuave } from './geometria.js';
+import { tejidoPBR } from './pbr.js';
 
 // Operativos humanos con implantes tecnológicos: rostro, ropa táctica, placas
 // subdérmicas, un brazo cibernético, óptica en un ojo, puerto en el pecho y
@@ -135,105 +137,160 @@ function crearMateriales(color, acento, piel, pelo, extra = {}) {
     extra.secundario != null
       ? new THREE.Color(extra.secundario).lerp(new THREE.Color(0xffffff), 0.18)
       : new THREE.Color(0x343a45);
+  const trama = tejidoPBR('#8a8a8a', { repeticiones: [3, 3], semilla: 9 });
+  const normalTela = trama.normalMap;
   return {
-    piel: new THREE.MeshStandardMaterial({
+    piel: new THREE.MeshPhysicalMaterial({
       color: piel,
-      roughness: 0.78,
-      metalness: 0.02,
-    }),
-    pielOscura: new THREE.MeshStandardMaterial({
-      color: tonoPiel.clone().multiplyScalar(0.72),
-      roughness: 0.82,
-      metalness: 0.02,
-    }),
-    pelo: new THREE.MeshStandardMaterial({
-      color: pelo,
-      roughness: 0.94,
+      roughness: 0.62,
       metalness: 0.0,
+      sheen: 0.28,
+      sheenRoughness: 0.65,
+      sheenColor: tonoPiel.clone().lerp(new THREE.Color(0xffffff), 0.25),
+      clearcoat: 0.04,
+      clearcoatRoughness: 0.6,
     }),
-    ropa: new THREE.MeshStandardMaterial({
+    pielOscura: new THREE.MeshPhysicalMaterial({
+      color: tonoPiel.clone().multiplyScalar(0.72),
+      roughness: 0.7,
+      metalness: 0.0,
+      sheen: 0.2,
+      sheenRoughness: 0.7,
+      sheenColor: tonoPiel.clone().multiplyScalar(0.8),
+    }),
+    pelo: new THREE.MeshPhysicalMaterial({
+      color: pelo,
+      roughness: 0.88,
+      metalness: 0.0,
+      sheen: 0.45,
+      sheenRoughness: 0.85,
+      sheenColor: new THREE.Color(pelo).lerp(new THREE.Color(0xffffff), 0.18),
+    }),
+    ropa: new THREE.MeshPhysicalMaterial({
       color: conTextura ? 0xffffff : color,
       map: textura,
-      roughness: 0.8,
-      metalness: 0.06,
-      emissive: new THREE.Color(color).multiplyScalar(0.16),
-      emissiveIntensity: 0.5,
-    }),
-    ropaOscura: new THREE.MeshStandardMaterial({
-      color: conTextura ? 0x8a8a8a : oscuro,
-      map: textura,
-      roughness: 0.86,
-      metalness: 0.06,
-      emissive: new THREE.Color(color).multiplyScalar(0.08),
+      normalMap: normalTela,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      roughness: 0.82,
+      metalness: 0.04,
+      sheen: 0.35,
+      sheenRoughness: 0.9,
+      sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.2),
+      emissive: new THREE.Color(color).multiplyScalar(0.12),
       emissiveIntensity: 0.4,
     }),
-    ropaClara: new THREE.MeshStandardMaterial({
+    ropaOscura: new THREE.MeshPhysicalMaterial({
+      color: conTextura ? 0x8a8a8a : oscuro,
+      map: textura,
+      normalMap: normalTela,
+      normalScale: new THREE.Vector2(0.3, 0.3),
+      roughness: 0.88,
+      metalness: 0.04,
+      sheen: 0.28,
+      sheenRoughness: 0.92,
+      sheenColor: new THREE.Color(color).multiplyScalar(0.6),
+      emissive: new THREE.Color(color).multiplyScalar(0.06),
+      emissiveIntensity: 0.32,
+    }),
+    ropaClara: new THREE.MeshPhysicalMaterial({
       color: conTextura ? 0xe6e6e6 : claro,
       map: textura,
+      normalMap: normalTela,
+      normalScale: new THREE.Vector2(0.3, 0.3),
       roughness: 0.78,
-      metalness: 0.05,
-      emissive: new THREE.Color(color).multiplyScalar(0.14),
-      emissiveIntensity: 0.45,
+      metalness: 0.04,
+      sheen: 0.35,
+      sheenRoughness: 0.85,
+      sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35),
+      emissive: new THREE.Color(color).multiplyScalar(0.1),
+      emissiveIntensity: 0.36,
     }),
-    chaleco: new THREE.MeshStandardMaterial({
+    chaleco: new THREE.MeshPhysicalMaterial({
       color: chalecoColor,
+      normalMap: normalTela,
+      normalScale: new THREE.Vector2(0.4, 0.4),
+      roughness: 0.68,
+      metalness: 0.16,
+      clearcoat: 0.12,
+      clearcoatRoughness: 0.5,
+      emissive: new THREE.Color(chalecoColor).multiplyScalar(0.16),
+      emissiveIntensity: 0.28,
+    }),
+    chalecoDetalle: new THREE.MeshPhysicalMaterial({
+      color: chalecoDetalleColor,
+      normalMap: normalTela,
+      normalScale: new THREE.Vector2(0.35, 0.35),
       roughness: 0.66,
       metalness: 0.2,
-      emissive: new THREE.Color(chalecoColor).multiplyScalar(0.22),
-      emissiveIntensity: 0.35,
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.45,
     }),
-    chalecoDetalle: new THREE.MeshStandardMaterial({
-      color: chalecoDetalleColor,
-      roughness: 0.68,
-      metalness: 0.22,
-    }),
-    metal: new THREE.MeshStandardMaterial({
+    metal: new THREE.MeshPhysicalMaterial({
       color: 0x9aa5b4,
-      roughness: 0.3,
-      metalness: 0.9,
+      roughness: 0.28,
+      metalness: 0.92,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.22,
     }),
-    metalOscuro: new THREE.MeshStandardMaterial({
+    metalOscuro: new THREE.MeshPhysicalMaterial({
       color: 0x30353f,
       roughness: 0.4,
-      metalness: 0.84,
+      metalness: 0.86,
+      clearcoat: 0.25,
+      clearcoatRoughness: 0.3,
     }),
-    goma: new THREE.MeshStandardMaterial({
+    goma: new THREE.MeshPhysicalMaterial({
       color: 0x101116,
-      roughness: 0.96,
-      metalness: 0.04,
+      roughness: 0.94,
+      metalness: 0.03,
+      clearcoat: 0.05,
+      clearcoatRoughness: 0.8,
     }),
-    guante: new THREE.MeshStandardMaterial({
+    guante: new THREE.MeshPhysicalMaterial({
       color: 0x1b1e24,
-      roughness: 0.86,
-      metalness: 0.08,
+      normalMap: normalTela,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.84,
+      metalness: 0.06,
+      sheen: 0.2,
+      sheenRoughness: 0.9,
+      sheenColor: new THREE.Color(0x3a4048),
     }),
     acento: new THREE.MeshStandardMaterial({
       color: acento,
       emissive: acento,
-      emissiveIntensity: 1.55,
+      emissiveIntensity: 1.45,
       roughness: 0.25,
       metalness: 0.2,
     }),
     luz: new THREE.MeshBasicMaterial({ color: acento, toneMapped: false }),
-    ojo: new THREE.MeshStandardMaterial({
+    ojo: new THREE.MeshPhysicalMaterial({
       color: 0xf3efe6,
+      roughness: 0.25,
+      metalness: 0.0,
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.15,
+    }),
+    iris: new THREE.MeshPhysicalMaterial({
+      color: 0x3b2b1f,
       roughness: 0.35,
       metalness: 0.0,
+      clearcoat: 0.4,
+      clearcoatRoughness: 0.2,
     }),
-    iris: new THREE.MeshStandardMaterial({
-      color: 0x3b2b1f,
-      roughness: 0.4,
-      metalness: 0.0,
-    }),
-    armaMetal: new THREE.MeshStandardMaterial({
+    armaMetal: new THREE.MeshPhysicalMaterial({
       color: 0x3a3f48,
-      roughness: 0.36,
-      metalness: 0.84,
+      roughness: 0.34,
+      metalness: 0.86,
+      clearcoat: 0.3,
+      clearcoatRoughness: 0.25,
     }),
-    armaPolimero: new THREE.MeshStandardMaterial({
+    armaPolimero: new THREE.MeshPhysicalMaterial({
       color: 0x17191d,
-      roughness: 0.82,
-      metalness: 0.08,
+      roughness: 0.8,
+      metalness: 0.06,
+      clearcoat: 0.08,
+      clearcoatRoughness: 0.6,
     }),
   };
 }
@@ -248,12 +305,13 @@ function pieza(geo, material, padre, x = 0, y = 0, z = 0) {
 }
 
 function caja(ancho, alto, fondo, material, padre, x = 0, y = 0, z = 0) {
-  return pieza(new THREE.BoxGeometry(ancho, alto, fondo), material, padre, x, y, z);
+  const radio = Math.min(0.03, Math.min(ancho, alto, fondo) * 0.22);
+  return pieza(cajaRedondeada(ancho, alto, fondo, radio, 2), material, padre, x, y, z);
 }
 
 function cilindro(radioArriba, radioAbajo, alto, segmentos, material, padre, x = 0, y = 0, z = 0) {
   return pieza(
-    new THREE.CylinderGeometry(radioArriba, radioAbajo, alto, segmentos),
+    cilindroSuave(radioArriba, radioAbajo, alto, segmentos),
     material,
     padre,
     x,
@@ -263,13 +321,13 @@ function cilindro(radioArriba, radioAbajo, alto, segmentos, material, padre, x =
 }
 
 function esfera(radio, material, padre, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
-  const malla = pieza(new THREE.SphereGeometry(radio, 14, 10), material, padre, x, y, z);
+  const malla = pieza(esferaSuave(radio, 24, 16), material, padre, x, y, z);
   malla.scale.set(sx, sy, sz);
   return malla;
 }
 
 function capsula(radio, largo, material, padre, x = 0, y = 0, z = 0) {
-  return pieza(new THREE.CapsuleGeometry(radio, largo, 4, 8), material, padre, x, y, z);
+  return pieza(capsulaSuave(radio, largo, 8, 16), material, padre, x, y, z);
 }
 
 function crearFusil(mat) {
@@ -624,7 +682,7 @@ export function crearPersonaje({
 
   // Pelo: casquete superior desplazado hacia atrás para dejar ver la cara.
   const casquete = new THREE.Mesh(
-    new THREE.SphereGeometry(0.145, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.5),
+    new THREE.SphereGeometry(0.145, 28, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
     mat.pelo
   );
   casquete.position.set(0, 0.025, -0.012);
@@ -658,7 +716,7 @@ export function crearPersonaje({
 
   // --- Anillo de energía en el suelo --------------------------------------
   const anillo = new THREE.Mesh(
-    new THREE.TorusGeometry(0.52, 0.034, 6, 28),
+    toroSuave(0.52, 0.034, 12, 48),
     new THREE.MeshBasicMaterial({
       color: acento,
       transparent: true,

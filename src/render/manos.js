@@ -58,17 +58,18 @@ function materiales() {
   pielNormal.minFilter = THREE.LinearMipMapLinearFilter;
   pielNormal.generateMipmaps = true;
   pielNormal.needsUpdate = true;
-  const tela = (c, escala) => new THREE.MeshStandardMaterial({
+  const tela = (c, escala) => new THREE.MeshPhysicalMaterial({
     color: c, map, normalMap, normalScale: new THREE.Vector2(escala, escala),
-    roughness: 0.91, metalness: 0.015,
+    roughness: 0.9, metalness: 0.01,
+    sheen: 0.4, sheenRoughness: 0.9, sheenColor: new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.2),
   });
   return {
     tejido: tela(0x53594c, 0.65),
     manga: tela(0x424d40, 0.85),
-    cuero: new THREE.MeshStandardMaterial({ color: 0x343a35, normalMap: pielNormal, normalScale: new THREE.Vector2(0.65,0.65), roughness: 0.72, metalness: 0.035 }),
-    goma: new THREE.MeshStandardMaterial({ color: 0x252c28, normalMap: pielNormal, roughness: 0.83 }),
-    borde: new THREE.MeshStandardMaterial({ color: 0x242b28, roughness: 0.88 }),
-    hilo: new THREE.MeshStandardMaterial({ color: 0x898571, roughness: 0.96 }),
+    cuero: new THREE.MeshPhysicalMaterial({ color: 0x343a35, normalMap: pielNormal, normalScale: new THREE.Vector2(0.65,0.65), roughness: 0.7, metalness: 0.03, clearcoat: 0.12, clearcoatRoughness: 0.5 }),
+    goma: new THREE.MeshPhysicalMaterial({ color: 0x252c28, normalMap: pielNormal, roughness: 0.82, clearcoat: 0.05, clearcoatRoughness: 0.7 }),
+    borde: new THREE.MeshPhysicalMaterial({ color: 0x242b28, roughness: 0.86, clearcoat: 0.06, clearcoatRoughness: 0.6 }),
+    hilo: new THREE.MeshPhysicalMaterial({ color: 0x898571, roughness: 0.94, sheen: 0.3, sheenRoughness: 0.9, sheenColor: new THREE.Color(0xb0ac96) }),
   };
 }
 

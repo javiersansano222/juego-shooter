@@ -6,6 +6,7 @@ import {
   texturaLetrero,
   texturaGlow,
 } from './texturas.js';
+import { cajaRedondeada } from './geometria.js';
 
 // Construye el Distrito 09: calles, manzanas, azoteas, pasarelas, farolas,
 // carteles y el horizonte de rascacielos. Toda la colisión vive en
@@ -28,23 +29,28 @@ export function crearCiudad() {
     const mapa = cargador.load(import.meta.env.BASE_URL + 'materiales/' + nombre + '.jpg');
     mapa.wrapS = mapa.wrapT = THREE.RepeatWrapping;
     mapa.repeat.set(repX, repY);
-    mapa.anisotropy = 8;
+    mapa.anisotropy = 16;
     mapa.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     return mapa;
   }
 
-  const matAsfalto = new THREE.MeshStandardMaterial({
+  const matAsfalto = new THREE.MeshPhysicalMaterial({
     map: cargarMapa('asphalt_02-color', 18, 18, true),
     normalMap: cargarMapa('asphalt_02-normal', 18, 18),
-    normalScale: new THREE.Vector2(0.65, 0.65),
+    normalScale: new THREE.Vector2(0.7, 0.7),
     roughnessMap: cargarMapa('asphalt_02-roughness', 18, 18),
     roughness: 1,
     metalness: 0,
+    clearcoat: 0.12,
+    clearcoatRoughness: 0.5,
+    envMapIntensity: 1.15,
   });
-  const matSuelo = new THREE.MeshStandardMaterial({
+  const matSuelo = new THREE.MeshPhysicalMaterial({
     color: 0x15171d,
-    roughness: 0.92,
+    roughness: 0.9,
     metalness: 0.08,
+    clearcoat: 0.05,
+    clearcoatRoughness: 0.7,
   });
 
   const variantes = [
@@ -53,9 +59,9 @@ export function crearCiudad() {
     texturaEdificio({ base: '#454049', base2: '#2c2832', ventana: '#ff9b6a', acento: '#8ffcff' }),
   ];
   const matTechos = [
-    new THREE.MeshStandardMaterial({ color: 0x24262e, roughness: 0.9, metalness: 0.12 }),
-    new THREE.MeshStandardMaterial({ color: 0x2a2c35, roughness: 0.86, metalness: 0.16 }),
-    new THREE.MeshStandardMaterial({ color: 0x30303a, roughness: 0.82, metalness: 0.2 }),
+    new THREE.MeshPhysicalMaterial({ color: 0x24262e, roughness: 0.9, metalness: 0.12, clearcoat: 0.04, clearcoatRoughness: 0.7 }),
+    new THREE.MeshPhysicalMaterial({ color: 0x2a2c35, roughness: 0.86, metalness: 0.16, clearcoat: 0.05, clearcoatRoughness: 0.65 }),
+    new THREE.MeshPhysicalMaterial({ color: 0x30303a, roughness: 0.82, metalness: 0.2, clearcoat: 0.06, clearcoatRoughness: 0.6 }),
   ];
   const normalHormigon = cargarMapa('granular_concrete-normal', 6, 12);
   const rugosidadHormigon = cargarMapa('granular_concrete-roughness', 6, 12);
@@ -74,52 +80,73 @@ export function crearCiudad() {
   const fachadas = variantes.map((map, i) => {
     const relieve = map.clone();
     relieve.colorSpace = THREE.NoColorSpace;
-    const lado = new THREE.MeshStandardMaterial({
+    const lado = new THREE.MeshPhysicalMaterial({
       normalMap: normalHormigon,
-      normalScale: new THREE.Vector2(0.45, 0.45),
+      normalScale: new THREE.Vector2(0.5, 0.5),
       roughnessMap: rugosidadHormigon,
 
       map,
-      roughness: 0.78,
+      roughness: 0.76,
       metalness: 0.18,
+      clearcoat: 0.06,
+      clearcoatRoughness: 0.6,
       emissive: 0xffffff,
       emissiveMap: map,
       emissiveIntensity: 0.12,
+      envMapIntensity: 1.05,
     });
     return [lado, lado, matTechos[i], matTechos[i], lado, lado];
   });
 
-  const matMuro = new THREE.MeshStandardMaterial({
+  const matMuro = new THREE.MeshPhysicalMaterial({
     color: 0x3a3d47,
-    roughness: 0.9,
-    metalness: 0.12,
-  });
-  const matMetal = new THREE.MeshStandardMaterial({
-    color: 0x4a5260,
-    roughness: 0.56,
-    metalness: 0.62,
-  });
-  const matMetalOscuro = new THREE.MeshStandardMaterial({
-    color: 0x23262e,
-    roughness: 0.64,
-    metalness: 0.55,
-  });
-  const matOxido = new THREE.MeshStandardMaterial({
-    color: 0x6d4432,
     roughness: 0.88,
+    metalness: 0.12,
+    clearcoat: 0.05,
+    clearcoatRoughness: 0.7,
+  });
+  const matMetal = new THREE.MeshPhysicalMaterial({
+    color: 0x4a5260,
+    roughness: 0.5,
+    metalness: 0.68,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.3,
+    envMapIntensity: 1.2,
+  });
+  const matMetalOscuro = new THREE.MeshPhysicalMaterial({
+    color: 0x23262e,
+    roughness: 0.6,
+    metalness: 0.6,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.4,
+    envMapIntensity: 1.1,
+  });
+  const matOxido = new THREE.MeshPhysicalMaterial({
+    color: 0x6d4432,
+    roughness: 0.86,
     metalness: 0.24,
+    clearcoat: 0.04,
+    clearcoatRoughness: 0.8,
   });
-  const matGoma = new THREE.MeshStandardMaterial({
+  const matGoma = new THREE.MeshPhysicalMaterial({
     color: 0x101116,
-    roughness: 0.96,
+    roughness: 0.94,
     metalness: 0.04,
+    clearcoat: 0.04,
+    clearcoatRoughness: 0.8,
   });
-  const matCristal = new THREE.MeshStandardMaterial({
+  const matCristal = new THREE.MeshPhysicalMaterial({
     color: 0x0c1220,
-    roughness: 0.16,
-    metalness: 0.75,
+    roughness: 0.08,
+    metalness: 0.0,
+    transmission: 0.35,
+    thickness: 0.15,
+    ior: 1.5,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.1,
     emissive: 0x132b3a,
     emissiveIntensity: 0.5,
+    envMapIntensity: 1.4,
   });
   const matLuzFria = new THREE.MeshBasicMaterial({ color: 0x9feaff, toneMapped: false });
   const matLuzCalida = new THREE.MeshBasicMaterial({ color: 0xffd18a, toneMapped: false });
@@ -179,7 +206,8 @@ export function crearCiudad() {
   const texGlowCalido = texturaGlow('rgba(255,226,170,1)', 'rgba(255,140,50,0)');
 
   function caja(ancho, alto, fondo, material, x, y, z) {
-    const malla = new THREE.Mesh(new THREE.BoxGeometry(ancho, alto, fondo), material);
+    const radio = Math.min(0.06, Math.min(ancho, alto, fondo) * 0.14);
+    const malla = new THREE.Mesh(cajaRedondeada(ancho, alto, fondo, radio, 2), material);
     malla.position.set(x, y, z);
     malla.castShadow = true;
     malla.receiveShadow = true;
@@ -331,19 +359,22 @@ export function crearCiudad() {
   }
 
   // Tapas de alcantarilla y charcos.
-  const matCharca = new THREE.MeshStandardMaterial({
+  const matCharca = new THREE.MeshPhysicalMaterial({
     color: 0x111923,
-    roughness: 0.2,
-    metalness: 0.6,
+    roughness: 0.08,
+    metalness: 0.0,
+    clearcoat: 0.8,
+    clearcoatRoughness: 0.12,
     transparent: true,
     opacity: 0.72,
+    envMapIntensity: 1.5,
   });
   for (let i = 0; i < 10; i++) {
-    const charco = new THREE.Mesh(new THREE.CircleGeometry(0.7 + Math.random() * 1.6, 14), matCharca);
+    const charco = new THREE.Mesh(new THREE.CircleGeometry(0.7 + Math.random() * 1.6, 32), matCharca);
     charco.rotation.x = -Math.PI / 2;
     charco.position.set(-11 + Math.random() * 22, 0.013, -11 + Math.random() * 22);
     grupo.add(charco);
-    const tapa = new THREE.Mesh(new THREE.CircleGeometry(0.52, 16), matMetalOscuro);
+    const tapa = new THREE.Mesh(new THREE.CircleGeometry(0.52, 32), matMetalOscuro);
     tapa.rotation.x = -Math.PI / 2;
     tapa.position.set(-30 + Math.random() * 60, 0.016, -30 + Math.random() * 60);
     grupo.add(tapa);
@@ -368,7 +399,7 @@ export function crearCiudad() {
     const y = (c.min[1] + c.max[1]) / 2;
     const z = (c.min[2] + c.max[2]) / 2;
     const malla = new THREE.Mesh(
-      new THREE.BoxGeometry(ancho, alto, fondo),
+      cajaRedondeada(ancho, alto, fondo, Math.min(0.06, Math.min(ancho, alto, fondo) * 0.04), 2),
       fachadas[(c.variante ?? 0) % fachadas.length]
     );
     malla.position.set(x, y, z);
@@ -847,16 +878,17 @@ export function crearCiudad() {
   const hemi = new THREE.HemisphereLight(0xd8e5f2, 0x534b43, 1.05);
   grupo.add(hemi);
 
-  const sol = new THREE.DirectionalLight(0xffdfb8, 2.5);
+  const sol = new THREE.DirectionalLight(0xffdfb8, 2.4);
   sol.position.set(62, 84, 28);
   sol.castShadow = true;
-  sol.shadow.mapSize.set(1024, 1024);
+  sol.shadow.mapSize.set(2048, 2048);
   sol.shadow.camera.left = -82;
   sol.shadow.camera.right = 82;
   sol.shadow.camera.top = 82;
   sol.shadow.camera.bottom = -82;
   sol.shadow.camera.far = 230;
   sol.shadow.bias = -0.0005;
+  sol.shadow.normalBias = 0.02;
   sol.target.position.set(0, 0, 0);
   grupo.add(sol, sol.target);
 

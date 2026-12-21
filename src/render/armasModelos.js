@@ -3,6 +3,7 @@
 // el grupo del arma, el cargador extraíble, la pieza móvil de acerrojado y los
 // puntos donde nacen el fogonazo, el humo y los casquillos.
 import * as THREE from 'three';
+import { cajaRedondeada, cilindroSuave, esferaSuave, toroSuave } from './geometria.js';
 
 function nodo(padre, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
   const g = new THREE.Group();
@@ -21,11 +22,12 @@ function malla(padre, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
 }
 
 function caja(padre, mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) {
-  return malla(padre, new THREE.BoxGeometry(w, h, d), mat, x, y, z, rx, ry, rz);
+  const radio = Math.min(0.006, Math.min(w, h, d) * 0.2);
+  return malla(padre, cajaRedondeada(w, h, d, radio, 2), mat, x, y, z, rx, ry, rz);
 }
 
 function cil(padre, mat, rt, rb, h, seg, x, y, z, rx = 0, ry = 0, rz = 0) {
-  return malla(padre, new THREE.CylinderGeometry(rt, rb, h, seg), mat, x, y, z, rx, ry, rz);
+  return malla(padre, cilindroSuave(rt, rb, h, seg), mat, x, y, z, rx, ry, rz);
 }
 
 function tornillos(padre, mat, x, y, zs, d = 0.012) {
@@ -86,7 +88,7 @@ function construirVk7(m) {
   caja(r, m.aceroOscuro, 0.04, 0.045, 0.06, 0.075, -0.005, -0.47);
   cil(r, m.aceroOscuro, 0.025, 0.025, 0.12, 10, 0.093, -0.01, -0.5, Math.PI / 2);
   cil(r, m.acero, 0.028, 0.028, 0.02, 10, 0.093, -0.01, -0.57, Math.PI / 2);
-  malla(r, new THREE.CylinderGeometry(0.021, 0.021, 0.006, 10), m.luzFria, 0.093, -0.01, -0.582, Math.PI / 2);
+  malla(r, cilindroSuave(0.021, 0.021, 0.006, 12), m.luzFria, 0.093, -0.01, -0.582, Math.PI / 2);
   // Cargador curvo.
   const cargador = nodo(r, 0, -0.06, 0.065, 0.08);
   for (let i = 0; i < 4; i++) {
@@ -131,8 +133,8 @@ function construirVk7(m) {
   caja(holo, m.acero, 0.104, 0.018, 0.055, 0, 0.14, -0.02);
   caja(holo, m.aceroClaro, 0.02, 0.022, 0.022, 0.058, 0.038, 0.015);
   malla(holo, new THREE.PlaneGeometry(0.072, 0.075), m.lente, 0, 0.095, 0.012);
-  malla(holo, new THREE.TorusGeometry(0.013, 0.0018, 6, 18), m.ret, 0, 0.095, 0.014);
-  malla(holo, new THREE.SphereGeometry(0.0026, 6, 4), m.ret, 0, 0.095, 0.015);
+  malla(holo, toroSuave(0.013, 0.0018, 10, 32), m.ret, 0, 0.095, 0.014);
+  malla(holo, esferaSuave(0.0026, 12, 8), m.ret, 0, 0.095, 0.015);
   return {
     grupo: r,
     cargador,
@@ -193,8 +195,8 @@ function construirK9(m) {
   caja(visor, m.acero, 0.012, 0.042, 0.036, -0.026, 0.034, 0);
   caja(visor, m.acero, 0.012, 0.042, 0.036, 0.026, 0.034, 0);
   malla(visor, new THREE.PlaneGeometry(0.042, 0.042), m.lente, 0, 0.034, 0.0);
-  malla(visor, new THREE.TorusGeometry(0.009, 0.0014, 6, 16), m.ret, 0, 0.034, 0.002);
-  malla(visor, new THREE.SphereGeometry(0.002, 6, 4), m.ret, 0, 0.034, 0.003);
+  malla(visor, toroSuave(0.009, 0.0014, 10, 28), m.ret, 0, 0.034, 0.002);
+  malla(visor, esferaSuave(0.002, 12, 8), m.ret, 0, 0.034, 0.003);
   // Cerrojo/percutor visible por la ventana.
   const cerrojo = nodo(r, 0, 0.108, -0.08);
   caja(cerrojo, m.aceroClaro, 0.066, 0.02, 0.09, 0, 0, 0);
@@ -374,8 +376,8 @@ function construirAvispa9(m) {
   caja(holo, m.acero, 0.082, 0.014, 0.045, 0, 0.096, -0.012);
   caja(holo, m.acento, 0.022, 0.014, 0.02, 0.052, 0.02, 0.02);
   malla(holo, new THREE.PlaneGeometry(0.056, 0.058), m.lente, 0, 0.058, -0.008);
-  malla(holo, new THREE.TorusGeometry(0.011, 0.0016, 6, 16), m.ret, 0, 0.058, -0.006);
-  malla(holo, new THREE.SphereGeometry(0.0022, 6, 4), m.ret, 0, 0.058, -0.005);
+  malla(holo, toroSuave(0.011, 0.0016, 10, 28), m.ret, 0, 0.058, -0.006);
+  malla(holo, esferaSuave(0.0022, 12, 8), m.ret, 0, 0.058, -0.005);
   return {
     grupo: r,
     cargador,
@@ -519,7 +521,7 @@ function construirHalcon2(m) {
   // Cerrojo de cerrojo con palanca y bola.
   const cerrojo = nodo(r, 0, 0, 0);
   cil(cerrojo, m.aceroClaro, 0.012, 0.012, 0.14, 8, 0.068, 0.075, 0.09, 0, 0, Math.PI / 2.6);
-  malla(cerrojo, new THREE.SphereGeometry(0.022, 10, 8), m.aceroOscuro, 0.1, 0.032, 0.09);
+  malla(cerrojo, esferaSuave(0.022, 18, 12), m.aceroOscuro, 0.1, 0.032, 0.09);
   caja(cerrojo, m.aceroOscuro, 0.024, 0.024, 0.12, 0.062, 0.06, 0.09);
   // Culata de precisión con carrillera y apoyo trasero.
   cil(r, m.aceroOscuro, 0.026, 0.026, 0.1, 10, 0, 0.05, 0.22, Math.PI / 2);
@@ -542,7 +544,7 @@ function construirHalcon2(m) {
   cil(mira, m.aceroClaro, 0.024, 0.024, 0.02, 10, 0.038, 0, 0, 0, 0, Math.PI / 2);
   malla(mira, new THREE.CircleGeometry(0.044, 18), m.lente, 0, 0, -0.281, 0, Math.PI, 0);
   malla(mira, new THREE.CircleGeometry(0.035, 18), m.lente, 0, 0, 0.251);
-  malla(mira, new THREE.TorusGeometry(0.016, 0.0016, 6, 18), m.ret, 0, 0, -0.283);
+  malla(mira, toroSuave(0.016, 0.0016, 10, 32), m.ret, 0, 0, -0.283);
   for (const z of [-0.1, 0.07]) {
     caja(mira, m.aceroOscuro, 0.04, 0.07, 0.03, 0, -0.06, z);
     caja(mira, m.acero, 0.057, 0.058, 0.03, 0, 0, z);

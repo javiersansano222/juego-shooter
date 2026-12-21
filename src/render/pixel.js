@@ -4,6 +4,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
 // Render directo a resolución completa con cadena de posprocesado ligera:
 // escena (+ arma en primera persona) -> bloom HDR -> ACES Filmic -> etalonaje
@@ -37,7 +39,7 @@ const GradoShader = {
       vec2 c = vUv - 0.5;
       float r2 = dot(c, c);
       // Aberración cromática muy leve, solo hacia los bordes.
-      vec2 off = c * r2 * 0.0075;
+      vec2 off = c * r2 * 0.004;
       vec3 col;
       col.r = texture2D(tDiffuse, vUv + off).r;
       col.g = texture2D(tDiffuse, vUv).g;
@@ -52,11 +54,11 @@ const GradoShader = {
 
       // Viñeta óptica.
       float vig = smoothstep(0.98, 0.28, length(c * vec2(1.04, 1.0)));
-      col *= mix(0.68, 1.0, vig);
+      col *= mix(0.78, 1.0, vig);
 
       // Grano de película fino y estático por píxel/tiempo.
       float n = hash(floor(vUv * resolucion * 0.75) + floor(tiempo * 24.0) * 7.13) - 0.5;
-      col += n * 0.02;
+      col += n * 0.012;
       gl_FragColor = vec4(max(col, 0.0), 1.0);
     }`,
 };
@@ -66,7 +68,7 @@ export function configurarRenderer(renderer) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = 1.06;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 }
 
@@ -77,6 +79,7 @@ export function crearPixel(renderer, opciones = {}) {
   let grado = null;
   let armaPass = null;
   let renderPass = null;
+  let gtaoPass = null;
   let tiempo = 0;
   let usaCompositor = false;
 
@@ -106,7 +109,24 @@ export function crearPixel(renderer, opciones = {}) {
         composer.addPass(armaPass);
       }
 
-      bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.34, 0.62, 0.86);
+      // Antialiasing morfológico antes del bloom y del tone mapping.
+      composer.addPass(new SMAAPass());
+
+      // Oclusión ambiental a media resolución para asentar superficies y
+      // dar profundidad sin encarecer demasiado el fotograma.
+      try {
+        gtaoPass = new GTAOPass(new THREE.Scene(), new THREE.PerspectiveCamera(), Math.max(2, Math.floor(w * dpr / 2)), Math.max(2, Math.floor(h * dpr / 2)));
+        gtaoPass.output = GTAOPass.OUTPUT.Default;
+        gtaoPass.blendIntensity = 0.5;
+        gtaoPass.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 0.5, scale: 1, samples: 8, screenSpaceRadius: false });
+        gtaoPass.updatePdMaterial({ rings: 2, samples: 8, radius: 4 });
+        composer.addPass(gtaoPass);
+      } catch (error) {
+        console.warn('GTAO no disponible; se omite la oclusión ambiental.', error);
+        gtaoPass = null;
+      }
+
+      bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.26, 0.5, 0.9);
       composer.addPass(bloom);
 
       composer.addPass(new OutputPass());
@@ -133,6 +153,10 @@ export function crearPixel(renderer, opciones = {}) {
       if (composer) {
         composer.setPixelRatio(renderer.getPixelRatio());
         composer.setSize(w, h);
+        if (gtaoPass) {
+          const dpr = renderer.getPixelRatio();
+          gtaoPass.setSize(Math.max(2, Math.floor(w * dpr / 2)), Math.max(2, Math.floor(h * dpr / 2)));
+        }
       }
       if (grado) grado.uniforms.resolucion.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
     },
@@ -148,6 +172,10 @@ export function crearPixel(renderer, opciones = {}) {
           armaPass.scene = arma.escena;
           armaPass.camera = arma.camara;
           armaPass.enabled = mostrarArma;
+        }
+        if (gtaoPass) {
+          gtaoPass.scene = escena;
+          gtaoPass.camera = camara;
         }
         tiempo += dt;
         grado.uniforms.tiempo.value = tiempo;

@@ -12,6 +12,8 @@ import {
 import { crearPersonaje, animarPersonaje } from './personaje.js';
 import { obtenerCamuflaje } from '../logic/progresion.js';
 import { crearCiudad } from './ciudad.js';
+import { cajaRedondeada, toroSuave } from './geometria.js';
+import { metalPBR, aplicarPBR } from './pbr.js';
 
 // Envuelve un personaje reconstruible dentro de un grupo estable: así el menú
 // puede cambiar clase y camuflaje sin que la escena pierda la referencia.
@@ -266,10 +268,10 @@ export function crearEscena({ entornos = null } = {}) {
   grupoArena.add(suelo);
 
   // --- Luces -------------------------------------------------------------
-  const cieloLuz = new THREE.HemisphereLight(0xffd8c0, 0x2e1450, 1.3);
+  const cieloLuz = new THREE.HemisphereLight(0xffd8c0, 0x2e1450, 1.15);
   grupoArena.add(cieloLuz);
 
-  const sol = new THREE.DirectionalLight(0xffc48a, 3.1);
+  const sol = new THREE.DirectionalLight(0xffc48a, 2.8);
   sol.position.set(28, 42, 18);
   sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048);
@@ -279,14 +281,15 @@ export function crearEscena({ entornos = null } = {}) {
   sol.shadow.camera.bottom = -60;
   sol.shadow.camera.far = 160;
   sol.shadow.bias = -0.0004;
+  sol.shadow.normalBias = 0.02;
   grupoArena.add(sol, sol.target);
   sol.target.position.set(0, 2, -8);
 
-  const relleno = new THREE.DirectionalLight(0x62d8ff, 1.5);
+  const relleno = new THREE.DirectionalLight(0x62d8ff, 1.25);
   relleno.position.set(-34, 18, -46);
   grupoArena.add(relleno);
 
-  const rim = new THREE.DirectionalLight(0xff6fb0, 1.05);
+  const rim = new THREE.DirectionalLight(0xff6fb0, 0.85);
   rim.position.set(34, 12, 34);
   grupoArena.add(rim);
 
@@ -303,27 +306,47 @@ export function crearEscena({ entornos = null } = {}) {
   grupoArena.add(luzRosa);
 
   // --- Materiales de la arena -------------------------------------------
-  const matTapa = new THREE.MeshStandardMaterial({
+  const setMetalArena = metalPBR({
+    key: 'arena', base: '#3a3f4a', base2: '#23262e', brillo: '#8a94a4',
+    repeticiones: [2, 2], oxido: 0.12, semilla: 11,
+  });
+  const matTapa = new THREE.MeshPhysicalMaterial({
     map: texturaTapa(),
+    normalMap: setMetalArena.normalMap,
+    normalScale: new THREE.Vector2(0.3, 0.3),
     roughness: 0.74,
-    metalness: 0.08,
-    color: 0xfff0d2,
-    emissive: 0x3a1c0a,
-    emissiveIntensity: 0.16,
+    metalness: 0.12,
+    clearcoat: 0.06,
+    clearcoatRoughness: 0.65,
+    color: 0xe8dcc8,
+    emissive: 0x2a1608,
+    emissiveIntensity: 0.08,
   });
-  const matLado = new THREE.MeshStandardMaterial({
+  const matLado = new THREE.MeshPhysicalMaterial({
     map: texturaPlataformaLado(),
-    roughness: 0.6,
-    metalness: 0.26,
+    normalMap: setMetalArena.normalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughnessMap: setMetalArena.roughnessMap,
+    roughness: 0.56,
+    metalness: 0.32,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.45,
     emissive: 0x2a1420,
-    emissiveIntensity: 0.22,
+    emissiveIntensity: 0.12,
+    envMapIntensity: 1.1,
   });
-  const matMuro = new THREE.MeshStandardMaterial({
+  const matMuro = new THREE.MeshPhysicalMaterial({
     map: texturaMuro(),
-    roughness: 0.52,
-    metalness: 0.38,
+    normalMap: setMetalArena.normalMap,
+    normalScale: new THREE.Vector2(0.5, 0.5),
+    roughnessMap: setMetalArena.roughnessMap,
+    roughness: 0.5,
+    metalness: 0.4,
+    clearcoat: 0.18,
+    clearcoatRoughness: 0.4,
     emissive: 0x123a4a,
-    emissiveIntensity: 0.42,
+    emissiveIntensity: 0.26,
+    envMapIntensity: 1.15,
   });
 
   const neonCian = new THREE.MeshBasicMaterial({ color: 0x8ffcff, toneMapped: false });
@@ -335,12 +358,6 @@ export function crearEscena({ entornos = null } = {}) {
     opacity: 0.16,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
-    toneMapped: false,
-  });
-  const bordesMat = new THREE.LineBasicMaterial({
-    color: 0xfff0c4,
-    transparent: true,
-    opacity: 0.78,
     toneMapped: false,
   });
   const texGlowCian = texturaGlow('rgba(180,248,255,0.95)', 'rgba(60,200,255,0)');
@@ -376,7 +393,7 @@ export function crearEscena({ entornos = null } = {}) {
     const ancho = caja.max[0] - caja.min[0];
     const alto = caja.max[1] - caja.min[1];
     const fondo = caja.max[2] - caja.min[2];
-    const geo = new THREE.BoxGeometry(ancho, alto, fondo);
+    const geo = cajaRedondeada(ancho, alto, fondo, Math.min(0.08, Math.min(ancho, alto, fondo) * 0.12), 2);
     const esPlataforma = caja.tipo !== 'muro';
     const materiales = esPlataforma
       ? [matLado, matLado, matTapa, matLado, matLado, matLado]
@@ -389,10 +406,6 @@ export function crearEscena({ entornos = null } = {}) {
     malla.castShadow = true;
     malla.receiveShadow = true;
     grupoArena.add(malla);
-
-    const bordes = new THREE.LineSegments(new THREE.EdgesGeometry(geo), bordesMat);
-    bordes.position.copy(malla.position);
-    grupoArena.add(bordes);
 
     if (esPlataforma) {
       const y = caja.max[1] + 0.035;
@@ -459,7 +472,7 @@ export function crearEscena({ entornos = null } = {}) {
   const anillosHolo = [];
   for (let i = 0; i < 3; i++) {
     const anillo = new THREE.Mesh(
-      new THREE.TorusGeometry(6.4 + i * 1.6, 0.055, 6, 64),
+      toroSuave(6.4 + i * 1.6, 0.055, 10, 72),
       new THREE.MeshBasicMaterial({
         color: [0x8ffcff, 0xffb347, 0xff6fae][i],
         transparent: true,
