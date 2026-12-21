@@ -138,10 +138,9 @@ export function crearCiudad() {
   const matCristal = new THREE.MeshPhysicalMaterial({
     color: 0x0c1220,
     roughness: 0.08,
-    metalness: 0.0,
-    transmission: 0.35,
-    thickness: 0.15,
-    ior: 1.5,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.82,
     clearcoat: 0.6,
     clearcoatRoughness: 0.1,
     emissive: 0x132b3a,

@@ -870,7 +870,7 @@ export function crearEscena({ entornos = null } = {}) {
     escena.fog.color.setHex(lucesBajasActivo ? 0x181030 : 0x321a58);
     escena.fog.near = 70;
     escena.fog.far = 240;
-    cieloMat.uniforms.arriba.value.setHex(lucesBajasActivo ? 0x05030f : 0x090a26);
+    cieloMat.uniforms.arriba.value.setHex(lucesBajasActivo ? 0x0a0722 : 0x14163a);
     cieloMat.uniforms.medio.value.setHex(lucesBajasActivo ? 0x231040 : 0x4b2472);
     cieloMat.uniforms.abajo.value.setHex(lucesBajasActivo ? 0x4a1c3a : 0xff8a5c);
     cieloMat.uniforms.solDir.value.set(0.42, 0.06, -0.9).normalize();
@@ -889,6 +889,9 @@ export function crearEscena({ entornos = null } = {}) {
   function actualizar(dt, { vitrinaVisible = false, vitrinaEnMenu = false, enMenu = false, entorno = 'arena' } = {}) {
     ponerEntorno(entorno);
     t += dt;
+    // El cielo acompaña a la cámara para que nunca se vea el borde de la
+    // esfera al girar o desplazarse por el escenario.
+    cielo.position.copy(camara.position);
 
     if (ciudad.grupo.visible) ciudad.actualizar(dt);
 
