@@ -1,5 +1,10 @@
-Materiales de Poly Haven (CC0)
-https://polyhaven.com/a/asphalt_02
-https://polyhaven.com/a/concrete_pavement_02
-https://polyhaven.com/a/granular_concrete
-Mapas de color, normales y rugosidad, resolución 1K.
+Materiales de Poly Haven (CC0) — https://polyhaven.com
+- asphalt_02: https://polyhaven.com/a/asphalt_02
+- concrete_pavement_02: https://polyhaven.com/a/concrete_pavement_02
+- granular_concrete: https://polyhaven.com/a/granular_concrete
+Mapas de color, normal y rugosidad. Resolución 1K por defecto en materiales/
+y 2K para la calidad alta en materiales/2k/.
+
+HDRI de Poly Haven (CC0) — https://polyhaven.com/hdris
+- hdri/estacion_atardecer_2k.hdr (sunset_in_the_chalk_quarry, 2K)
+- hdri/distrito_tarde_2k.hdr (kloofendal_48d_partly_cloudy_puresky, 2K)

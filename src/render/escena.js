@@ -14,6 +14,7 @@ import { obtenerCamuflaje } from '../logic/progresion.js';
 import { crearCiudad } from './ciudad.js';
 import { cajaRedondeada, toroSuave } from './geometria.js';
 import { metalPBR, aplicarPBR } from './pbr.js';
+import { presetCalidad } from './calidad.js';
 
 // Envuelve un personaje reconstruible dentro de un grupo estable: así el menú
 // puede cambiar clase y camuflaje sin que la escena pierda la referencia.
@@ -40,12 +41,14 @@ function rellenarPersonaje(wrapper, escala, opciones) {
   return interno;
 }
 
-export function crearEscena({ entornos = null } = {}) {
+export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
   const escena = new THREE.Scene();
   escena.background = new THREE.Color(0x383c86);
   escena.fog = new THREE.Fog(0x5a3c8e, 70, 240);
-  if (entornos?.arena) {
-    escena.environment = entornos.arena;
+  let presetActual = presetCalidad(calidad);
+  let entornosVivos = entornos;
+  if (entornosVivos?.arena) {
+    escena.environment = entornosVivos.arena;
     escena.environmentIntensity = 0.9;
   }
 
@@ -56,7 +59,7 @@ export function crearEscena({ entornos = null } = {}) {
   // Distrito 09 del multijugador. Solo uno está visible a la vez.
   const grupoArena = new THREE.Group();
   escena.add(grupoArena);
-  const ciudad = crearCiudad();
+  const ciudad = crearCiudad({ calidad });
   escena.add(ciudad.grupo);
 
   // --- Cielo ilustrado: degradado de atardecer espacial -------------------
@@ -325,7 +328,7 @@ export function crearEscena({ entornos = null } = {}) {
   const sol = new THREE.DirectionalLight(0xffc48a, 3.1);
   sol.position.set(-34, 22, -36);
   sol.castShadow = true;
-  sol.shadow.mapSize.set(2048, 2048);
+  sol.shadow.mapSize.set(presetActual.sombra, presetActual.sombra);
   sol.shadow.camera.left = -44;
   sol.shadow.camera.right = 44;
   sol.shadow.camera.top = 44;
@@ -916,9 +919,11 @@ export function crearEscena({ entornos = null } = {}) {
     ciudad.grupo.visible = esCiudad;
 
     if (esCiudad) {
-      if (entornos?.ciudad) {
-        escena.environment = entornos.ciudad;
-        escena.environmentIntensity = 1.08;
+      if (entornosVivos?.ciudad) {
+        escena.environment = entornosVivos.ciudad;
+        // El HDRI 2K ya trae mucha luz de cielo: se contiene para mantener
+        // contraste y no lavar la escena.
+        escena.environmentIntensity = entornosVivos.fuente === 'hdri' ? 0.52 : 1.08;
       }
       escena.background.setHex(0xa8bccb);
       escena.fog.color.setHex(0xa3b5c3);
@@ -932,9 +937,12 @@ export function crearEscena({ entornos = null } = {}) {
       return;
     }
 
-    if (entornos?.arena) {
-      escena.environment = entornos.arena;
-      escena.environmentIntensity = lucesBajasActivo ? 0.7 : 0.9;
+    if (entornosVivos?.arena) {
+      escena.environment = entornosVivos.arena;
+      escena.environmentIntensity =
+        entornosVivos.fuente === 'hdri'
+          ? (lucesBajasActivo ? 0.38 : 0.52)
+          : (lucesBajasActivo ? 0.7 : 0.9);
     }
     escena.background.setHex(lucesBajasActivo ? 0x2a2a66 : 0x383c86);
     escena.fog.color.setHex(lucesBajasActivo ? 0x4c3a80 : 0x5a3c8e);
@@ -1032,7 +1040,40 @@ export function crearEscena({ entornos = null } = {}) {
     if (entornoActivo === 'arena') aplicarEntorno();
   }
 
+  // Sustituye los entornos procedurales por HDRI 2K (o vuelve a ellos) y
+  // refresca el escenario activo sin recargar texturas ni geometría.
+  function ponerEntornos(nuevos) {
+    if (!nuevos) return;
+    entornosVivos = nuevos;
+    aplicarEntorno();
+  }
+
+  function aplicarCalidad(calidadId) {
+    presetActual = presetCalidad(calidadId);
+    const tam = presetActual.sombra;
+    if (sol.shadow.mapSize.x !== tam) {
+      sol.shadow.mapSize.set(tam, tam);
+      if (sol.shadow.map) {
+        sol.shadow.map.dispose();
+        sol.shadow.map = null;
+      }
+    }
+    ciudad.aplicarCalidad(presetActual.id);
+    return presetActual.id;
+  }
+
   aplicarEntorno();
 
-  return { escena, camara, actualizar, ponerLucesBajas, ponerEntorno, avatarJugador, aplicarAspecto, vitrina };
+  return {
+    escena,
+    camara,
+    actualizar,
+    ponerLucesBajas,
+    ponerEntorno,
+    ponerEntornos,
+    aplicarCalidad,
+    avatarJugador,
+    aplicarAspecto,
+    vitrina,
+  };
 }

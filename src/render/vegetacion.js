@@ -302,17 +302,25 @@ export function crearVegetacion({ arboles = [] } = {}) {
     }
   });
 
+  let loteFollaje = null;
+  let loteHierba = null;
+  let loteFlores = null;
+  let loteTroncos = null;
   if (matricesMaceta.length) {
     // La caja unitaria redondeada se escala por instancia a la maceta.
     const geoMaceta = cajaRedondeada(1, 1, 1, 0.06, 2);
     grupo.add(crearLote(geoMaceta, matMaceta, matricesMaceta));
     grupo.add(crearLote(new THREE.BoxGeometry(1, 1, 1), matTierra, matricesTierra, null, false));
     const geoTronco = cilindroSuave(0.62, 1.0, 1.0, 10);
-    grupo.add(crearLote(geoTronco, matTronco, matricesTronco, coloresTronco));
+    loteTroncos = crearLote(geoTronco, matTronco, matricesTronco, coloresTronco);
+    grupo.add(loteTroncos);
     const geoFollaje = geometriaFollaje();
-    grupo.add(crearLote(geoFollaje, matFollaje, matricesFollaje, coloresFollaje));
-    grupo.add(crearLote(geometriaHierba(), matHierba, matricesHierba, coloresHierba, false));
-    grupo.add(crearLote(esferaSuave(1, 8, 6), matFlor, matricesFlor, coloresFlor, false));
+    loteFollaje = crearLote(geoFollaje, matFollaje, matricesFollaje, coloresFollaje);
+    grupo.add(loteFollaje);
+    loteHierba = crearLote(geometriaHierba(), matHierba, matricesHierba, coloresHierba, false);
+    grupo.add(loteHierba);
+    loteFlores = crearLote(esferaSuave(1, 8, 6), matFlor, matricesFlor, coloresFlor, false);
+    grupo.add(loteFlores);
     const ao = crearManchasAO(manchasAO, { opacidad: 0.7 });
     if (ao) grupo.add(ao);
   }
@@ -323,6 +331,13 @@ export function crearVegetacion({ arboles = [] } = {}) {
       vientoFollaje.value = tiempo;
       vientoHierba.value = tiempo;
       void dt;
+    },
+    aplicarCalidad(preset) {
+      const completo = preset?.vegetacionCompleta !== false;
+      if (loteFlores) loteFlores.visible = completo;
+      if (loteHierba) loteHierba.visible = completo;
+      if (loteFollaje) loteFollaje.castShadow = completo;
+      if (loteTroncos) loteTroncos.castShadow = true;
     },
     cantidadArboles: matricesTronco.length / 2,
   };

@@ -478,6 +478,11 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     get armaId() { return armaActual; },
     get recargando() { return recargaActual.activa; },
     get progresoRecarga() { return recargaActual.progreso; },
+    ponerEntorno(entorno, intensidad = 1.1) {
+      if (!entorno) return;
+      escena.environment = entorno;
+      escena.environmentIntensity = intensidad;
+    },
     ponerAcento(color) {
       if (color == null) return;
       matCian.color.setHex(color);

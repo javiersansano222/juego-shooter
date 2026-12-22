@@ -109,6 +109,45 @@ try {
     botonesVisibles.campana && botonesVisibles.multi,
     'CAMPAÑA y MULTIJUGADOR siguen visibles a 720 px con el panel de perfil'
   );
+  const graficos = await pagina.evaluate(`({
+    botones: [...document.querySelectorAll('.menu-grafico')].map((b) => b.dataset.calidad),
+    activa: document.querySelector('.menu-grafico.activa')?.dataset.calidad ?? null,
+    nota: document.querySelector('.menu-graficos-nota').textContent,
+    visible: (() => { const r = document.querySelector('.menu-graficos').getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= 720; })(),
+  })`);
+  afirmar(
+    graficos.botones.join(',') === 'baja,media,alta' && graficos.activa === 'media' &&
+      graficos.nota.includes('1K') && graficos.visible,
+    'el menú ofrece calidad baja, media y alta; media (texturas 1K) por defecto'
+  );
+  await pagina.evaluate(`document.querySelector('.menu-grafico[data-calidad="baja"]').click()`);
+  await esperar(150);
+  const calidadBaja = await pagina.evaluate(`({
+    calidad: juego.calidadGrafica,
+    activa: document.querySelector('.menu-grafico.activa')?.dataset.calidad ?? null,
+    guardado: localStorage.getItem('vatio:graficos:v1'),
+    preset: juego.presetGrafico,
+  })`);
+  afirmar(
+    calidadBaja.calidad === 'baja' && calidadBaja.activa === 'baja' &&
+      calidadBaja.guardado === 'baja' && calidadBaja.preset.texturas === '1k' &&
+      calidadBaja.preset.smaa === false && calidadBaja.preset.bloom === false &&
+      calidadBaja.preset.sombra === 1024,
+    'calidad baja se aplica y persiste: 1K, sombras 1024, sin SMAA ni bloom'
+  );
+  await pagina.evaluate(`document.querySelector('.menu-grafico[data-calidad="media"]').click()`);
+  await esperar(150);
+  const calidadMedia = await pagina.evaluate(`({
+    calidad: juego.calidadGrafica,
+    guardado: localStorage.getItem('vatio:graficos:v1'),
+    preset: juego.presetGrafico,
+  })`);
+  afirmar(
+    calidadMedia.calidad === 'media' && calidadMedia.guardado === 'media' &&
+      calidadMedia.preset.texturas === '1k' && calidadMedia.preset.smaa === true,
+    'volver a calidad media restaura 1K, SMAA y bloom antes de jugar'
+  );
   await pagina.evaluate(`document.querySelector('.menu-clase[data-clase="pesada"]').click()`);
   await esperar(120);
   const pesada = await pagina.evaluate(`({

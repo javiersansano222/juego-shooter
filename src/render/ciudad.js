@@ -10,11 +10,12 @@ import { cajaRedondeada } from './geometria.js';
 import { crearVegetacion } from './vegetacion.js';
 import { crearManchasAO } from './ao.js';
 import { metalPBR } from './pbr.js';
+import { presetCalidad } from './calidad.js';
 
 // Construye el Distrito 09: calles, manzanas, azoteas, pasarelas, farolas,
 // carteles y el horizonte de rascacielos. Toda la colisión vive en
 // mundo/ciudad.js; aquí solo se pinta lo que la lógica ya conoce.
-export function crearCiudad() {
+export function crearCiudad({ calidad = 'media' } = {}) {
   const grupo = new THREE.Group();
   grupo.visible = false;
 
@@ -26,28 +27,87 @@ export function crearCiudad() {
     drones: [],
   };
 
-  // --- Materiales ---------------------------------------------------------
+  // --- Carga de texturas con resolución 1K/2K conmutable -------------------
+  // Los materiales se crean con 1K (por defecto) y en calidad alta se cambian
+  // a los mapas 2K cuando terminan de cargar, sin dejar fotogramas en blanco.
+  let presetActual = presetCalidad(calidad);
+  let resolucionTexturas = presetActual.texturas;
   const cargador = new THREE.TextureLoader();
-  function cargarMapa(nombre, repX, repY, color = false) {
-    const mapa = cargador.load(import.meta.env.BASE_URL + 'materiales/' + nombre + '.jpg');
+  const cacheMapas = new Map();
+  const registrosTexturas = [];
+
+  function pedirMapa(nombre, repX, repY, color, resolucion) {
+    const clave = `${nombre}|${repX}|${repY}|${color ? 'srgb' : 'lin'}|${resolucion}`;
+    const enCache = cacheMapas.get(clave);
+    if (enCache) return enCache;
+    const mapa = new THREE.Texture();
     mapa.wrapS = mapa.wrapT = THREE.RepeatWrapping;
     mapa.repeat.set(repX, repY);
-    mapa.anisotropy = 16;
+    mapa.anisotropy = presetActual.anisotropia;
     mapa.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    mapa.userData = { listo: false, esperas: [] };
+    const base = import.meta.env.BASE_URL + 'materiales/';
+    const url = base + (resolucion === '2k' ? '2k/' : '') + nombre + '.jpg';
+    const cargar = (direccion, respaldo) => {
+      cargador.load(
+        direccion,
+        (cargada) => {
+          mapa.image = cargada.image;
+          mapa.needsUpdate = true;
+          mapa.userData.listo = true;
+          for (const espera of mapa.userData.esperas.splice(0)) espera(mapa);
+        },
+        undefined,
+        () => {
+          if (respaldo) {
+            cargar(respaldo, null);
+          } else {
+            mapa.userData.listo = true;
+            for (const espera of mapa.userData.esperas.splice(0)) espera(mapa);
+          }
+        }
+      );
+    };
+    // Si un 2K faltara en el despliegue, se usa automáticamente el 1K.
+    cargar(url, resolucion === '2k' ? base + nombre + '.jpg' : null);
+    cacheMapas.set(clave, mapa);
     return mapa;
   }
 
+  function registrarTextura(material, propiedad, nombre, repX, repY, color = false) {
+    registrosTexturas.push({ material, propiedad, nombre, repX, repY, color });
+    // Se arranca siempre con 1K (rápido) y, si la calidad es alta, se cambia
+    // a 2K en cuanto cada mapa termina de cargar.
+    material[propiedad] = pedirMapa(nombre, repX, repY, color, '1k');
+  }
+
+  function aplicarResolucionTexturas(resolucion) {
+    resolucionTexturas = resolucion;
+    for (const reg of registrosTexturas) {
+      const mapa = pedirMapa(reg.nombre, reg.repX, reg.repY, reg.color, resolucion);
+      const asignar = () => {
+        // Evita que una carga 2K tardía pise una vuelta a 1K ya aplicada.
+        if (resolucionTexturas !== resolucion) return;
+        if (reg.material[reg.propiedad] === mapa) return;
+        reg.material[reg.propiedad] = mapa;
+        reg.material.needsUpdate = true;
+      };
+      if (mapa.userData.listo) asignar();
+      else mapa.userData.esperas.push(asignar);
+    }
+  }
+
   const matAsfalto = new THREE.MeshPhysicalMaterial({
-    map: cargarMapa('asphalt_02-color', 18, 18, true),
-    normalMap: cargarMapa('asphalt_02-normal', 18, 18),
     normalScale: new THREE.Vector2(0.85, 0.85),
-    roughnessMap: cargarMapa('asphalt_02-roughness', 18, 18),
     roughness: 1,
     metalness: 0,
     clearcoat: 0.14,
     clearcoatRoughness: 0.45,
     envMapIntensity: 1.3,
   });
+  registrarTextura(matAsfalto, 'map', 'asphalt_02-color', 18, 18, true);
+  registrarTextura(matAsfalto, 'normalMap', 'asphalt_02-normal', 18, 18);
+  registrarTextura(matAsfalto, 'roughnessMap', 'asphalt_02-roughness', 18, 18);
   const matSuelo = new THREE.MeshPhysicalMaterial({
     color: 0x15171d,
     roughness: 0.9,
@@ -66,16 +126,11 @@ export function crearCiudad() {
     new THREE.MeshPhysicalMaterial({ color: 0x2a2c35, roughness: 0.86, metalness: 0.16, clearcoat: 0.05, clearcoatRoughness: 0.65 }),
     new THREE.MeshPhysicalMaterial({ color: 0x30303a, roughness: 0.82, metalness: 0.2, clearcoat: 0.06, clearcoatRoughness: 0.6 }),
   ];
-  const normalHormigon = cargarMapa('granular_concrete-normal', 6, 12);
-  const rugosidadHormigon = cargarMapa('granular_concrete-roughness', 6, 12);
-  const colorCubierta = cargarMapa('granular_concrete-color', 3, 3, true);
-  const normalCubierta = cargarMapa('granular_concrete-normal', 3, 3);
-  const rugosidadCubierta = cargarMapa('granular_concrete-roughness', 3, 3);
   for (const techo of matTechos) {
-    techo.map = colorCubierta;
-    techo.normalMap = normalCubierta;
+    registrarTextura(techo, 'map', 'granular_concrete-color', 3, 3, true);
+    registrarTextura(techo, 'normalMap', 'granular_concrete-normal', 3, 3);
+    registrarTextura(techo, 'roughnessMap', 'granular_concrete-roughness', 3, 3);
     techo.normalScale.set(0.5, 0.5);
-    techo.roughnessMap = rugosidadCubierta;
     techo.color.setHex(0xb7b5af);
     techo.roughness = 1;
     techo.metalness = 0;
@@ -84,10 +139,7 @@ export function crearCiudad() {
     const relieve = map.clone();
     relieve.colorSpace = THREE.NoColorSpace;
     const lado = new THREE.MeshPhysicalMaterial({
-      normalMap: normalHormigon,
       normalScale: new THREE.Vector2(0.5, 0.5),
-      roughnessMap: rugosidadHormigon,
-
       map,
       roughness: 0.76,
       metalness: 0.18,
@@ -98,6 +150,8 @@ export function crearCiudad() {
       emissiveIntensity: 0.12,
       envMapIntensity: 1.05,
     });
+    registrarTextura(lado, 'normalMap', 'granular_concrete-normal', 6, 12);
+    registrarTextura(lado, 'roughnessMap', 'granular_concrete-roughness', 6, 12);
     return [lado, lado, matTechos[i], matTechos[i], lado, lado];
   });
 
@@ -318,14 +372,15 @@ export function crearCiudad() {
 
   // Aceras planas: guían la vista y separan calzada de fachada.
   function materialAcera(rx, ry) {
-    return new THREE.MeshStandardMaterial({
-      map: cargarMapa('concrete_pavement_02-color', rx, ry, true),
-      normalMap: cargarMapa('concrete_pavement_02-normal', rx, ry),
-      roughnessMap: cargarMapa('concrete_pavement_02-roughness', rx, ry),
+    const mat = new THREE.MeshStandardMaterial({
       normalScale: new THREE.Vector2(0.6, 0.6),
       roughness: 1,
       metalness: 0,
     });
+    registrarTextura(mat, 'map', 'concrete_pavement_02-color', rx, ry, true);
+    registrarTextura(mat, 'normalMap', 'concrete_pavement_02-normal', rx, ry);
+    registrarTextura(mat, 'roughnessMap', 'concrete_pavement_02-roughness', rx, ry);
+    return mat;
   }
   const matAcera = materialAcera(35, 1);
   const matAceraCruzada = materialAcera(1, 35);
@@ -1155,7 +1210,7 @@ export function crearCiudad() {
   const sol = new THREE.DirectionalLight(0xffd8ae, 2.65);
   sol.position.set(-46, 44, -62);
   sol.castShadow = true;
-  sol.shadow.mapSize.set(2048, 2048);
+  sol.shadow.mapSize.set(presetActual.sombra, presetActual.sombra);
   sol.shadow.camera.left = -66;
   sol.shadow.camera.right = 66;
   sol.shadow.camera.top = 66;
@@ -1263,5 +1318,23 @@ export function crearCiudad() {
     matHazCalido.opacity = 0.07 + 0.035 * (0.5 + 0.5 * Math.sin(t * 2.1 + 2.0));
   }
 
-  return { grupo, actualizar };
+  function aplicarCalidad(calidadId) {
+    presetActual = presetCalidad(calidadId);
+    const tam = presetActual.sombra;
+    if (sol.shadow.mapSize.x !== tam) {
+      sol.shadow.mapSize.set(tam, tam);
+      if (sol.shadow.map) {
+        sol.shadow.map.dispose();
+        sol.shadow.map = null;
+      }
+    }
+    vegetacion.aplicarCalidad(presetActual);
+    aplicarResolucionTexturas(presetActual.texturas);
+    return presetActual.id;
+  }
+
+  vegetacion.aplicarCalidad(presetActual);
+  aplicarResolucionTexturas(presetActual.texturas);
+
+  return { grupo, actualizar, aplicarCalidad };
 }

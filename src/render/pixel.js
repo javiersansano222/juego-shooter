@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
+import { pixelRatioDeCalidad, presetCalidad } from './calidad.js';
 
 // Render directo a resolución completa con cadena de posprocesado ligera:
 // escena (+ arma en primera persona) -> bloom HDR -> ACES Filmic -> etalonaje
@@ -84,8 +85,9 @@ const GradoShader = {
     }`,
 };
 
-export function configurarRenderer(renderer) {
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+export function configurarRenderer(renderer, calidad = 'media') {
+  const preset = presetCalidad(calidad);
+  renderer.setPixelRatio(pixelRatioDeCalidad(preset, window.devicePixelRatio || 1));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -97,11 +99,13 @@ export function crearPixel(renderer, opciones = {}) {
   const arma = opciones.arma || null;
   let composer = null;
   let bloom = null;
+  let smaa = null;
   let grado = null;
   let armaPass = null;
   let renderPass = null;
   let tiempo = 0;
   let usaCompositor = false;
+  let calidad = presetCalidad(opciones.calidad ?? 'media');
 
   function construir() {
     try {
@@ -109,9 +113,10 @@ export function crearPixel(renderer, opciones = {}) {
       const w = Math.max(2, Math.floor(tam.x));
       const h = Math.max(2, Math.floor(tam.y));
       const dpr = renderer.getPixelRatio();
+      calidad = presetCalidad(opciones.calidad ?? 'media');
       const objetivo = new THREE.WebGLRenderTarget(Math.floor(w * dpr), Math.floor(h * dpr), {
         type: THREE.HalfFloatType,
-        samples: 4,
+        samples: calidad.smaa ? 4 : 0,
       });
       composer = new EffectComposer(renderer, objetivo);
       composer.setPixelRatio(dpr);
@@ -129,10 +134,14 @@ export function crearPixel(renderer, opciones = {}) {
         composer.addPass(armaPass);
       }
 
-      // Antialiasing morfológico antes del bloom y del tone mapping.
-      composer.addPass(new SMAAPass());
+      // Antialiasing morfológico antes del bloom y del tone mapping. En baja
+      // se apagan SMAA y bloom para aliviar GPU en equipos modestos.
+      smaa = new SMAAPass();
+      smaa.enabled = calidad.smaa;
+      composer.addPass(smaa);
 
       bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.55, 0.92);
+      bloom.enabled = calidad.bloom;
       composer.addPass(bloom);
 
       composer.addPass(new OutputPass());
@@ -151,16 +160,31 @@ export function crearPixel(renderer, opciones = {}) {
   construir();
   renderer.info.autoReset = false;
 
+  function ajustarResolucion() {
+    const tam = renderer.getSize(new THREE.Vector2());
+    const w = Math.max(2, Math.floor(tam.x));
+    const h = Math.max(2, Math.floor(tam.y));
+    if (composer) {
+      composer.setPixelRatio(renderer.getPixelRatio());
+      composer.setSize(w, h);
+    }
+    if (grado) grado.uniforms.resolucion.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
+  }
+
   return {
+    get calidad() {
+      return calidad.id;
+    },
     ajustar() {
-      const tam = renderer.getSize(new THREE.Vector2());
-      const w = Math.max(2, Math.floor(tam.x));
-      const h = Math.max(2, Math.floor(tam.y));
-      if (composer) {
-        composer.setPixelRatio(renderer.getPixelRatio());
-        composer.setSize(w, h);
-      }
-      if (grado) grado.uniforms.resolucion.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
+      ajustarResolucion();
+    },
+    aplicarCalidad(valor) {
+      calidad = presetCalidad(valor);
+      renderer.setPixelRatio(pixelRatioDeCalidad(calidad, window.devicePixelRatio || 1));
+      if (smaa) smaa.enabled = calidad.smaa;
+      if (bloom) bloom.enabled = calidad.bloom;
+      ajustarResolucion();
+      return calidad.id;
     },
     render(escena, camara, dt = 1 / 60, armaVisible = null, efectos = {}) {
       renderer.info.reset();

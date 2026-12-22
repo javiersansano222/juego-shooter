@@ -124,8 +124,33 @@ aberración cromática sutil en bordes); si el compositor no está disponible, v
 los menús siguen en DOM para que el texto se lea nítido, con una viñeta suave que centra la mirada en la arena.
 
 La iluminación está contenida a propósito: exposición baja, luces de relleno suaves y destellos más cortos,
-para que el neón dé color sin deslumbrar la pantalla. Se completa con entornos HDR procedurales generados con
-`PMREMGenerator` (`src/render/entorno.js`) para el atardecer de la estación y la noche del Distrito 09.
+para que el neón dé color sin deslumbrar la pantalla. Se completa con **HDRI 2K de Poly Haven** (atardecer para la
+estación y tarde para el Distrito 09) convertidos a PMREM en `src/render/entorno.js`; si los HDRI no están
+disponibles, se usan los entornos HDR procedurales como respaldo.
+
+### Fase 1 realista: HDRI 2K, texturas 1K/2K y presets de calidad
+
+- **HDRI 2K con carga asíncrona:** `public/hdri/estacion_atardecer_2k.hdr` y `distrito_tarde_2k.hdr` (Poly Haven,
+  CC0) se cargan con `RGBELoader` + `PMREMGenerator` sin bloquear el arranque; al terminar sustituyen a los
+  entornos procedurales en mundo y arma. Si falla la carga, se mantiene el respaldo procedural.
+- **Texturas 1K por defecto y 2K en calidad alta:** los sets de asfalto, acera de hormigón y hormigón granular
+  están en `public/materiales/` (1K) y `public/materiales/2k/` (2K). El Distrito 09 arranca siempre con 1K y, en
+  alta, cambia a 2K en cuanto cada mapa carga (con vuelta segura a 1K si se baja de calidad a mitad de carga).
+- **Presets de gráficos** (`src/render/calidad.js`), elegibles en el **menú principal → GRÁFICOS** y persistidos
+  en `localStorage` (`vatio:graficos:v1`):
+
+  | Preset | Texturas | Resolución interna | Sombras | Postproceso / vegetación |
+  |---|---|---|---|---|
+  | **BAJA** | 1K | 0,75x (1440×810 a 1080p) | 1024 | Sin SMAA ni bloom; sin flores/hierba y follaje sin sombra |
+  | **MEDIA** (defecto) | 1K | 1,0x (1080p nativo) | 2048 | SMAA + bloom + vegetación completa |
+  | **ALTA** | 2K | hasta 1,5x DPR | 2048 | SMAA + bloom + vegetación completa + anisotropía 16 |
+
+- **Rendimiento medido a 1920×1080 (GPU real RX 6600):** 75 fps estables con vsync en los tres presets en arena y
+  Distrito 09; sin límite de fotogramas, entre 174 y 221 fps (~4,5–5,8 ms). En ambos casos ~1.300–1.500 llamadas
+  de dibujo y ~430 k triángulos. El modo bajo reduce a 0,75x la resolución interna y elimina los pases caros.
+- **API y pruebas:** `juego.calidadGrafica`, `juego.presetGrafico` y `juego.cambiarCalidad('baja'|'media'|'alta')`;
+  el humo comprueba que los tres botones están visibles, que baja aplica y persiste 1K/sin SMAA ni bloom, y que
+  volver a media restaura el preset por defecto.
 
 ### Actualización realista: luz, materiales, vegetación y cámara
 
@@ -133,8 +158,8 @@ para que el neón dé color sin deslumbrar la pantalla. Se completa con entornos
   relleno frío y contraluz de neón; hemisférica con rebote de suelo; mapas de sombra 2048 con frustum ajustado
   al escenario, bias/normalBias afinados y menos emisivo en la ropa de los operativos para que los volúmenes
   los modele la luz.
-- **Materiales PBR y texturas:** los assets reales 1K de Poly Haven (asfalto, acera de hormigón y hormigón
-  granular con color/normal/roughness) siguen en el Distrito 09; se suman asfalto más rugoso y mojado, acero
+- **Materiales PBR y texturas:** assets reales de Poly Haven (asfalto, acera de hormigón y hormigón granular con
+  color/normal/roughness, 1K y 2K) en el Distrito 09; se suman asfalto más rugoso y mojado, acero
   pintado con remaches y óxido para contenedores, pintura de coche con clearcoat, vidrio de coche reflectante,
   líneas de calzada que reciben luz/sombra, charcos más especulares y una cubierta de arena neutra que toma el
   color del atardecer. Nueva corteza procedural (`cortezaPBR`) y texturas de hormigón para macetas.
@@ -154,14 +179,13 @@ para que el neón dé color sin deslumbrar la pantalla. Se completa con entornos
   bordes al correr/deslizarse. El HUD, el menú y las capturas siguen intactos.
 - **Rendimiento:** la vegetación y la oclusión son `InstancedMesh` (6-7 llamadas extra); en pruebas con GPU real
   (RX 6600) el juego mantiene los 75 fps del monitor en arena y ciudad, con ~1.300-1.500 llamadas y ~440 k
-  triángulos por fotograma. La lógica determinista no cambia y todas las pruebas de lógica y las 82
+  triángulos por fotograma. La lógica determinista no cambia y todas las pruebas de lógica y las 85
   comprobaciones de humo pasan.
 
-**Recursos recomendados para un siguiente salto realista:** HDRI equirectangulares 2K (Poly Haven) para
-reemplazar los entornos procedurales; operativos con esqueleto y skin weights + mapas albedo/normal/roughness
-(Mixamo/Quaternius/Sketchfab CC0); modelos GLB de armas con PBR y LODs; atlas de hojas con alfa (Poly Haven
-trees / ambientCG) para árboles más densos; fachadas y props urbanos PBR (ambientCG/Poly Haven); y texturas 2K
-de calzada y hormigón con compresión KTX2/WebP si se sube la resolución.
+**Recursos recomendados para el siguiente salto realista:** operativos con esqueleto y skin weights + mapas
+albedo/normal/roughness (Mixamo/Quaternius/Sketchfab CC0); modelos GLB de armas con PBR y LODs; atlas de hojas
+con alfa (Poly Haven trees / ambientCG) para árboles más densos; fachadas y props urbanos PBR (ambientCG/Poly
+Haven); HDRI 4K opcional y texturas en KTX2/WebP si se sube aún más la resolución.
 
 ### Cielo siempre luminoso (corrección definitiva)
 

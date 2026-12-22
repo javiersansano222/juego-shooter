@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 
 // Entornos HDR procedurales para reflexiones PBR (metal, asfalto húmedo,
 // cristal, blindaje). Se generan una sola vez con PMREMGenerator: dos cielos
@@ -153,5 +154,35 @@ export function crearEntornos(renderer) {
     o.material?.dispose?.();
   });
   pmrem.dispose();
-  return { arena, ciudad };
+  return { arena, ciudad, fuente: 'procedural' };
+}
+
+// Entornos HDRI 2K (Poly Haven, CC0) para reflejos e iluminación indirecta
+// más realistas. Se cargan de forma asíncrona: si fallan, el juego conserva
+// los entornos procedurales de crearEntornos() sin romper nada.
+export async function cargarEntornosHDRI(renderer, { base = import.meta.env.BASE_URL + 'hdri/' } = {}) {
+  let pmrem = null;
+  const cargador = new RGBELoader();
+  try {
+    const [atardecer, tarde] = await Promise.all([
+      cargador.loadAsync(base + 'estacion_atardecer_2k.hdr'),
+      cargador.loadAsync(base + 'distrito_tarde_2k.hdr'),
+    ]);
+    atardecer.mapping = THREE.EquirectangularReflectionMapping;
+    tarde.mapping = THREE.EquirectangularReflectionMapping;
+    atardecer.colorSpace = THREE.LinearSRGBColorSpace;
+    tarde.colorSpace = THREE.LinearSRGBColorSpace;
+    pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const arena = pmrem.fromEquirectangular(atardecer).texture;
+    const ciudad = pmrem.fromEquirectangular(tarde).texture;
+    atardecer.dispose();
+    tarde.dispose();
+    return { arena, ciudad, fuente: 'hdri' };
+  } catch (error) {
+    console.warn('HDRI no disponible; se mantienen los entornos procedurales.', error);
+    return null;
+  } finally {
+    pmrem?.dispose();
+  }
 }

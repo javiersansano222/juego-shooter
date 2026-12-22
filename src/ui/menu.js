@@ -12,6 +12,7 @@ import {
 } from '../logic/progresion.js';
 import { fondoCamuflaje, inyectarTokens } from './estilo.js';
 import { armasDeClase } from '../logic/arsenal.js';
+import { CALIDADES } from '../render/calidad.js';
 
 const RASGO_CLASE = {
   asalto: 'EQUILIBRIO',
@@ -144,6 +145,25 @@ export function crearMenu(acciones = {}) {
                    letter-spacing: 0.14em; cursor: pointer; transition: color 0.15s, border-color 0.15s; }
     .menu-volver:hover { color: #c8f7ff; border-color: rgba(125, 239, 255, 0.55); }
     .menu-volver::before { content: '← '; opacity: 0.7; }
+
+    /* --- Opciones gráficas ----------------------------------------------- */
+    .menu-graficos { width: min(520px, 100%); box-sizing: border-box; margin-top: 20px; padding: 11px 13px 10px;
+                     background: linear-gradient(160deg, rgba(13, 17, 42, 0.8), rgba(7, 8, 22, 0.74));
+                     border: 1px solid rgba(125, 239, 255, 0.16);
+                     clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+    .menu-graficos .perfil-etiqueta { margin-bottom: 7px; }
+    .menu-graficos-fila { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .menu-grafico { padding: 9px 8px; text-align: center; cursor: pointer; color: #cfe2ff; font: inherit;
+                    font-size: 11px; font-weight: 700; letter-spacing: 0.16em;
+                    background: linear-gradient(160deg, rgba(18, 24, 56, 0.92), rgba(8, 9, 24, 0.92));
+                    border: 1px solid rgba(125, 239, 255, 0.2);
+                    clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+                    transition: border-color 0.15s, background 0.15s, transform 0.15s, box-shadow 0.15s; }
+    .menu-grafico:hover { border-color: rgba(125, 239, 255, 0.58); transform: translateY(-1px); }
+    .menu-grafico.activa { border-color: var(--v-ambar); color: #fff0c4;
+                           background: linear-gradient(160deg, rgba(58, 42, 22, 0.88), rgba(18, 12, 28, 0.92));
+                           box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.24), 0 0 18px rgba(255, 209, 102, 0.14); }
+    .menu-graficos-nota { margin-top: 7px; color: #8199c1; font-size: 9px; line-height: 1.5; letter-spacing: 0.04em; }
 
     /* --- Panel de perfil ------------------------------------------------- */
     .menu-perfil { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px;
@@ -366,6 +386,18 @@ export function crearMenu(acciones = {}) {
           </div>
         </div>
         <button type="button" class="menu-volver menu-a-titulo">Volver al título</button>
+        <div class="menu-graficos">
+          <div class="perfil-etiqueta"><span>GRÁFICOS</span><span class="pista">CALIDAD</span></div>
+          <div class="menu-graficos-fila" role="group" aria-label="Calidad gráfica">
+            ${Object.values(CALIDADES)
+              .map(
+                (q) =>
+                  `<button type="button" class="menu-grafico" data-calidad="${q.id}" aria-pressed="false">${q.nombre}</button>`
+              )
+              .join('')}
+          </div>
+          <div class="menu-graficos-nota"></div>
+        </div>
       </div>
 
       <div class="menu-perfil">
@@ -482,6 +514,26 @@ export function crearMenu(acciones = {}) {
   const vitrinaCamo = raiz.querySelector('.vitrina-camo');
   const botonesClase = [...raiz.querySelectorAll('.menu-clase')];
   const botonesCamo = [...raiz.querySelectorAll('.menu-camuflaje')];
+  const botonesGrafico = [...raiz.querySelectorAll('.menu-grafico')];
+  const notaGrafico = raiz.querySelector('.menu-graficos-nota');
+
+  raiz.querySelector('.menu-graficos').addEventListener('click', (e) => {
+    const boton = e.target.closest('.menu-grafico');
+    if (!boton || !acciones.alElegirCalidad) return;
+    const resultado = acciones.alElegirCalidad(boton.dataset.calidad);
+    if (resultado) pintarCalidad(resultado);
+  });
+
+  function pintarCalidad(valor = 'media') {
+    const id = CALIDADES[String(valor)] ? String(valor) : 'media';
+    const datos = CALIDADES[id];
+    for (const boton of botonesGrafico) {
+      const activo = boton.dataset.calidad === id;
+      boton.classList.toggle('activa', activo);
+      boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
+    }
+    if (notaGrafico) notaGrafico.textContent = datos.nota;
+  }
 
   raiz.querySelector('.menu-perfil').addEventListener('click', (e) => {
     const bClase = e.target.closest('.menu-clase');
@@ -620,6 +672,9 @@ export function crearMenu(acciones = {}) {
       perfilInfo.textContent =
         `${clase.nombre.toUpperCase()} · ${clase.descripcion.trim()} — ${armas.primaria.nombre} (${armas.primaria.tipo}) + ` +
         `${armas.secundaria.nombre} (${armas.secundaria.tipo}). Camuflaje ${camo.nombre}: ${camo.descripcion}`;
+    },
+    mostrarCalidad(valor = 'media') {
+      pintarCalidad(valor);
     },
     mostrarMultijugador() {
       mostrar('multijugador');

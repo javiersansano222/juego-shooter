@@ -2,8 +2,9 @@ import { iniciarPantallaTitulo } from './ui/pantallaTitulo.js';
 import { crearIndicadorHabilidad } from './ui/indicadorHabilidad.js';
 import * as THREE from 'three';
 import { crearEscena } from './render/escena.js';
-import { crearEntornos } from './render/entorno.js';
+import { crearEntornos, cargarEntornosHDRI } from './render/entorno.js';
 import { crearPixel, configurarRenderer } from './render/pixel.js';
+import { leerCalidad, guardarCalidad, presetCalidad } from './render/calidad.js';
 import { crearPrimeraPersona } from './render/primeraPersona.js';
 import { crearCombate } from './render/combate.js';
 import { crearArma } from './render/arma.js';
@@ -75,14 +76,33 @@ import {
 
 const lienzo = document.getElementById('lienzo');
 const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
-configurarRenderer(renderer);
-const entornos = crearEntornos(renderer);
+let calidadGrafica = leerCalidad();
+configurarRenderer(renderer, calidadGrafica);
+const entornosIniciales = crearEntornos(renderer);
+let entornosActivos = entornosIniciales;
 
-const { escena, camara, actualizar, ponerLucesBajas, avatarJugador, aplicarAspecto, vitrina } = crearEscena({ entornos });
+const {
+  escena,
+  camara,
+  actualizar,
+  ponerLucesBajas,
+  ponerEntornos,
+  aplicarCalidad: aplicarCalidadEscena,
+  avatarJugador,
+  aplicarAspecto,
+  vitrina,
+} = crearEscena({ entornos: entornosIniciales, calidad: calidadGrafica });
 const vista = crearPrimeraPersona(lienzo);
 const combate = crearCombate(escena);
-const arma = crearArma({ renderer, entorno: entornos.arena });
-const pixel = crearPixel(renderer, { arma });
+const arma = crearArma({ renderer, entorno: entornosIniciales.arena });
+const pixel = crearPixel(renderer, { arma, calidad: calidadGrafica });
+// Los HDRI 2K sustituyen a los entornos procedurales en cuanto están listos;
+// si fallan, el juego sigue con los procedurales sin bloquear el arranque.
+cargarEntornosHDRI(renderer).then((entornosHdri) => {
+  if (!entornosHdri) return;
+  entornosActivos = entornosHdri;
+  ponerEntornos(entornosHdri);
+});
 const audio = crearAudio();
 const f3 = crearPanelF3();
 const hud = crearHUD({ alMenu: volverAlMenu });
@@ -2266,6 +2286,10 @@ function bucle() {
 
   const armaVisible = jugando && jugador.vida > 0 && (modo !== 'red' || redPropioVivo) && !emote;
   arma.mostrar(armaVisible);
+  arma.ponerEntorno(
+    enCiudad ? entornosActivos.ciudad : entornosActivos.arena,
+    entornosActivos.fuente === 'hdri' ? 0.68 : 1.1
+  );
   arma.actualizar(dt, {
     velocidad: estado ? Math.hypot(estado.vx, estado.vz) : 0,
     enSuelo: estado ? estado.enSuelo : true,
@@ -2341,6 +2365,15 @@ function bucle() {
   requestAnimationFrame(bucle);
 }
 
+function cambiarCalidadGrafica(valor) {
+  const preset = presetCalidad(valor);
+  calidadGrafica = guardarCalidad(preset.id);
+  pixel.aplicarCalidad(calidadGrafica);
+  aplicarCalidadEscena(calidadGrafica);
+  menu.mostrarCalidad(calidadGrafica);
+  return calidadGrafica;
+}
+
 const menu = crearMenu({
   alJugar: mostrarPrincipal,
   alCampana: iniciarCampana,
@@ -2351,8 +2384,10 @@ const menu = crearMenu({
   alSalirSala: salirDeSala,
   alElegirClase: elegirClase,
   alElegirCamuflaje: elegirCamuflaje,
+  alElegirCalidad: cambiarCalidadGrafica,
 });
 menu.mostrarPerfil(perfil);
+menu.mostrarCalidad(calidadGrafica);
 
 prepararFondo();
 iniciarPantallaTitulo(mostrarPrincipal);
@@ -2369,6 +2404,11 @@ window.juego = {
   get enPrologo() { return enPrologo; },
   get cuentaAtras() { return cuentaAtras; },
   get lucesBajas() { return lucesBajas; },
+  get calidadGrafica() { return calidadGrafica; },
+  get presetGrafico() {
+    return { ...presetCalidad(calidadGrafica), fuenteEntorno: entornosActivos.fuente };
+  },
+  cambiarCalidad(valor) { return cambiarCalidadGrafica(valor); },
   get jugando() { return jugando; },
   get controlesBloqueados() { return controlesBloqueados(); },
   get hudVisible() {
