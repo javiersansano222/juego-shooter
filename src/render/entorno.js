@@ -11,11 +11,11 @@ function escenaAtardecer() {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      arriba: { value: new THREE.Color(0x0b1030) },
-      medio: { value: new THREE.Color(0x4a2c7a) },
-      horizonte: { value: new THREE.Color(0xff8a52) },
-      suelo: { value: new THREE.Color(0x140a22) },
-      solDir: { value: new THREE.Vector3(0.42, 0.1, -0.9).normalize() },
+      arriba: { value: new THREE.Color(0x131a40) },
+      medio: { value: new THREE.Color(0x53327f) },
+      horizonte: { value: new THREE.Color(0xff9458) },
+      suelo: { value: new THREE.Color(0x1a1028) },
+      solDir: { value: new THREE.Vector3(-0.55, 0.26, -0.79).normalize() },
     },
     vertexShader: `
       varying vec3 vDir;
@@ -78,11 +78,11 @@ function escenaCiudad() {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      arriba: { value: new THREE.Color(0x050817) },
-      medio: { value: new THREE.Color(0x1c2b55) },
-      horizonte: { value: new THREE.Color(0x7a4a78) },
-      suelo: { value: new THREE.Color(0x0a0c14) },
-      solDir: { value: new THREE.Vector3(-0.35, 0.12, -0.93).normalize() },
+      arriba: { value: new THREE.Color(0x3c6ea3) },
+      medio: { value: new THREE.Color(0x92b5d2) },
+      horizonte: { value: new THREE.Color(0xf0d6b4) },
+      suelo: { value: new THREE.Color(0x484a4c) },
+      solDir: { value: new THREE.Vector3(-0.51, 0.42, -0.69).normalize() },
     },
     vertexShader: `
       varying vec3 vDir;

@@ -17,6 +17,8 @@ const GradoShader = {
     tDiffuse: { value: null },
     tiempo: { value: 0 },
     resolucion: { value: new THREE.Vector2(1280, 720) },
+    velocidad: { value: 0 },
+    entorno: { value: 0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -28,6 +30,8 @@ const GradoShader = {
     uniform sampler2D tDiffuse;
     uniform float tiempo;
     uniform vec2 resolucion;
+    uniform float velocidad;
+    uniform float entorno;
     varying vec2 vUv;
     float hash(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
@@ -37,27 +41,45 @@ const GradoShader = {
     void main() {
       vec2 c = vUv - 0.5;
       float r2 = dot(c, c);
-      // Aberración cromática muy leve, solo hacia los bordes.
-      vec2 off = c * r2 * 0.004;
+      float r = sqrt(r2);
+
+      // Centro con desenfoque radial muy leve al correr/deslizarse: solo
+      // actúa en los bordes para no emborronar la mira.
+      vec3 centro = texture2D(tDiffuse, vUv).rgb;
+      if (velocidad > 0.002) {
+        vec2 paso = c * (r2 * 0.02 * velocidad);
+        vec3 barrido = centro * 0.4
+          + texture2D(tDiffuse, vUv - paso).rgb * 0.2
+          + texture2D(tDiffuse, vUv - paso * 0.5).rgb * 0.2
+          + texture2D(tDiffuse, vUv + paso * 0.5).rgb * 0.2;
+        centro = mix(centro, barrido, smoothstep(0.025, 0.32, r) * 0.6);
+      }
+
+      // Aberración cromática muy leve, crece un punto con la velocidad.
+      vec2 off = c * r2 * (0.004 + 0.006 * velocidad);
       vec3 col;
       col.r = texture2D(tDiffuse, vUv + off).r;
-      col.g = texture2D(tDiffuse, vUv).g;
+      col.g = centro.g;
       col.b = texture2D(tDiffuse, vUv - off).b;
 
-      // Contraste fílmico suave y separación cálida/fría.
+      // Curva fílmica suave: contraste en sombras y luces sin aplastar tonos.
       col = col * col * (3.0 - 2.0 * col) * 0.16 + col * 0.84;
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col = mix(vec3(luma), col, 1.06);
-      col.rgb += vec3(0.012, 0.004, -0.012) * (1.0 - luma);
-      col.rgb += vec3(-0.004, 0.002, 0.010) * luma;
+      float saturacion = mix(1.0, 0.98, entorno);
+      col = mix(vec3(luma), col, saturacion);
+      // Etalonaje: la estación tiende a violeta cálido; la ciudad a azul frío.
+      vec3 sombraTinte = mix(vec3(0.012, 0.004, 0.028), vec3(0.0, 0.008, 0.024), entorno);
+      vec3 luzTinte = mix(vec3(0.02, 0.008, -0.01), vec3(0.016, 0.007, -0.006), entorno);
+      col.rgb += sombraTinte * (1.0 - luma);
+      col.rgb += luzTinte * luma;
 
-      // Viñeta óptica.
+      // Viñeta óptica suave.
       float vig = smoothstep(0.98, 0.28, length(c * vec2(1.04, 1.0)));
-      col *= mix(0.78, 1.0, vig);
+      col *= mix(0.8, 1.0, vig);
 
       // Grano de película fino y estático por píxel/tiempo.
       float n = hash(floor(vUv * resolucion * 0.75) + floor(tiempo * 24.0) * 7.13) - 0.5;
-      col += n * 0.012;
+      col += n * 0.01;
       gl_FragColor = vec4(max(col, 0.0), 1.0);
     }`,
 };
@@ -110,7 +132,7 @@ export function crearPixel(renderer, opciones = {}) {
       // Antialiasing morfológico antes del bloom y del tone mapping.
       composer.addPass(new SMAAPass());
 
-      bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.26, 0.5, 0.9);
+      bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.22, 0.55, 0.92);
       composer.addPass(bloom);
 
       composer.addPass(new OutputPass());
@@ -140,7 +162,7 @@ export function crearPixel(renderer, opciones = {}) {
       }
       if (grado) grado.uniforms.resolucion.value.set(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
     },
-    render(escena, camara, dt = 1 / 60, armaVisible = null) {
+    render(escena, camara, dt = 1 / 60, armaVisible = null, efectos = {}) {
       renderer.info.reset();
       const mostrarArma =
         armaVisible == null ? !!(arma && arma.visible) : !!armaVisible && !!arma;
@@ -155,6 +177,8 @@ export function crearPixel(renderer, opciones = {}) {
         }
         tiempo += dt;
         grado.uniforms.tiempo.value = tiempo;
+        grado.uniforms.velocidad.value = Math.max(0, Math.min(1, efectos.velocidad ?? 0));
+        grado.uniforms.entorno.value = efectos.entorno === 'ciudad' || efectos.entorno === 1 ? 1 : 0;
         composer.render(dt);
       } else {
         renderer.autoClear = true;

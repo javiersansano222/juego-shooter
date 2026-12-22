@@ -6,6 +6,10 @@ Mundo de Chispa. **8 sesiones, versión 1.0 al final.** Ahora: **0.6.0 — multi
 
 El diseño completo (qué entra, qué queda fuera y el guion de la historia): **[diseno.md](diseno.md)**.
 
+**Motor:** Three.js 0.187 sobre WebGL2 (renderer PBR con tone mapping ACES Filmic, sombras PCF suaves y
+posprocesado propio), empaquetado con Vite 8. La interfaz y el HUD son DOM/CSS, el audio es Web Audio procedural
+y toda la lógica de juego (movimiento, bots, proyectiles, red, ranking) es JavaScript puro sin Three.js.
+
 ## Comandos
 
 ```bash
@@ -122,6 +126,42 @@ los menús siguen en DOM para que el texto se lea nítido, con una viñeta suave
 La iluminación está contenida a propósito: exposición baja, luces de relleno suaves y destellos más cortos,
 para que el neón dé color sin deslumbrar la pantalla. Se completa con entornos HDR procedurales generados con
 `PMREMGenerator` (`src/render/entorno.js`) para el atardecer de la estación y la noche del Distrito 09.
+
+### Actualización realista: luz, materiales, vegetación y cámara
+
+- **Iluminación y sombras:** sol clave cálido y rasante (atardecer en la estación, tarde en el Distrito 09),
+  relleno frío y contraluz de neón; hemisférica con rebote de suelo; mapas de sombra 2048 con frustum ajustado
+  al escenario, bias/normalBias afinados y menos emisivo en la ropa de los operativos para que los volúmenes
+  los modele la luz.
+- **Materiales PBR y texturas:** los assets reales 1K de Poly Haven (asfalto, acera de hormigón y hormigón
+  granular con color/normal/roughness) siguen en el Distrito 09; se suman asfalto más rugoso y mojado, acero
+  pintado con remaches y óxido para contenedores, pintura de coche con clearcoat, vidrio de coche reflectante,
+  líneas de calzada que reciben luz/sombra, charcos más especulares y una cubierta de arena neutra que toma el
+  color del atardecer. Nueva corteza procedural (`cortezaPBR`) y texturas de hormigón para macetas.
+- **Modelos 3D:** más segmentos por defecto en cilindros, esferas, cápsulas y toros (`geometria.js`); coches
+  reconstruidos con carrocería redondeada, cabina, parabrisas/luneta inclinados, ventanillas, retrovisores,
+  ruedas con llanta, parachoques, faros y pilotos; follaje orgánico (icosaedro fusionado y deformado).
+- **Reflejos y oclusión:** entornos PMREM alineados con el sol y el cielo (atardecer y tarde), intensidad de
+  entorno ajustada por escenario, clearcoat/roughness en metal, coche y agua, y oclusión de contacto instanciada
+  (`src/render/ao.js`) bajo fachadas, coches, contenedores, props, bancos y macetas; los operativos ya tenían su
+  mancha de contacto.
+- **Vegetación y escenario:** 19 árboles de calle en macetas de hormigón con arbustos, hierba y flores, lotes
+  instanciados y viento suave por shader; bolardos con banda reflectante, papeleras, hidrantes y bancos de madera
+  repartidos por las aceras del Distrito 09. Todo es decorativo y no altera colisiones ni rutas.
+- **Color, exposición y cámara:** etalonaje filmic con split-tone (violeta cálido en la estación, azul frío en la
+  ciudad), grano fino, viñeta y aberración cromática contenidas, bloom más selectivo, destello solar recortado,
+  cabeceo al caminar y absorción al aterrizar (solo cámara), y desenfoque radial + aberración extra en los
+  bordes al correr/deslizarse. El HUD, el menú y las capturas siguen intactos.
+- **Rendimiento:** la vegetación y la oclusión son `InstancedMesh` (6-7 llamadas extra); en pruebas con GPU real
+  (RX 6600) el juego mantiene los 75 fps del monitor en arena y ciudad, con ~1.300-1.500 llamadas y ~440 k
+  triángulos por fotograma. La lógica determinista no cambia y todas las pruebas de lógica y las 82
+  comprobaciones de humo pasan.
+
+**Recursos recomendados para un siguiente salto realista:** HDRI equirectangulares 2K (Poly Haven) para
+reemplazar los entornos procedurales; operativos con esqueleto y skin weights + mapas albedo/normal/roughness
+(Mixamo/Quaternius/Sketchfab CC0); modelos GLB de armas con PBR y LODs; atlas de hojas con alfa (Poly Haven
+trees / ambientCG) para árboles más densos; fachadas y props urbanos PBR (ambientCG/Poly Haven); y texturas 2K
+de calzada y hormigón con compresión KTX2/WebP si se sube la resolución.
 
 ### Cielo siempre luminoso (corrección definitiva)
 

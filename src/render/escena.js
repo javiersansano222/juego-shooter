@@ -105,8 +105,8 @@ export function crearEscena({ entornos = null } = {}) {
         c += vec3(1.0, 0.44, 0.30) * horizonte * 0.30;
         // Resplandor del sol poniente y disco.
         float s = max(dot(d, solDir), 0.0);
-        c += solColor * (pow(s, 10.0) * 0.34 + pow(s, 120.0) * 0.75);
-        c += vec3(1.0, 0.9, 0.72) * smoothstep(0.9975, 0.9992, s) * 1.3;
+        c += solColor * (pow(s, 12.0) * 0.24 + pow(s, 160.0) * 0.5);
+        c += vec3(1.0, 0.9, 0.72) * smoothstep(0.9985, 0.9994, s) * 0.9;
         if (modoCiudad > 0.5) {
           vec2 uv = d.xz / max(d.y + 0.12, 0.08) * 2.8;
           float n = ruidoCielo(uv) * 0.50
@@ -317,40 +317,43 @@ export function crearEscena({ entornos = null } = {}) {
   grupoArena.add(suelo);
 
   // --- Luces -------------------------------------------------------------
-  const cieloLuz = new THREE.HemisphereLight(0xffd8c0, 0x2e1450, 1.15);
+  // Atardecer con sol bajo y cálido como luz clave, relleno cian y
+  // contraluz magenta: volumen y sombras largas sin aplanar los materiales.
+  const cieloLuz = new THREE.HemisphereLight(0xffd2b8, 0x2b1c45, 0.9);
   grupoArena.add(cieloLuz);
 
-  const sol = new THREE.DirectionalLight(0xffc48a, 2.8);
-  sol.position.set(28, 42, 18);
+  const sol = new THREE.DirectionalLight(0xffc48a, 3.1);
+  sol.position.set(-34, 22, -36);
   sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048);
-  sol.shadow.camera.left = -60;
-  sol.shadow.camera.right = 60;
-  sol.shadow.camera.top = 60;
-  sol.shadow.camera.bottom = -60;
-  sol.shadow.camera.far = 160;
-  sol.shadow.bias = -0.0004;
-  sol.shadow.normalBias = 0.02;
+  sol.shadow.camera.left = -44;
+  sol.shadow.camera.right = 44;
+  sol.shadow.camera.top = 44;
+  sol.shadow.camera.bottom = -44;
+  sol.shadow.camera.near = 1;
+  sol.shadow.camera.far = 150;
+  sol.shadow.bias = -0.00035;
+  sol.shadow.normalBias = 0.026;
   grupoArena.add(sol, sol.target);
   sol.target.position.set(0, 2, -8);
 
-  const relleno = new THREE.DirectionalLight(0x62d8ff, 1.25);
-  relleno.position.set(-34, 18, -46);
+  const relleno = new THREE.DirectionalLight(0x6fd8ff, 1.05);
+  relleno.position.set(34, 16, 18);
   grupoArena.add(relleno);
 
-  const rim = new THREE.DirectionalLight(0xff6fb0, 0.85);
-  rim.position.set(34, 12, 34);
+  const rim = new THREE.DirectionalLight(0xff6fb0, 0.95);
+  rim.position.set(-30, 10, -42);
   grupoArena.add(rim);
 
-  const contraluz = new THREE.PointLight(0xff9b5a, 42, 58, 1.7);
+  const contraluz = new THREE.PointLight(0xff9b5a, 32, 58, 1.7);
   contraluz.position.set(0, 12, 2);
   grupoArena.add(contraluz);
 
-  const luzCian = new THREE.PointLight(0x4de8ff, 46, 62, 1.8);
+  const luzCian = new THREE.PointLight(0x4de8ff, 38, 62, 1.8);
   luzCian.position.set(-13, 9, -15);
   grupoArena.add(luzCian);
 
-  const luzRosa = new THREE.PointLight(0xff6fae, 26, 48, 1.8);
+  const luzRosa = new THREE.PointLight(0xff6fae, 22, 48, 1.8);
   luzRosa.position.set(12, 6, 10);
   grupoArena.add(luzRosa);
 
@@ -362,14 +365,16 @@ export function crearEscena({ entornos = null } = {}) {
   const matTapa = new THREE.MeshPhysicalMaterial({
     map: texturaTapa(),
     normalMap: setMetalArena.normalMap,
-    normalScale: new THREE.Vector2(0.3, 0.3),
-    roughness: 0.74,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: setMetalArena.roughnessMap,
+    roughness: 0.96,
     metalness: 0.12,
     clearcoat: 0.06,
-    clearcoatRoughness: 0.65,
-    color: 0xe8dcc8,
-    emissive: 0x2a1608,
-    emissiveIntensity: 0.08,
+    clearcoatRoughness: 0.7,
+    color: 0xf1ede6,
+    emissive: 0x120c08,
+    emissiveIntensity: 0.05,
+    envMapIntensity: 0.8,
   });
   const matLado = new THREE.MeshPhysicalMaterial({
     map: texturaPlataformaLado(),
@@ -913,17 +918,17 @@ export function crearEscena({ entornos = null } = {}) {
     if (esCiudad) {
       if (entornos?.ciudad) {
         escena.environment = entornos.ciudad;
-        escena.environmentIntensity = 1.0;
+        escena.environmentIntensity = 1.08;
       }
-      escena.background.setHex(0x8fa9c2);
-      escena.fog.color.setHex(0x78838d);
-      escena.fog.near = 42;
-      escena.fog.far = 250;
-      cieloMat.uniforms.arriba.value.setHex(0x6289ae);
-      cieloMat.uniforms.medio.value.setHex(0xa6c0d4);
-      cieloMat.uniforms.abajo.value.setHex(0xe8ccb0);
-      cieloMat.uniforms.solDir.value.set(-0.35, 0.08, -0.93).normalize();
-      cieloMat.uniforms.solColor.value.setHex(0xffdbac);
+      escena.background.setHex(0xa8bccb);
+      escena.fog.color.setHex(0xa3b5c3);
+      escena.fog.near = 58;
+      escena.fog.far = 310;
+      cieloMat.uniforms.arriba.value.setHex(0x5582b3);
+      cieloMat.uniforms.medio.value.setHex(0x9fbcd4);
+      cieloMat.uniforms.abajo.value.setHex(0xefd8bc);
+      cieloMat.uniforms.solDir.value.set(-0.51, 0.42, -0.69).normalize();
+      cieloMat.uniforms.solColor.value.setHex(0xffd9ae);
       return;
     }
 
@@ -1017,13 +1022,13 @@ export function crearEscena({ entornos = null } = {}) {
   // La final se juega con las luces bajas: más contraste, neón intacto.
   function ponerLucesBajas(activo) {
     lucesBajasActivo = activo;
-    cieloLuz.intensity = activo ? 0.7 : 1.3;
-    sol.intensity = activo ? 1.7 : 3.1;
-    relleno.intensity = activo ? 0.75 : 1.5;
-    rim.intensity = activo ? 0.7 : 1.05;
-    contraluz.intensity = activo ? 22 : 42;
-    luzCian.intensity = activo ? 28 : 46;
-    luzRosa.intensity = activo ? 14 : 26;
+    cieloLuz.intensity = activo ? 0.62 : 0.9;
+    sol.intensity = activo ? 2.1 : 3.1;
+    relleno.intensity = activo ? 0.72 : 1.05;
+    rim.intensity = activo ? 0.8 : 0.95;
+    contraluz.intensity = activo ? 18 : 32;
+    luzCian.intensity = activo ? 24 : 38;
+    luzRosa.intensity = activo ? 12 : 22;
     if (entornoActivo === 'arena') aplicarEntorno();
   }
 

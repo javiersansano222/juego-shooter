@@ -7,6 +7,9 @@ import {
   texturaGlow,
 } from './texturas.js';
 import { cajaRedondeada } from './geometria.js';
+import { crearVegetacion } from './vegetacion.js';
+import { crearManchasAO } from './ao.js';
+import { metalPBR } from './pbr.js';
 
 // Construye el Distrito 09: calles, manzanas, azoteas, pasarelas, farolas,
 // carteles y el horizonte de rascacielos. Toda la colisión vive en
@@ -37,13 +40,13 @@ export function crearCiudad() {
   const matAsfalto = new THREE.MeshPhysicalMaterial({
     map: cargarMapa('asphalt_02-color', 18, 18, true),
     normalMap: cargarMapa('asphalt_02-normal', 18, 18),
-    normalScale: new THREE.Vector2(0.7, 0.7),
+    normalScale: new THREE.Vector2(0.85, 0.85),
     roughnessMap: cargarMapa('asphalt_02-roughness', 18, 18),
     roughness: 1,
     metalness: 0,
-    clearcoat: 0.12,
-    clearcoatRoughness: 0.5,
-    envMapIntensity: 1.15,
+    clearcoat: 0.14,
+    clearcoatRoughness: 0.45,
+    envMapIntensity: 1.3,
   });
   const matSuelo = new THREE.MeshPhysicalMaterial({
     color: 0x15171d,
@@ -204,6 +207,59 @@ export function crearCiudad() {
   const texGlowFrio = texturaGlow('rgba(190,246,255,0.95)', 'rgba(80,200,255,0)');
   const texGlowCalido = texturaGlow('rgba(255,226,170,1)', 'rgba(255,140,50,0)');
 
+  // Acero pintado con remaches y desgaste para contenedores y chapa urbana.
+  const setMetalUrbano = metalPBR({
+    key: 'urbano-d09', base: '#8b9097', base2: '#6c7179', brillo: '#c7ced8',
+    repeticiones: [1, 1], remaches: true, golpes: 1, rayas: 1, oxido: 0.38, semilla: 63,
+  });
+  const matsContenedor = new Map();
+  function materialContenedor(color) {
+    if (matsContenedor.has(color)) return matsContenedor.get(color);
+    const base = new THREE.Color(color).multiplyScalar(0.86);
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: base,
+      map: setMetalUrbano.map,
+      normalMap: setMetalUrbano.normalMap,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: setMetalUrbano.roughnessMap,
+      roughness: 1,
+      metalness: 0.42,
+      clearcoat: 0.22,
+      clearcoatRoughness: 0.55,
+      envMapIntensity: 1.05,
+    });
+    matsContenedor.set(color, mat);
+    return mat;
+  }
+  const matsPinturaCoche = new Map();
+  function materialPintura(color) {
+    if (matsPinturaCoche.has(color)) return matsPinturaCoche.get(color);
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(color).multiplyScalar(0.64),
+      roughness: 0.36,
+      metalness: 0.5,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 1.15,
+    });
+    matsPinturaCoche.set(color, mat);
+    return mat;
+  }
+  const matCristalCoche = new THREE.MeshPhysicalMaterial({
+    color: 0x0a1018,
+    roughness: 0.06,
+    metalness: 0.25,
+    transparent: true,
+    opacity: 0.72,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 1.7,
+  });
+  const matPiloto = new THREE.MeshBasicMaterial({ color: 0xd8392e, toneMapped: false });
+
+  // Oclusión de contacto acumulada para coches, contenedores y props.
+  const manchasCiudad = [];
+
   function caja(ancho, alto, fondo, material, x, y, z) {
     const radio = Math.min(0.06, Math.min(ancho, alto, fondo) * 0.14);
     const malla = new THREE.Mesh(cajaRedondeada(ancho, alto, fondo, radio, 2), material);
@@ -311,18 +367,22 @@ export function crearCiudad() {
     }
   }
 
-  // Líneas discontinuas de las dos avenidas.
-  const matLinea = new THREE.MeshBasicMaterial({
-    color: 0xd9d4bd,
-    transparent: true,
-    opacity: 0.52,
-    toneMapped: false,
+  // Líneas discontinuas de las dos avenidas: pintura desgastada que recibe luz
+  // y sombra en vez de brillar plana.
+  const matLinea = new THREE.MeshStandardMaterial({
+    color: 0xb9b39d,
+    roughness: 0.82,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
   for (let z = -60; z <= 60; z += 8) {
     if (Math.abs(z) < 12) continue;
     const linea = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 3.4), matLinea);
     linea.rotation.x = -Math.PI / 2;
     linea.position.set(-0.9, 0.02, z);
+    linea.receiveShadow = true;
     grupo.add(linea);
     const linea2 = linea.clone();
     linea2.position.x = 0.9;
@@ -333,6 +393,7 @@ export function crearCiudad() {
     const linea = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.3), matLinea);
     linea.rotation.x = -Math.PI / 2;
     linea.position.set(x, 0.02, 0.9);
+    linea.receiveShadow = true;
     grupo.add(linea);
     const linea2 = linea.clone();
     linea2.position.z = -0.9;
@@ -353,29 +414,38 @@ export function crearCiudad() {
       );
       franja.rotation.x = -Math.PI / 2;
       franja.position.set(cx + (ejeX ? i * 2.1 : 0), 0.021, cz + (ejeX ? 0 : i * 2.1));
+      franja.receiveShadow = true;
       grupo.add(franja);
     }
   }
 
   // Tapas de alcantarilla y charcos.
   const matCharca = new THREE.MeshPhysicalMaterial({
-    color: 0x111923,
-    roughness: 0.08,
+    color: 0x0c141c,
+    roughness: 0.04,
     metalness: 0.0,
-    clearcoat: 0.8,
-    clearcoatRoughness: 0.12,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.06,
     transparent: true,
-    opacity: 0.72,
-    envMapIntensity: 1.5,
+    opacity: 0.66,
+    envMapIntensity: 2.1,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
   });
-  for (let i = 0; i < 10; i++) {
-    const charco = new THREE.Mesh(new THREE.CircleGeometry(0.7 + Math.random() * 1.6, 32), matCharca);
+  for (let i = 0; i < 14; i++) {
+    const charco = new THREE.Mesh(new THREE.CircleGeometry(0.55 + Math.random() * 1.5, 28), matCharca);
     charco.rotation.x = -Math.PI / 2;
+    charco.scale.set(1 + Math.random() * 0.7, 0.7 + Math.random() * 0.5, 1);
     charco.position.set(-11 + Math.random() * 22, 0.013, -11 + Math.random() * 22);
+    charco.renderOrder = 1;
     grupo.add(charco);
+  }
+  for (let i = 0; i < 10; i++) {
     const tapa = new THREE.Mesh(new THREE.CircleGeometry(0.52, 32), matMetalOscuro);
     tapa.rotation.x = -Math.PI / 2;
     tapa.position.set(-30 + Math.random() * 60, 0.016, -30 + Math.random() * 60);
+    tapa.receiveShadow = true;
     grupo.add(tapa);
   }
 
@@ -406,6 +476,8 @@ export function crearCiudad() {
     malla.receiveShadow = true;
     grupo.add(malla);
     torres.push({ malla, alto, x, z });
+    // Oclusión al pie de la fachada: oscurece la acera junto al muro.
+    manchasCiudad.push({ x, z, ancho: ancho + 3.6, fondo: fondo + 3.6, y: 0.014 });
 
     // Remate de azotea: cornisa y franja de neón en las torres altas.
     const cornisa = caja(ancho + 0.35, 0.22, fondo + 0.35, matTechos[0], x, c.max[1] - 0.02, z);
@@ -510,9 +582,10 @@ export function crearCiudad() {
     const alto = c.max[1] - c.min[1];
     const fondo = c.max[2] - c.min[2];
     grupo.add(caja(ancho, alto, fondo, matMetalOscuro, x, y, z));
+    manchasCiudad.push({ x, z, ancho: ancho + 1.6, fondo: fondo + 1.6, y: 0.013 });
     // Rejilla del ventilador.
     const ventilador = new THREE.Mesh(
-      new THREE.CylinderGeometry(Math.min(ancho, fondo) * 0.32, Math.min(ancho, fondo) * 0.32, 0.08, 14),
+      new THREE.CylinderGeometry(Math.min(ancho, fondo) * 0.32, Math.min(ancho, fondo) * 0.32, 0.08, 20),
       matMetal
     );
     ventilador.position.set(x, c.max[1] + 0.05, z);
@@ -530,8 +603,9 @@ export function crearCiudad() {
     const y = (c.min[1] + c.max[1]) / 2;
     const z = (c.min[2] + c.max[2]) / 2;
     const color = c.color ?? 0xb85a3c;
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.78, metalness: 0.38 });
+    const mat = materialContenedor(color);
     grupo.add(caja(ancho, alto, fondo, mat, x, y, z));
+    manchasCiudad.push({ x, z, ancho: ancho + 2, fondo: fondo + 2, y: 0.014 });
     // Costillas y puertas.
     for (let i = -2; i <= 2; i++) {
       grupo.add(caja(ancho + 0.04, alto - 0.2, 0.06, matMetalOscuro, x, y, z + i * (fondo / 6)));
@@ -541,37 +615,67 @@ export function crearCiudad() {
     grupo.add(marca);
   }
 
+  const geoRuedaCoche = new THREE.CylinderGeometry(1, 1, 1, 20);
+  geoRuedaCoche.rotateZ(Math.PI / 2);
+  const geoLlanta = new THREE.CylinderGeometry(1, 1, 1, 16);
+  geoLlanta.rotateZ(Math.PI / 2);
+
   function anadirCoche(c) {
     const ancho = c.max[0] - c.min[0];
     const alto = c.max[1] - c.min[1];
     const fondo = c.max[2] - c.min[2];
     const x = (c.min[0] + c.max[0]) / 2;
     const z = (c.min[2] + c.max[2]) / 2;
-    const mat = new THREE.MeshStandardMaterial({
-      color: c.color ?? 0x9aa4b1,
-      roughness: 0.5,
-      metalness: 0.55,
-    });
-    grupo.add(caja(ancho, alto * 0.52, fondo, mat, x, c.min[1] + alto * 0.28, z));
-    grupo.add(caja(ancho * 0.64, alto * 0.34, fondo * 0.62, mat, x, c.min[1] + alto * 0.7, z - fondo * 0.02));
-    grupo.add(caja(ancho * 0.56, alto * 0.22, fondo * 0.58, matCristal, x, c.min[1] + alto * 0.74, z - fondo * 0.02));
+    const baseY = c.min[1];
+    const paint = materialPintura(c.color ?? 0x9aa4b1);
+    const anchoCab = ancho * 0.86;
+    const largoCab = fondo * 0.52;
+    const zCab = z - fondo * 0.04;
+    // Carrocería baja, cabina y techo con bordes redondeados.
+    grupo.add(caja(ancho, alto * 0.44, fondo, paint, x, baseY + alto * 0.38, z));
+    grupo.add(caja(anchoCab, alto * 0.4, largoCab, paint, x, baseY + alto * 0.72, zCab));
+    grupo.add(caja(anchoCab * 0.9, alto * 0.07, largoCab * 0.84, paint, x, baseY + alto * 0.93, zCab));
+    // Parabrisas y luneta inclinados y ventanillas laterales.
+    const parabrisas = caja(anchoCab * 0.82, alto * 0.3, 0.05, matCristalCoche, x, baseY + alto * 0.76, zCab + largoCab * 0.49);
+    parabrisas.rotation.x = -0.52;
+    grupo.add(parabrisas);
+    const luneta = caja(anchoCab * 0.82, alto * 0.26, 0.05, matCristalCoche, x, baseY + alto * 0.77, zCab - largoCab * 0.49);
+    luneta.rotation.x = 0.5;
+    grupo.add(luneta);
+    for (const lado of [-1, 1]) {
+      grupo.add(caja(0.05, alto * 0.24, largoCab * 0.72, matCristalCoche, x + lado * (anchoCab / 2 + 0.015), baseY + alto * 0.76, zCab));
+      // Retrovisores.
+      grupo.add(caja(0.16, 0.07, 0.14, paint, x + lado * (ancho / 2 + 0.07), baseY + alto * 0.68, zCab + largoCab * 0.34));
+    }
+    // Ruedas con neumático y llanta.
+    const radio = alto * 0.21;
     for (const lado of [-1, 1]) {
       for (const delante of [-1, 1]) {
-        const rueda = new THREE.Mesh(
-          new THREE.CylinderGeometry(alto * 0.2, alto * 0.2, 0.2, 10),
-          matGoma
-        );
-        rueda.rotation.z = Math.PI / 2;
-        rueda.position.set(x + lado * ancho * 0.44, c.min[1] + alto * 0.2, z + delante * fondo * 0.3);
-        rueda.castShadow = true;
-        grupo.add(rueda);
+        const wx = x + lado * ancho * 0.45;
+        const wz = z + delante * fondo * 0.31;
+        const neumatico = new THREE.Mesh(geoRuedaCoche, matGoma);
+        neumatico.position.set(wx, baseY + radio, wz);
+        neumatico.scale.set(0.2, radio, radio);
+        neumatico.castShadow = true;
+        grupo.add(neumatico);
+        const llanta = new THREE.Mesh(geoLlanta, matMetal);
+        llanta.position.set(wx + lado * 0.105, baseY + radio, wz);
+        llanta.scale.set(0.02, radio * 0.55, radio * 0.55);
+        grupo.add(llanta);
       }
     }
-    // Faros encendidos.
-    for (const lado of [-1, 1]) {
-      const faro = caja(ancho * 0.16, alto * 0.12, 0.06, matLuzCalida, x + lado * ancho * 0.28, c.min[1] + alto * 0.38, z + fondo * 0.5);
-      grupo.add(faro);
+    // Parachoques, faros y pilotos.
+    for (const delante of [-1, 1]) {
+      grupo.add(caja(ancho * 1.02, alto * 0.11, 0.14, matMetalOscuro, x, baseY + alto * 0.32, z + delante * (fondo / 2 + 0.02)));
     }
+    for (const lado of [-1, 1]) {
+      const faro = caja(ancho * 0.2, alto * 0.1, 0.06, matLuzCalida, x + lado * ancho * 0.3, baseY + alto * 0.46, z + fondo / 2 + 0.06);
+      faro.castShadow = false;
+      grupo.add(faro);
+      const piloto = caja(ancho * 0.18, alto * 0.08, 0.06, matPiloto, x + lado * ancho * 0.3, baseY + alto * 0.46, z - fondo / 2 - 0.06);
+      grupo.add(piloto);
+    }
+    manchasCiudad.push({ x, z, ancho: ancho + 1.8, fondo: fondo + 1.8, y: 0.013 });
   }
 
   for (const c of CIUDAD) {
@@ -670,6 +774,175 @@ export function crearCiudad() {
         break;
     }
   }
+
+  // --- Vegetación de calle ------------------------------------------------
+  // Macetas de hormigón con árboles, arbustos, hierba y flores a lo largo de
+  // las aceras de las dos avenidas, lejos de rutas y escalerillas.
+  const ARBOLES_D09 = [
+    { x: -12.15, z: -33.0, escala: 0.95, tono: 0 },
+    { x: -12.15, z: -17.0, escala: 1.06, tono: 2 },
+    { x: -12.15, z: 32.0, escala: 0.98, tono: 1 },
+    { x: -12.15, z: 46.5, escala: 1.08, tono: 0 },
+    { x: -12.15, z: 52.5, escala: 0.9, tono: 3 },
+    { x: 12.15, z: -37.0, escala: 1.0, tono: 1 },
+    { x: 12.15, z: -31.0, escala: 0.94, tono: 4 },
+    { x: 12.15, z: -18.0, escala: 1.08, tono: 2 },
+    { x: 12.15, z: 33.0, escala: 0.96, tono: 0 },
+    { x: 12.15, z: 46.0, escala: 1.06, tono: 3 },
+    { x: 12.15, z: 52.0, escala: 0.92, tono: 1 },
+    { x: -48.0, z: -12.15, escala: 1.0, tono: 2 },
+    { x: -32.0, z: -12.15, escala: 0.92, tono: 4 },
+    { x: 30.0, z: -12.15, escala: 0.98, tono: 0 },
+    { x: 47.0, z: -12.15, escala: 1.06, tono: 3 },
+    { x: -48.0, z: 12.15, escala: 1.04, tono: 1 },
+    { x: -32.0, z: 12.15, escala: 0.94, tono: 2 },
+    { x: 31.0, z: 12.15, escala: 0.98, tono: 4 },
+    { x: 47.0, z: 12.15, escala: 1.05, tono: 0 },
+  ];
+  const vegetacion = crearVegetacion({ arboles: ARBOLES_D09 });
+  grupo.add(vegetacion.grupo);
+
+  // --- Mobiliario urbano: bolardos, papeleras, hidrantes y bancos ----------
+  const matBolardo = new THREE.MeshPhysicalMaterial({
+    color: 0x3a3f48,
+    roughness: 0.42,
+    metalness: 0.8,
+    clearcoat: 0.3,
+    clearcoatRoughness: 0.3,
+    envMapIntensity: 1.2,
+  });
+  const matMadera = new THREE.MeshPhysicalMaterial({
+    color: 0x6d5038,
+    roughness: 0.72,
+    metalness: 0.02,
+    clearcoat: 0.15,
+    clearcoatRoughness: 0.55,
+    envMapIntensity: 0.6,
+  });
+  const geoBolardo = new THREE.CylinderGeometry(0.09, 0.11, 0.9, 14);
+  const bolardos = [];
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      bolardos.push({ x: sx * 11.4, z: sz * 11.4 });
+      bolardos.push({ x: sx * 13.0, z: sz * 11.4 });
+    }
+  }
+  {
+    const lote = new THREE.InstancedMesh(geoBolardo, matBolardo, bolardos.length);
+    const m = new THREE.Matrix4();
+    bolardos.forEach((b, i) => {
+      m.makeTranslation(b.x, 0.48, b.z);
+      lote.setMatrixAt(i, m);
+      manchasCiudad.push({ x: b.x, z: b.z, ancho: 0.85, fondo: 0.85, y: 0.062 });
+    });
+    lote.castShadow = true;
+    lote.receiveShadow = true;
+    lote.instanceMatrix.needsUpdate = true;
+    grupo.add(lote);
+  }
+  // Banda reflectante en cada bolardo (mismo lote, un poco más ancho).
+  {
+    const geoBanda = new THREE.CylinderGeometry(0.098, 0.098, 0.1, 14);
+    const matBanda = new THREE.MeshStandardMaterial({
+      color: 0xd9d2bc,
+      roughness: 0.5,
+      metalness: 0.1,
+      emissive: 0x3a3528,
+      emissiveIntensity: 0.3,
+    });
+    const lote = new THREE.InstancedMesh(geoBanda, matBanda, bolardos.length);
+    const m = new THREE.Matrix4();
+    bolardos.forEach((b, i) => {
+      m.makeTranslation(b.x, 0.74, b.z);
+      lote.setMatrixAt(i, m);
+    });
+    lote.instanceMatrix.needsUpdate = true;
+    grupo.add(lote);
+  }
+
+  // Papeleras y hidrantes junto a los árboles de las aceras.
+  const geoPapelera = cajaRedondeada(0.5, 0.82, 0.5, 0.2, 2);
+  const geoHidrante = new THREE.CylinderGeometry(0.11, 0.14, 0.62, 16);
+  const matHidrante = new THREE.MeshPhysicalMaterial({
+    color: 0xa63a2c,
+    roughness: 0.42,
+    metalness: 0.35,
+    clearcoat: 0.55,
+    clearcoatRoughness: 0.3,
+    envMapIntensity: 1.1,
+  });
+  const papeleras = [
+    [-12.1, -27.5], [12.1, -24.5], [-12.1, 40.0], [12.1, 39.0],
+    [-41.0, 12.15], [39.0, -12.15],
+  ];
+  const hidrantes = [[-10.8, -10.8], [10.8, 10.8], [12.1, -43.0], [-12.1, 44.0]];
+  for (const [x, z] of papeleras) {
+    const papelera = new THREE.Mesh(geoPapelera, matMetalOscuro);
+    papelera.position.set(x, 0.055 + 0.41, z);
+    papelera.castShadow = true;
+    papelera.receiveShadow = true;
+    grupo.add(papelera);
+    const aro = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 16), matMetal);
+    aro.position.set(x, 0.055 + 0.85, z);
+    grupo.add(aro);
+    manchasCiudad.push({ x, z, ancho: 1.1, fondo: 1.1, y: 0.062 });
+  }
+  for (const [x, z] of hidrantes) {
+    const hidrante = new THREE.Mesh(geoHidrante, matHidrante);
+    hidrante.position.set(x, 0.055 + 0.31, z);
+    hidrante.castShadow = true;
+    grupo.add(hidrante);
+    const tapa = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 10), matHidrante);
+    tapa.position.set(x, 0.055 + 0.64, z);
+    grupo.add(tapa);
+    const boca = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.36, 12), matHidrante);
+    boca.rotation.z = Math.PI / 2;
+    boca.position.set(x, 0.055 + 0.36, z);
+    grupo.add(boca);
+    manchasCiudad.push({ x, z, ancho: 0.8, fondo: 0.8, y: 0.062 });
+  }
+
+  // Bancos de listones de madera junto a las macetas.
+  const geoListon = cajaRedondeada(1.45, 0.06, 0.11, 0.015, 1);
+  const geoPata = cajaRedondeada(0.08, 0.42, 0.42, 0.02, 1);
+  const bancos = [
+    { x: -12.15, z: -27.8, giro: 0 },
+    { x: 12.15, z: -14.6, giro: 0 },
+    { x: -12.15, z: 42.6, giro: 0 },
+    { x: 12.15, z: 39.5, giro: 0 },
+  ];
+  for (const banco of bancos) {
+    const b = new THREE.Group();
+    for (let i = 0; i < 3; i++) {
+      const liston = new THREE.Mesh(geoListon, matMadera);
+      liston.position.set(0, 0.44, (i - 1) * 0.14);
+      liston.castShadow = true;
+      liston.receiveShadow = true;
+      b.add(liston);
+    }
+    for (let i = 0; i < 2; i++) {
+      const respaldo = new THREE.Mesh(geoListon, matMadera);
+      respaldo.position.set(0, 0.68 + i * 0.15, -0.24);
+      respaldo.rotation.x = -0.2;
+      respaldo.castShadow = true;
+      b.add(respaldo);
+    }
+    for (const lado of [-1, 1]) {
+      const pata = new THREE.Mesh(geoPata, matMetalOscuro);
+      pata.position.set(lado * 0.58, 0.26, 0);
+      pata.castShadow = true;
+      b.add(pata);
+    }
+    b.position.set(banco.x, 0.055, banco.z);
+    b.rotation.y = banco.giro;
+    grupo.add(b);
+    manchasCiudad.push({ x: banco.x, z: banco.z, ancho: 2.4, fondo: 1.5, y: 0.062 });
+  }
+
+  // Manchas de oclusión bajo plaza, coches, contenedores, props y fachadas.
+  manchasCiudad.push({ x: 0, z: 0, ancho: 15.5, fondo: 15.5, y: 0.012 });
+  const loteAO = crearManchasAO(manchasCiudad, { opacidad: 0.72 });
+  if (loteAO) grupo.add(loteAO);
 
   // La plaza central se convierte en faro holográfico.
   for (let i = 0; i < 3; i++) {
@@ -874,25 +1147,28 @@ export function crearCiudad() {
   }
 
   // --- Luces de la ciudad -------------------------------------------------
-  const hemi = new THREE.HemisphereLight(0xd8e5f2, 0x534b43, 1.05);
+  // Tarde baja: sol cálido y rasante desde el noroeste, relleno frío suave y
+  // hemisférica con rebote terreno. Sombras más largas y legibles.
+  const hemi = new THREE.HemisphereLight(0xcfe3f5, 0x6a5a4b, 0.92);
   grupo.add(hemi);
 
-  const sol = new THREE.DirectionalLight(0xffdfb8, 2.4);
-  sol.position.set(62, 84, 28);
+  const sol = new THREE.DirectionalLight(0xffd8ae, 2.65);
+  sol.position.set(-46, 44, -62);
   sol.castShadow = true;
   sol.shadow.mapSize.set(2048, 2048);
-  sol.shadow.camera.left = -82;
-  sol.shadow.camera.right = 82;
-  sol.shadow.camera.top = 82;
-  sol.shadow.camera.bottom = -82;
-  sol.shadow.camera.far = 230;
-  sol.shadow.bias = -0.0005;
-  sol.shadow.normalBias = 0.02;
-  sol.target.position.set(0, 0, 0);
+  sol.shadow.camera.left = -66;
+  sol.shadow.camera.right = 66;
+  sol.shadow.camera.top = 66;
+  sol.shadow.camera.bottom = -66;
+  sol.shadow.camera.near = 1;
+  sol.shadow.camera.far = 220;
+  sol.shadow.bias = -0.00035;
+  sol.shadow.normalBias = 0.028;
+  sol.target.position.set(0, 2, 0);
   grupo.add(sol, sol.target);
 
-  const relleno = new THREE.DirectionalLight(0xc2d8ef, 0.65);
-  relleno.position.set(-58, 42, -64);
+  const relleno = new THREE.DirectionalLight(0xa9cdf2, 0.55);
+  relleno.position.set(52, 30, 46);
   grupo.add(relleno);
 
   const luzPlaza = new THREE.PointLight(0xd4e9f2, 10, 22, 1.7);
@@ -946,6 +1222,7 @@ export function crearCiudad() {
   }
   function actualizar(dt) {
     t += dt;
+    vegetacion.actualizar(dt, t);
     for (let i = 0; i < animados.anillos.length; i++) {
       const a = animados.anillos[i];
       a.rotation.z = t * (0.12 + (i % 4) * 0.03) + i;

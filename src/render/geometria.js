@@ -11,17 +11,17 @@ export function cajaRedondeada(ancho, alto, fondo, radio = 0.02, segmentos = 2) 
 }
 
 export function cilindroSuave(radioArriba, radioAbajo, alto, segmentos = 16) {
-  return new THREE.CylinderGeometry(radioArriba, radioAbajo, alto, Math.max(12, segmentos), 1);
+  return new THREE.CylinderGeometry(radioArriba, radioAbajo, alto, Math.max(14, segmentos), 1);
 }
 
-export function esferaSuave(radio, segmentosAncho = 24, segmentosAlto = 16) {
+export function esferaSuave(radio, segmentosAncho = 28, segmentosAlto = 18) {
   return new THREE.SphereGeometry(radio, segmentosAncho, segmentosAlto);
 }
 
-export function capsulaSuave(radio, largo, segmentosTapa = 8, segmentosRadial = 16) {
+export function capsulaSuave(radio, largo, segmentosTapa = 8, segmentosRadial = 20) {
   return new THREE.CapsuleGeometry(radio, largo, segmentosTapa, segmentosRadial);
 }
 
-export function toroSuave(radio, tubo, segmentosRadial = 12, segmentosTubular = 48) {
+export function toroSuave(radio, tubo, segmentosRadial = 14, segmentosTubular = 56) {
   return new THREE.TorusGeometry(radio, tubo, segmentosRadial, segmentosTubular);
 }

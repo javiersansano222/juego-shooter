@@ -152,6 +152,12 @@ let retrocesoCamara = 0;
 let guinadaCamara = 0;
 let traumaCamara = 0;
 let ladeoCamara = 0;
+// Cabeceo al caminar y absorción al aterrizar: solo cámara, no tocan la lógica.
+let faseCabeceo = 0;
+let cabeceoSuave = 0;
+let caidaCamara = 0;
+let estabaEnSuelo = true;
+let velVerticalAnterior = 0;
 const _rayoVitrina = new THREE.Vector3();
 const _centroVitrina = new THREE.Vector3();
 let tiempo = 0;
@@ -2125,6 +2131,27 @@ function bucle() {
   const enTitulo = enMenu && pantalla === 'titulo';
   const enCiudad = modo === 'red' || pantalla === 'multijugador' || pantalla === 'sala';
 
+  // Efectos de cámara (solo presentación): cabeceo al caminar y absorción al
+  // aterrizar. No alteran la posición simulada del jugador ni la lógica.
+  const enPrimeraPersona =
+    jugando && estado && !entradaActiva && !emote && !(despliegue.activo && despliegue.fase < 2);
+  const velPlano = estado ? Math.hypot(estado.vx ?? 0, estado.vz ?? 0) : 0;
+  const enSueloAhora = !estado || !!estado.enSuelo;
+  if (estado && enSueloAhora && !estabaEnSuelo && velVerticalAnterior < -2.5) {
+    caidaCamara = Math.min(0.18, -velVerticalAnterior * 0.014);
+  }
+  estabaEnSuelo = enSueloAhora;
+  velVerticalAnterior = estado?.vy ?? 0;
+  caidaCamara *= Math.exp(-dt * 9.5);
+  const objetivoCabeceo =
+    enPrimeraPersona && estado.enSuelo && !estado.deslizando ? Math.min(1, velPlano / 6.5) : 0;
+  cabeceoSuave += (objetivoCabeceo - cabeceoSuave) * Math.min(1, dt * 8);
+  if (cabeceoSuave > 0.002) faseCabeceo += dt * (5.2 + velPlano * 0.85);
+  const bobEscala = (apuntando ? 0.4 : 1) * cabeceoSuave;
+  const bobY = Math.abs(Math.sin(faseCabeceo)) * 0.03 * bobEscala;
+  const bobX = Math.sin(faseCabeceo * 0.5) * 0.017 * bobEscala;
+  const bobRoll = Math.sin(faseCabeceo * 0.5) * 0.0038 * bobEscala;
+
   if (avatarJugador) {
     if (emote && estado && !enMenu) {
       avatarJugador.visible = true;
@@ -2168,12 +2195,15 @@ function bucle() {
     );
     camara.lookAt(estado.x, estado.y + 1.3, estado.z);
   } else if (estado) {
-    camara.position.set(estado.x, estado.y + ojoSuave, estado.z);
+    const caidaAplicada = enPrimeraPersona ? caidaCamara : 0;
+    camara.position.set(
+      estado.x + Math.cos(vista.control.yaw) * bobX,
+      estado.y + ojoSuave + bobY - caidaAplicada,
+      estado.z - Math.sin(vista.control.yaw) * bobX
+    );
     camara.rotation.set(vista.control.pitch, vista.control.yaw, 0);
   }
 
-  const enPrimeraPersona =
-    jugando && estado && !entradaActiva && !emote && !(despliegue.activo && despliegue.fase < 2);
   retrocesoCamara *= Math.exp(-dt * 13);
   guinadaCamara *= Math.exp(-dt * 13);
   traumaCamara = Math.max(0, traumaCamara - dt * 1.7);
@@ -2191,7 +2221,7 @@ function bucle() {
     const sacudida = traumaCamara * traumaCamara;
     camara.rotation.x += (apuntando ? 0.55 : 1) * retrocesoCamara + (Math.random() - 0.5) * 2 * sacudida * 0.022;
     camara.rotation.y += guinadaCamara + (Math.random() - 0.5) * 2 * sacudida * 0.022;
-    camara.rotation.z += ladeoCamara + (Math.random() - 0.5) * 2 * sacudida * 0.03;
+    camara.rotation.z += ladeoCamara + bobRoll + (Math.random() - 0.5) * 2 * sacudida * 0.03;
   } else {
     ladeoCamara += (0 - ladeoCamara) * Math.min(1, dt * 8);
   }
@@ -2246,7 +2276,13 @@ function bucle() {
     },
   });
 
-  const metricas = pixel.render(escena, camara, dt, armaVisible);
+  const velocidadEfecto = enPrimeraPersona
+    ? Math.min(1, velPlano / 10 + (estado?.deslizando ? 0.3 : 0) + (estado?.enPared ? 0.2 : 0))
+    : 0;
+  const metricas = pixel.render(escena, camara, dt, armaVisible, {
+    velocidad: velocidadEfecto,
+    entorno: enCiudad ? 'ciudad' : 'arena',
+  });
 
   frames += 1;
   acumMs += dt * 1000;

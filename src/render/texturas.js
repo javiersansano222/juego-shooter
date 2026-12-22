@@ -176,17 +176,19 @@ export function texturaTapa() {
   const { c, ctx } = lienzo(512, 512);
   // Suelo cálido de la estación: arena iluminada por el atardecer.
   const grad = ctx.createLinearGradient(0, 0, 512, 512);
-  grad.addColorStop(0, '#f2c27c');
-  grad.addColorStop(0.45, '#e4a65c');
-  grad.addColorStop(1, '#c9854a');
+  // Base neutra de composite/hormigón técnico: el tono cálido lo aporta la luz
+  // del atardecer, no una textura pintada de naranja.
+  grad.addColorStop(0, '#b9b1a6');
+  grad.addColorStop(0.45, '#a49b90');
+  grad.addColorStop(1, '#878076');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 512, 512);
 
   // Franjas de placas.
   for (let y = 0; y < 512; y += 64) {
-    ctx.fillStyle = 'rgba(255, 240, 214, 0.14)';
+    ctx.fillStyle = 'rgba(255, 250, 240, 0.12)';
     ctx.fillRect(0, y, 512, 6);
-    ctx.fillStyle = 'rgba(92, 50, 30, 0.2)';
+    ctx.fillStyle = 'rgba(40, 34, 28, 0.22)';
     ctx.fillRect(0, y + 6, 512, 3);
   }
 

@@ -867,6 +867,89 @@ export function aceroArmaPBR({ key = 'acero', base = '#3b414b', claro = '#606a78
   return set;
 }
 
+// --- Corteza de árbol -------------------------------------------------------
+export function cortezaPBR({ semilla = 41 } = {}) {
+  const k = `corteza:${semilla}`;
+  if (cache.has(k)) return cache.get(k);
+  const w = 256;
+  const h = 512;
+  const rnd = azar(semilla * 577 + 29);
+  const col = lienzo(w, h);
+  const alt = lienzo(w, h);
+  const rug = lienzo(w, h);
+  const cc = col.ctx;
+  const ca = alt.ctx;
+  const cr = rug.ctx;
+  cc.fillStyle = '#4a3d32';
+  cc.fillRect(0, 0, w, h);
+  ca.fillStyle = '#808080';
+  ca.fillRect(0, 0, w, h);
+  cr.fillStyle = '#c8c8c8';
+  cr.fillRect(0, 0, w, h);
+
+  // Surcos verticales largos con desviaciones orgánicas.
+  for (let i = 0; i < 90; i++) {
+    let x = rnd() * w;
+    let y = rnd() * h - 120;
+    const largo = 90 + rnd() * 340;
+    const grosor = 1 + rnd() * 4.2;
+    const claro = rnd() < 0.35;
+    for (let j = 0; j < 14 && y < h; j++) {
+      const nx = x + (rnd() - 0.5) * 12;
+      const ny = Math.min(h, y + largo / 14);
+      cc.strokeStyle = claro
+        ? `rgba(120,100,82,${0.14 + rnd() * 0.16})`
+        : `rgba(22,16,12,${0.24 + rnd() * 0.28})`;
+      cc.lineWidth = grosor * (0.6 + rnd() * 0.7);
+      cc.beginPath();
+      cc.moveTo(x, y);
+      cc.lineTo(nx, ny);
+      cc.stroke();
+      ca.strokeStyle = claro ? 'rgba(170,170,170,0.35)' : 'rgba(26,26,26,0.6)';
+      ca.lineWidth = grosor;
+      ca.beginPath();
+      ca.moveTo(x, y);
+      ca.lineTo(nx, ny);
+      ca.stroke();
+      x = nx;
+      y = ny;
+    }
+  }
+  // Nudos y grietas horizontales.
+  for (let i = 0; i < 7; i++) {
+    const x = rnd() * w;
+    const y = rnd() * h;
+    const rx = 7 + rnd() * 13;
+    const ry = rx * (0.5 + rnd() * 0.5);
+    const g = cc.createRadialGradient(x, y, 1, x, y, rx);
+    g.addColorStop(0, 'rgba(18,12,8,0.85)');
+    g.addColorStop(0.55, 'rgba(64,48,34,0.7)');
+    g.addColorStop(1, 'rgba(74,61,50,0)');
+    cc.fillStyle = g;
+    cc.save();
+    cc.translate(x, y);
+    cc.scale(1, ry / rx);
+    cc.beginPath();
+    cc.arc(0, 0, rx, 0, Math.PI * 2);
+    cc.fill();
+    cc.restore();
+    ca.fillStyle = 'rgba(32,32,32,0.75)';
+    ca.beginPath();
+    ca.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ca.fill();
+  }
+  ruidoPuntos(cc, w, h, 2600, ['rgba(18,14,10,0.35)', 'rgba(130,112,92,0.22)', 'rgba(70,88,52,0.16)'], rnd, 2.4);
+  ruidoPuntos(ca, w, h, 1800, ['rgba(30,30,30,0.5)', 'rgba(200,200,200,0.35)'], rnd, 2);
+
+  const set = {
+    map: textura(col.c, { srgb: true }),
+    normalMap: normalDesdeAltura(alt.c, 2.2),
+    roughnessMap: textura(rug.c, { srgb: false }),
+  };
+  cache.set(k, set);
+  return set;
+}
+
 // Clona un set PBR cambiando las repeticiones (las imágenes se comparten).
 export function pbrConRepeticion(set, rx, ry) {
   const out = {};

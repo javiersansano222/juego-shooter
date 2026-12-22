@@ -171,50 +171,50 @@ function crearMateriales(color, acento, piel, pelo, extra = {}) {
       map: textura,
       normalMap: normalTela,
       normalScale: new THREE.Vector2(0.35, 0.35),
-      roughness: 0.82,
+      roughness: 0.86,
       metalness: 0.04,
       sheen: 0.35,
       sheenRoughness: 0.9,
       sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.2),
-      emissive: new THREE.Color(color).multiplyScalar(0.12),
-      emissiveIntensity: 0.4,
+      emissive: new THREE.Color(color).multiplyScalar(0.05),
+      emissiveIntensity: 0.14,
     }),
     ropaOscura: new THREE.MeshPhysicalMaterial({
       color: conTextura ? 0x8a8a8a : oscuro,
       map: textura,
       normalMap: normalTela,
       normalScale: new THREE.Vector2(0.3, 0.3),
-      roughness: 0.88,
+      roughness: 0.9,
       metalness: 0.04,
       sheen: 0.28,
       sheenRoughness: 0.92,
       sheenColor: new THREE.Color(color).multiplyScalar(0.6),
-      emissive: new THREE.Color(color).multiplyScalar(0.06),
-      emissiveIntensity: 0.32,
+      emissive: new THREE.Color(color).multiplyScalar(0.03),
+      emissiveIntensity: 0.1,
     }),
     ropaClara: new THREE.MeshPhysicalMaterial({
       color: conTextura ? 0xe6e6e6 : claro,
       map: textura,
       normalMap: normalTela,
       normalScale: new THREE.Vector2(0.3, 0.3),
-      roughness: 0.78,
+      roughness: 0.84,
       metalness: 0.04,
       sheen: 0.35,
       sheenRoughness: 0.85,
       sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.35),
-      emissive: new THREE.Color(color).multiplyScalar(0.1),
-      emissiveIntensity: 0.36,
+      emissive: new THREE.Color(color).multiplyScalar(0.05),
+      emissiveIntensity: 0.12,
     }),
     chaleco: new THREE.MeshPhysicalMaterial({
       color: chalecoColor,
       normalMap: normalTela,
       normalScale: new THREE.Vector2(0.4, 0.4),
-      roughness: 0.68,
+      roughness: 0.72,
       metalness: 0.16,
       clearcoat: 0.12,
       clearcoatRoughness: 0.5,
-      emissive: new THREE.Color(chalecoColor).multiplyScalar(0.16),
-      emissiveIntensity: 0.28,
+      emissive: new THREE.Color(chalecoColor).multiplyScalar(0.06),
+      emissiveIntensity: 0.1,
     }),
     chalecoDetalle: new THREE.MeshPhysicalMaterial({
       color: chalecoDetalleColor,
@@ -321,13 +321,13 @@ function cilindro(radioArriba, radioAbajo, alto, segmentos, material, padre, x =
 }
 
 function esfera(radio, material, padre, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
-  const malla = pieza(esferaSuave(radio, 24, 16), material, padre, x, y, z);
+  const malla = pieza(esferaSuave(radio, 28, 18), material, padre, x, y, z);
   malla.scale.set(sx, sy, sz);
   return malla;
 }
 
 function capsula(radio, largo, material, padre, x = 0, y = 0, z = 0) {
-  return pieza(capsulaSuave(radio, largo, 8, 16), material, padre, x, y, z);
+  return pieza(capsulaSuave(radio, largo, 8, 20), material, padre, x, y, z);
 }
 
 function crearFusil(mat) {
