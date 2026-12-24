@@ -8,3 +8,15 @@ y 2K para la calidad alta en materiales/2k/.
 HDRI de Poly Haven (CC0) — https://polyhaven.com/hdris
 - hdri/estacion_atardecer_2k.hdr (sunset_in_the_chalk_quarry, 2K)
 - hdri/distrito_tarde_2k.hdr (kloofendal_48d_partly_cloudy_puresky, 2K)
+
+Fachadas de ambientCG (CC0) — https://ambientcg.com
+- Facade024A -> fachada-024a: https://ambientcg.com/a/Facade024A
+- Facade018A -> fachada-018a: https://ambientcg.com/a/Facade018A
+- Facade021A -> fachada-021a: https://ambientcg.com/a/Facade021A
+Mapas de color, normal GL, rugosidad, oclusión y metalizado; 1K en materiales/
+y 2K en materiales/2k/.
+
+Modelos GLB de Poly Haven (CC0) — https://polyhaven.com/models
+- public/modelos/banco (painted_wooden_bench, texturas 1K)
+- public/modelos/papelera (metal_trash_can, texturas 1K)
+- public/modelos/aire (exterior_aircon_unit, texturas 1K)

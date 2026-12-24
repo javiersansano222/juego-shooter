@@ -152,6 +152,29 @@ disponibles, se usan los entornos HDR procedurales como respaldo.
   el humo comprueba que los tres botones están visibles, que baja aplica y persiste 1K/sin SMAA ni bloom, y que
   volver a media restaura el preset por defecto.
 
+### Fase 2 realista: fachadas PBR con UVs por mundo y props GLB
+
+- **Fachadas PBR reales:** tres plantillas de fachada de ambientCG (CC0) — `Facade024A` (paneles
+  metálicos oscuros), `Facade018A` (ladrillo con ventanales) y `Facade021A` (lamas color arena y vidrio) — con
+  mapas de color, normal, rugosidad, oclusión y metalizado. Resolución 1K por defecto y 2K en calidad alta,
+  intercambiables en caliente con el mismo sistema de texturas de la fase 1.
+- **UVs a escala real:** `escalarUVEdificio()` en `src/render/ciudad.js` reescribe las UV de cada caja por
+  posición local y cara, de modo que cada plantilla cubre una superficie fija en metros (entre ~20×22 m y
+  ~22×40 m según fachada) y las ventanas y plantas tienen tamaño coherente en edificios de 6 a 20 m. Las
+  cubiertas usan hormigón granular con la misma escala por mundo (`TILE_TECHO = 4,2 m`).
+- **Detalle arquitectónico y rendimiento:** zócalos de hormigón, bajantes metálicas con abrazaderas, repisas de
+  forjado y barandillas de las escaleras de incendios (pasamanos, barrote y postes) se agrupan en los lotes
+  instanciados existentes; las repisas dejan de ser mallas individuales, lo que reduce llamadas de dibujo.
+- **Props GLB reales:** `src/render/propsGLB.js` carga y cachea modelos CC0 de Poly Haven: banco de madera
+  (`public/modelos/banco`), papelera metálica (`public/modelos/papelera`) y unidad exterior de aire
+  acondicionado (`public/modelos/aire`, montada en fachadas y oculta en calidad baja). Los modelos sustituyen a
+  los procedurales al cargar; si faltan, se conserva el fallback actual. Se descartan las variantes oxidadas
+  duplicadas del GLTF y se ajustan sombras, anisotropía y entorno.
+- **Acabado:** charcos más suaves y menos contrastados sobre el asfalto para integrarse con la luz del día.
+- **Rendimiento y pruebas:** con las fachadas y props nuevos, a 1920×1080 en RX 6600 se mantienen los 75 fps con
+  vsync; sin límite de fotogramas, ~140–170 fps en arena y ~125–140 fps en el Distrito 09, con ~1.300–1.430
+  llamadas y ~430–600 k triángulos. `npm run pruebas`, `npm run build` y las 85 comprobaciones de humo pasan.
+
 ### Actualización realista: luz, materiales, vegetación y cámara
 
 - **Iluminación y sombras:** sol clave cálido y rasante (atardecer en la estación, tarde en el Distrito 09),

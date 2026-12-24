@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import { CIUDAD, APARICIONES_RED } from '../mundo/ciudad.js';
 import {
-  texturaAsfalto,
-  texturaEdificio,
   texturaLetrero,
   texturaGlow,
 } from './texturas.js';
@@ -11,6 +9,44 @@ import { crearVegetacion } from './vegetacion.js';
 import { crearManchasAO } from './ao.js';
 import { metalPBR } from './pbr.js';
 import { presetCalidad } from './calidad.js';
+import { cargarPropGLB, clonarProp } from './propsGLB.js';
+
+// Escala real de una plantilla de fachada (ancho x alto en metros): cada
+// textura cubre varias plantas y crujías; las UVs se generan por posición
+// para que las ventanas midan lo mismo en todos los edificios.
+const FACADAS_PBR = [
+  { id: 'fachada-024a', tileAncho: 20.0, tileAlto: 34.0, metalMapa: true, metal: 1.0, env: 1.12, normal: 1.0, emisivo: 0.035 },
+  { id: 'fachada-018a', tileAncho: 19.0, tileAlto: 21.7, metalMapa: false, metal: 0.04, env: 0.9, normal: 0.95, emisivo: 0.02 },
+  { id: 'fachada-021a', tileAncho: 22.5, tileAlto: 40.3, metalMapa: true, metal: 1.0, env: 1.08, normal: 1.0, emisivo: 0.03 },
+];
+const TILE_TECHO = 4.2;
+
+// Reescala las UV de una caja redondeada a unidades de mundo: las caras X/Z
+// usan la plantilla de fachada (ancho x alto en metros) y las caras Y la
+// plantilla del techo. Así las ventanas y el hormigón mantienen su tamaño
+// real aunque los edificios tengan alturas y anchuras muy distintas.
+function escalarUVEdificio(geo, ancho, alto, fondo, tileAncho, tileAlto) {
+  const pos = geo.getAttribute('position');
+  const uv = geo.getAttribute('uv');
+  for (const grupo of geo.groups) {
+    const indiceMaterial = grupo.materialIndex;
+    const fin = grupo.start + grupo.count;
+    for (let i = grupo.start; i < fin; i++) {
+      const x = pos.getX(i);
+      const y = pos.getY(i);
+      const z = pos.getZ(i);
+      if (indiceMaterial === 0 || indiceMaterial === 1) {
+        uv.setXY(i, (z + fondo / 2) / tileAncho, (y + alto / 2) / tileAlto);
+      } else if (indiceMaterial === 2 || indiceMaterial === 3) {
+        uv.setXY(i, (x + ancho / 2) / TILE_TECHO, (z + fondo / 2) / TILE_TECHO);
+      } else {
+        uv.setXY(i, (x + ancho / 2) / tileAncho, (y + alto / 2) / tileAlto);
+      }
+    }
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
 
 // Construye el Distrito 09: calles, manzanas, azoteas, pasarelas, farolas,
 // carteles y el horizonte de rascacielos. Toda la colisión vive en
@@ -116,42 +152,42 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     clearcoatRoughness: 0.7,
   });
 
-  const variantes = [
-    texturaEdificio({ base: '#333845', base2: '#222633', ventana: '#ffcf8a', acento: '#7fdcff' }),
-    texturaEdificio({ base: '#3c3a42', base2: '#28262f', ventana: '#8fdcff', acento: '#ffb347' }),
-    texturaEdificio({ base: '#454049', base2: '#2c2832', ventana: '#ff9b6a', acento: '#8ffcff' }),
-  ];
   const matTechos = [
     new THREE.MeshPhysicalMaterial({ color: 0x24262e, roughness: 0.9, metalness: 0.12, clearcoat: 0.04, clearcoatRoughness: 0.7 }),
     new THREE.MeshPhysicalMaterial({ color: 0x2a2c35, roughness: 0.86, metalness: 0.16, clearcoat: 0.05, clearcoatRoughness: 0.65 }),
     new THREE.MeshPhysicalMaterial({ color: 0x30303a, roughness: 0.82, metalness: 0.2, clearcoat: 0.06, clearcoatRoughness: 0.6 }),
   ];
   for (const techo of matTechos) {
-    registrarTextura(techo, 'map', 'granular_concrete-color', 3, 3, true);
-    registrarTextura(techo, 'normalMap', 'granular_concrete-normal', 3, 3);
-    registrarTextura(techo, 'roughnessMap', 'granular_concrete-roughness', 3, 3);
+    registrarTextura(techo, 'map', 'granular_concrete-color', 1, 1, true);
+    registrarTextura(techo, 'normalMap', 'granular_concrete-normal', 1, 1);
+    registrarTextura(techo, 'roughnessMap', 'granular_concrete-roughness', 1, 1);
     techo.normalScale.set(0.5, 0.5);
     techo.color.setHex(0xb7b5af);
     techo.roughness = 1;
     techo.metalness = 0;
   }
-  const fachadas = variantes.map((map, i) => {
-    const relieve = map.clone();
-    relieve.colorSpace = THREE.NoColorSpace;
+  // Fachadas PBR reales (ambientCG, CC0): hormigón/metal/glass y ladrillo.
+  // La plantilla se repite por mundo mediante UV, con mapas de color, normal,
+  // rugosidad, oclusión y metalizado; 1K por defecto y 2K en calidad alta.
+  const fachadas = FACADAS_PBR.map((def, i) => {
     const lado = new THREE.MeshPhysicalMaterial({
-      normalScale: new THREE.Vector2(0.5, 0.5),
-      map,
-      roughness: 0.76,
-      metalness: 0.18,
+      color: 0xffffff,
+      normalScale: new THREE.Vector2(def.normal, def.normal),
+      roughness: 1,
+      metalness: def.metal,
       clearcoat: 0.06,
-      clearcoatRoughness: 0.6,
+      clearcoatRoughness: i === 0 ? 0.35 : 0.55,
       emissive: 0xffffff,
-      emissiveMap: map,
-      emissiveIntensity: 0.12,
-      envMapIntensity: 1.05,
+      emissiveIntensity: def.emisivo,
+      aoMapIntensity: 0.85,
+      envMapIntensity: def.env,
     });
-    registrarTextura(lado, 'normalMap', 'granular_concrete-normal', 6, 12);
-    registrarTextura(lado, 'roughnessMap', 'granular_concrete-roughness', 6, 12);
+    registrarTextura(lado, 'map', `${def.id}-color`, 1, 1, true);
+    registrarTextura(lado, 'emissiveMap', `${def.id}-color`, 1, 1, true);
+    registrarTextura(lado, 'normalMap', `${def.id}-normal`, 1, 1);
+    registrarTextura(lado, 'roughnessMap', `${def.id}-roughness`, 1, 1);
+    registrarTextura(lado, 'aoMap', `${def.id}-ao`, 1, 1);
+    if (def.metalMapa) registrarTextura(lado, 'metalnessMap', `${def.id}-metalness`, 1, 1);
     return [lado, lado, matTechos[i], matTechos[i], lado, lado];
   });
 
@@ -476,14 +512,14 @@ export function crearCiudad({ calidad = 'media' } = {}) {
 
   // Tapas de alcantarilla y charcos.
   const matCharca = new THREE.MeshPhysicalMaterial({
-    color: 0x0c141c,
-    roughness: 0.04,
+    color: 0x1b2732,
+    roughness: 0.05,
     metalness: 0.0,
     clearcoat: 1.0,
     clearcoatRoughness: 0.06,
     transparent: true,
-    opacity: 0.66,
-    envMapIntensity: 2.1,
+    opacity: 0.4,
+    envMapIntensity: 2.2,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -509,6 +545,8 @@ export function crearCiudad({ calidad = 'media' } = {}) {
 
   // Detalles arquitectónicos agrupados para reducir las llamadas de dibujo.
   const detallesArquitectonicos = new Map();
+  // Equipos de aire acondicionado que se montan como GLB real cuando carga.
+  const acUnidades = [];
   function detalleArquitectonico(material, ancho, alto, fondo, x, y, z) {
     if (!detallesArquitectonicos.has(material)) detallesArquitectonicos.set(material, []);
     const matriz = new THREE.Matrix4().makeScale(ancho, alto, fondo);
@@ -522,10 +560,11 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     const x = (c.min[0] + c.max[0]) / 2;
     const y = (c.min[1] + c.max[1]) / 2;
     const z = (c.min[2] + c.max[2]) / 2;
-    const malla = new THREE.Mesh(
-      cajaRedondeada(ancho, alto, fondo, Math.min(0.06, Math.min(ancho, alto, fondo) * 0.04), 2),
-      fachadas[(c.variante ?? 0) % fachadas.length]
-    );
+    const variante = (c.variante ?? 0) % fachadas.length;
+    const plantilla = FACADAS_PBR[variante];
+    const geoEdificio = cajaRedondeada(ancho, alto, fondo, Math.min(0.06, Math.min(ancho, alto, fondo) * 0.04), 2);
+    escalarUVEdificio(geoEdificio, ancho, alto, fondo, plantilla.tileAncho, plantilla.tileAlto);
+    const malla = new THREE.Mesh(geoEdificio, fachadas[variante]);
     malla.position.set(x, y, z);
     malla.castShadow = true;
     malla.receiveShadow = true;
@@ -556,16 +595,12 @@ export function crearCiudad({ calidad = 'media' } = {}) {
         detalleArquitectonico(matMetal, uw * 0.86, 0.04, 0.07, ux, techoY + 1.05, uz + (l - 3) * ud * 0.115);
       }
     }
-    // Salientes de hormigón en las fachadas que dan a la calle.
+    // Repisas de forjado en las fachadas que dan a la calle (instanciadas).
     const ladoX = x >= 0 ? -1 : 1;
     const ladoZ = z >= 0 ? -1 : 1;
     for (let altura = 3.1; altura < alto - 0.6; altura += 3.1) {
-      const repisaX = caja(0.22, 0.12, fondo + 0.12, matTechos[0],
-        x + ladoX * (ancho / 2 + 0.04), c.min[1] + altura, z);
-      const repisaZ = caja(ancho + 0.12, 0.12, 0.22, matTechos[0],
-        x, c.min[1] + altura, z + ladoZ * (fondo / 2 + 0.04));
-      repisaX.castShadow = repisaZ.castShadow = false;
-      grupo.add(repisaX, repisaZ);
+      detalleArquitectonico(matTechos[0], 0.22, 0.12, fondo + 0.12, x + ladoX * (ancho / 2 + 0.04), c.min[1] + altura, z);
+      detalleArquitectonico(matTechos[0], ancho + 0.12, 0.12, 0.22, x, c.min[1] + altura, z + ladoZ * (fondo / 2 + 0.04));
     }
     // Caja de escalera en algunas azoteas (silueta reconocible).
     if (alto >= 9 && alto % 2 === 0) {
@@ -578,6 +613,48 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     const sz = z >= 0 ? -1 : 1;
     const caraX = x + sx * (ancho / 2 + 0.035);
     const caraZ = z + sz * (fondo / 2 + 0.035);
+
+    // Zócalo de hormigón, bajantes metálicas y abrazaderas en las dos caras
+    // que dan a la calle. Todo entra en los lotes instanciados existentes.
+    detalleArquitectonico(matTechos[0], 0.08, 0.62, fondo, x + sx * (ancho / 2 + 0.03), c.min[1] + 0.31, z);
+    detalleArquitectonico(matTechos[0], ancho, 0.62, 0.08, x, c.min[1] + 0.31, z + sz * (fondo / 2 + 0.03));
+    const altoBajante = Math.max(1, alto - 0.15);
+    const esquinaZ = z + sz * (fondo / 2 - 0.42);
+    const esquinaX = x + sx * (ancho / 2 - 0.42);
+    detalleArquitectonico(matMetalOscuro, 0.1, altoBajante, 0.1, caraX + sx * 0.03, c.min[1] + altoBajante / 2, esquinaZ);
+    detalleArquitectonico(matMetalOscuro, 0.1, altoBajante, 0.1, esquinaX, c.min[1] + altoBajante / 2, caraZ + sz * 0.03);
+    for (let yy = 2.6; yy < alto; yy += 4.2) {
+      detalleArquitectonico(matMetal, 0.16, 0.07, 0.16, caraX + sx * 0.03, c.min[1] + yy, esquinaZ);
+      detalleArquitectonico(matMetal, 0.16, 0.07, 0.16, esquinaX, c.min[1] + yy, caraZ + sz * 0.03);
+    }
+
+    // Unidades de aire acondicionado exteriores (GLB CC0) sobre las fachadas.
+    if (alto >= 11.5) {
+      const semilla = Math.abs(Math.round(x * 3.1 + z * 5.3 + alto * 2.7));
+      const plantas = Math.max(1, Math.floor((alto - 2.4) / 3.1));
+      const piso = 1 + (semilla % plantas);
+      const yAC = c.min[1] + piso * 3.1 + 1.02;
+      const paredX = sx > 0 ? c.max[0] : c.min[0];
+      acUnidades.push({
+        x: paredX + sx * 0.2,
+        y: yAC,
+        z: z + (semilla % 2 ? 1 : -1) * Math.min(fondo * 0.24, 2.4),
+        rot: sx > 0 ? Math.PI / 2 : -Math.PI / 2,
+        escala: 0.88,
+      });
+      if (alto >= 18.5) {
+        const piso2 = 1 + ((semilla + 2) % plantas);
+        const paredZ = sz > 0 ? c.max[2] : c.min[2];
+        acUnidades.push({
+          x: x + (semilla % 2 ? 1 : -1) * Math.min(ancho * 0.22, 2.4),
+          y: c.min[1] + piso2 * 3.1 + 1.02,
+          z: paredZ + sz * 0.2,
+          rot: sz > 0 ? 0 : Math.PI,
+          escala: 0.88,
+        });
+      }
+    }
+
     if (alto >= 6) {
       // Aristas luminosas en las dos esquinas que miran a la calle.
       const altoLuz = alto * 0.86;
@@ -823,6 +900,28 @@ export function crearCiudad({ calidad = 'media' } = {}) {
         const z = (c.min[2] + c.max[2]) / 2;
         grupo.add(caja(ancho, alto, fondo, matMetal, x, y, z));
         grupo.add(caja(ancho + 0.05, 0.05, fondo + 0.05, matLuzCalida, x, c.max[1] + 0.025, z));
+        // Barandilla de escalera de incendios: pasamanos, barrote central y
+        // postes en los cuatro bordes (instanciados con el resto de detalles).
+        const ySup = c.max[1] + 0.06;
+        const altoBarandilla = 0.95;
+        const grosor = 0.055;
+        const postesZ = Math.max(2, Math.round(fondo / 1.5));
+        const postesX = Math.max(2, Math.round(ancho / 1.1));
+        for (const lado of [-1, 1]) {
+          const bx = x + lado * (ancho / 2 - 0.04);
+          detalleArquitectonico(matMetalOscuro, grosor, grosor, fondo, bx, ySup + altoBarandilla, z);
+          detalleArquitectonico(matMetalOscuro, grosor * 0.7, grosor * 0.7, fondo, bx, ySup + altoBarandilla * 0.54, z);
+          for (let k = 0; k <= postesZ; k++) {
+            const pz = z - fondo / 2 + 0.08 + ((fondo - 0.16) * k) / postesZ;
+            detalleArquitectonico(matMetalOscuro, grosor, altoBarandilla, grosor, bx, ySup + altoBarandilla / 2, pz);
+          }
+          const bz = z + lado * (fondo / 2 - 0.04);
+          detalleArquitectonico(matMetalOscuro, ancho, grosor, grosor, x, ySup + altoBarandilla, bz);
+          for (let k = 0; k <= postesX; k++) {
+            const px = x - ancho / 2 + 0.08 + ((ancho - 0.16) * k) / postesX;
+            detalleArquitectonico(matMetalOscuro, grosor, altoBarandilla, grosor, px, ySup + altoBarandilla / 2, bz);
+          }
+        }
         break;
       }
       default:
@@ -931,15 +1030,20 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     [-41.0, 12.15], [39.0, -12.15],
   ];
   const hidrantes = [[-10.8, -10.8], [10.8, 10.8], [12.1, -43.0], [-12.1, 44.0]];
+  const gruposPapeleras = [];
   for (const [x, z] of papeleras) {
+    const g = new THREE.Group();
+    g.position.set(x, 0.055, z);
     const papelera = new THREE.Mesh(geoPapelera, matMetalOscuro);
-    papelera.position.set(x, 0.055 + 0.41, z);
+    papelera.position.y = 0.41;
     papelera.castShadow = true;
     papelera.receiveShadow = true;
-    grupo.add(papelera);
+    g.add(papelera);
     const aro = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.06, 16), matMetal);
-    aro.position.set(x, 0.055 + 0.85, z);
-    grupo.add(aro);
+    aro.position.y = 0.85;
+    g.add(aro);
+    grupo.add(g);
+    gruposPapeleras.push(g);
     manchasCiudad.push({ x, z, ancho: 1.1, fondo: 1.1, y: 0.062 });
   }
   for (const [x, z] of hidrantes) {
@@ -966,6 +1070,7 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     { x: -12.15, z: 42.6, giro: 0 },
     { x: 12.15, z: 39.5, giro: 0 },
   ];
+  const gruposBancos = [];
   for (const banco of bancos) {
     const b = new THREE.Group();
     for (let i = 0; i < 3; i++) {
@@ -991,8 +1096,48 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     b.position.set(banco.x, 0.055, banco.z);
     b.rotation.y = banco.giro;
     grupo.add(b);
+    gruposBancos.push(b);
     manchasCiudad.push({ x: banco.x, z: banco.z, ancho: 2.4, fondo: 1.5, y: 0.062 });
   }
+
+  // --- Props GLB reales (Poly Haven, CC0) --------------------------------
+  // Bancos, papeleras y equipos de aire acondicionado sustituyen a los modelos
+  // procedurales en cuanto cargan; si el GLB falla, se queda el fallback.
+  const grupoACGLB = new THREE.Group();
+  grupo.add(grupoACGLB);
+  cargarPropGLB('banco', 'painted_wooden_bench_1k.gltf').then((proto) => {
+    if (!proto) return;
+    for (const b of gruposBancos) {
+      for (const hijo of [...b.children]) b.remove(hijo);
+      const clon = clonarProp(proto);
+      clon.rotation.y = b.position.x < 0 ? -Math.PI / 2 : Math.PI / 2;
+      clon.scale.setScalar(1.28);
+      b.add(clon);
+    }
+  });
+  cargarPropGLB('papelera', 'metal_trash_can_1k.gltf', { quitar: [/rust/i] }).then((proto) => {
+    if (!proto) return;
+    let i = 0;
+    for (const g of gruposPapeleras) {
+      for (const hijo of [...g.children]) g.remove(hijo);
+      const clon = clonarProp(proto);
+      clon.rotation.y = (i++ * 1.7) % (Math.PI * 2);
+      clon.scale.setScalar(0.92);
+      g.add(clon);
+    }
+  });
+  cargarPropGLB('aire', 'exterior_aircon_unit_1k.gltf', { quitar: [/rusted/i] }).then((proto) => {
+    if (!proto) return;
+    for (const ac of acUnidades) {
+      const clon = clonarProp(proto);
+      clon.position.set(ac.x, ac.y, ac.z);
+      clon.rotation.y = ac.rot;
+      clon.scale.setScalar(ac.escala);
+      grupoACGLB.add(clon);
+    }
+    grupoACGLB.visible = presetActual.vegetacionCompleta;
+  });
+  grupoACGLB.visible = presetActual.vegetacionCompleta;
 
   // Manchas de oclusión bajo plaza, coches, contenedores, props y fachadas.
   manchasCiudad.push({ x: 0, z: 0, ancho: 15.5, fondo: 15.5, y: 0.012 });
@@ -1329,6 +1474,7 @@ export function crearCiudad({ calidad = 'media' } = {}) {
       }
     }
     vegetacion.aplicarCalidad(presetActual);
+    grupoACGLB.visible = presetActual.vegetacionCompleta;
     aplicarResolucionTexturas(presetActual.texturas);
     return presetActual.id;
   }
