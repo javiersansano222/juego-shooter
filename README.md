@@ -175,6 +175,27 @@ disponibles, se usan los entornos HDR procedurales como respaldo.
   vsync; sin límite de fotogramas, ~140–170 fps en arena y ~125–140 fps en el Distrito 09, con ~1.300–1.430
   llamadas y ~430–600 k triángulos. `npm run pruebas`, `npm run build` y las 85 comprobaciones de humo pasan.
 
+### Fase 3 realista: árboles con hojas alfa y sombras recortadas
+
+- **Descarte de árboles GLB masivos:** los modelos de árbol de Poly Haven (CC0) consultados pesan entre 44 y
+  204 MB y tienen de 1,7 a 4,6 millones de triángulos cada uno; clonarlos 19 veces haría inviable el objetivo de
+  60 fps en equipos modestos. Se optó por la alternativa de tarjetas con atlas de hojas alfa, mucho más ligera.
+- **Atlas de hojas alfa:** `src/render/vegetacion.js` dibuja un atlas procedural de 1024×1024 con cuatro
+  variantes de ramilla (hojas ovadas con degradado, sombreado, nervios, pecas y borde recortado), con sangrado de
+  color en los píxeles transparentes y mapa de normales derivado de la luminancia. Material
+  `MeshPhysicalMaterial` con `alphaTest: 0.38`, `transparent: false`, `side: DoubleSide`, sheen y viento en el
+  shader de vértices ponderado por altura.
+- **Copa y troncos:** cada árbol tiene tronco en dos tramos con corteza PBR, cuatro ramas principales con
+  ramillas secundarias y 11–14 racimos de tres tarjetas cruzadas más remates superior e inferior; los arbustos de
+  la maceta también son tarjetas de hoja. Se conservan macetas de hormigón, tierra, hierba ornamental y flores.
+- **Sombras con forma de hoja:** las tarjetas usan un `MeshDepthMaterial` propio con `RGBADepthPacking`, el mapa
+  del atlas y el mismo `alphaTest`, de modo que las sombras proyectadas recortan las hojas en vez de ser
+  rectángulos. En calidad baja se desactiva la sombra de las copas y se ocultan hierba y flores.
+- **Rendimiento:** las hojas se reparten en cuatro lotes instanciados (uno por variante del atlas) y sustituyen a
+  los antiguos bloques icosaédricos; en el Distrito 09 los triángulos bajan de ~600 k a ~511 k en media/alta
+  (~375 k en baja). A 1920×1080 en RX 6600 se mantienen los 75 fps con vsync; sin límite, ~117–174 fps en arena y
+  ~116–149 fps en el Distrito 09, con ~1.300–1.430 llamadas.
+
 ### Actualización realista: luz, materiales, vegetación y cámara
 
 - **Iluminación y sombras:** sol clave cálido y rasante (atardecer en la estación, tarde en el Distrito 09),
@@ -188,7 +209,8 @@ disponibles, se usan los entornos HDR procedurales como respaldo.
   color del atardecer. Nueva corteza procedural (`cortezaPBR`) y texturas de hormigón para macetas.
 - **Modelos 3D:** más segmentos por defecto en cilindros, esferas, cápsulas y toros (`geometria.js`); coches
   reconstruidos con carrocería redondeada, cabina, parabrisas/luneta inclinados, ventanillas, retrovisores,
-  ruedas con llanta, parachoques, faros y pilotos; follaje orgánico (icosaedro fusionado y deformado).
+  ruedas con llanta, parachoques, faros y pilotos; el follaje de esferas deformadas de esta iteración se
+  sustituye en la fase 3 por tarjetas de hojas con atlas alfa.
 - **Reflejos y oclusión:** entornos PMREM alineados con el sol y el cielo (atardecer y tarde), intensidad de
   entorno ajustada por escenario, clearcoat/roughness en metal, coche y agua, y oclusión de contacto instanciada
   (`src/render/ao.js`) bajo fachadas, coches, contenedores, props, bancos y macetas; los operativos ya tenían su
