@@ -35,7 +35,7 @@ Arranque → portada animada IRON VEIL (pantalla de título) → menú principal
                                                                → volver al vestíbulo (revancha)
 ```
 
-- **Portada IRON VEIL:** pantalla de título animada con logotipo metálico, subtítulo «Archivos de la ciudad», luz y marco animados y botón **CONTINUAR**. Se cierra con clic, **Enter**, **Espacio** o **Escape**, o automáticamente a los 5,2 s (1,8 s con `prefers-reduced-motion`), y da paso al menú.
+- **Portada IRON VEIL:** pantalla de título animada con logotipo metálico, subtítulo «Archivos de la ciudad», luz y marco animados y botón **CONTINUAR**. Se cierra con clic, **Enter**, **Espacio** o **Escape**, o automáticamente a los 5,2 s de que el juego dibuje su primer fotograma (1,8 s con `prefers-reduced-motion`), de modo que un arranque lento nunca se coma la portada. Da paso al menú.
 - **Crear sala** genera un código de 4 letras (sin I ni O, para leerlo en voz alta).
 - **Unirse** pide ese código. Si nadie contesta en 2,2 s, avisa de que la sala no existe.
 - El vestíbulo muestra el código, la lista de jugadores y quién es el **anfitrión** (el más antiguo).
@@ -105,10 +105,14 @@ aparecen el rótulo, el objetivo, el rival y la transmisión de VEIL, NEXO o TRU
 objetivo y deja el diálogo para la entrada, así no se cuenta dos veces. Al acabar (o al saltarla) empieza la
 cuenta atrás 3-2-1 y se cede el control.
 
-Los avatares son **personas con implantes tecnológicos**: rostro, pelo, ropa táctica y chaleco con placas,
-puerto pectoral iluminado, mochila de batería, un brazo y una pierna cibernéticos, óptica en un ojo y puertos en
-la nuca, además de anillo en los pies, fusil y placa de nombre. El jugador lleva en primera persona el arma de su
-clase: las primarias **Fusil VK-7**, **Titán-12** y **Avispa-9**, y las secundarias **P-9 Cóndor**,
+Los avatares son **operativos blindados con esqueleto real**: un soldado sci-fi GLB (CC0 de Grab3D, ~43 k
+triángulos, 24 huesos y texturas PBR 1K WebP) con clips de caminar y correr, y poses procedurales superpuestas
+para reposo, apuntado, gestos y muerte. El blindaje se tiñe con el camuflaje equipado (mezcla en sRGB con el
+color secundario) y cada clase añade equipo propio sobre el torso o los brazos: pauldrones y placa pectoral en
+Pesada, mochila con antena y brazalete en Explorador y cargador pectoral en Asalto. Se conservan anillo en los
+pies, luz pectoral, placa de nombre y fusil anclado al torso. Si el GLB no carga, queda como respaldo el
+operativo procedural con implantes descrito en las fases anteriores. El jugador lleva en primera persona el
+arma de su clase: las primarias **Fusil VK-7**, **Titán-12** y **Avispa-9**, y las secundarias **P-9 Cóndor**,
 **Colmillo .50** y **Halcón-2**, cada una con modelo procedural propio (`src/render/armasModelos.js`), materiales
 PBR, acento del camuflaje y boca, eyección, cargador, cerrojo y mira propios. Las manos enguantadas y el implante
 de muñeca se modelan en `src/render/manos.js`. Todas tienen retroceso, balanceo, fogonazo, humo, casquillos
@@ -197,6 +201,37 @@ disponibles, se usan los entornos HDR procedurales como respaldo.
   arena** y **~187–200 fps en el Distrito 09**, ~375–511 k triángulos. `npm run pruebas`, `npm run build` y las
   85 comprobaciones de humo en verde; recarga y cambio de las seis armas verificados con los GLB activos.
 
+### Fase 5 realista: operativos riggeados GLB, animaciones y clases
+
+- **Modelo:** `public/modelos/personaje/operativo.glb` (3,0 MB), derivado del *Sci-Fi Soldier* riggeado de
+  Grab3D (CC0, https://grab3d.com/models/characters/sci-fi-soldier) y optimizado con glTF-Transform: 42.992
+  triángulos, 24 huesos Mixamo y un material PBR con mapas de color, normal y metalizado/rugosidad de 1K en WebP
+  embebido. Se descartaron las alternativas de Quaternius (hombre base y robot demasiado low-poly) por no encajar
+  con el tono realista.
+- **Carga, clonado y respaldo:** `src/render/personaje.js` cachea el prototipo con `GLTFLoader`, clona cada
+  personaje con `SkeletonUtils.clone` y clona su material para teñirlo. El operativo procedural con implantes
+  actúa de respaldo inmediato hasta que el GLB termina de cargar (o si falla). Al reconstruir por cambio de
+  clase/camuflaje, `liberarPersonaje` libera solo los materiales clonados y respeta las geometrías y mapas
+  compartidos con el prototipo.
+- **Animaciones y arma:** `walk` y `run` se reproducen con `AnimationMixer`, con `timeScale` proporcional a la
+  velocidad. El reposo con fusil, el apuntado, los gestos (saludar, celebrar, provocar, bailar) y la muerte se
+  resuelven con poses sobre huesos en ejes del modelo (X derecha, Y arriba, Z frente), independientes de los ejes
+  locales Mixamo. El fusil se ancla al hueso del torso con `attach` para seguir el balanceo de la marcha, y se
+  oculta al gesticular o caer.
+- **Camuflajes y clases:** el camuflaje tiñe el blindaje con mezcla en sRGB (los tonos oscuros como Sombra se
+  mantienen oscuros) y las tres clases añaden equipo rígido sobre huesos: Pesada (pauldrones, placa pectoral y
+  mochila), Explorador (mochila con antena y brazalete) y Asalto (cargador pectoral y cinta). Se conservan el
+  anillo, la luz de acento, la sombra de contacto y la placa de nombre; los cambios de aspecto del menú y de la
+  red reconstruyen el personaje en caliente.
+- **Rendimiento:** ~43 k triángulos y un material por operativo. Medido a 1920×1080 con los tres bots de la
+  misión 4 y el avatar de vitrina: ~297 fps sin límite de fotogramas en media/alta y ~340 fps en baja en el
+  equipo de pruebas, muy por encima del objetivo de 60 fps, sin errores de consola. Los operativos usan texturas
+  1K (WebP embebido) en los tres presets; el 2K sigue reservado a escenarios y armas.
+- **Pruebas:** `npm run pruebas`, `npm run build`, `npm run humo` (85 comprobaciones) y revisión visual de
+  vitrina, clases, camuflajes, gestos en tercera persona y muerte. El montaje del GLB se aplaza hasta que la
+  portada se cierra (`src/ui/pantallaTitulo.js` espera a `window.__listo` para su cierre automático), así el
+  operativo procedural cubre el arranque y la primera compilación de shaders no compite con la carga del modelo.
+
 ### Fase 3 realista: árboles con hojas alfa y sombras recortadas
 
 - **Descarte de árboles GLB masivos:** los modelos de árbol de Poly Haven (CC0) consultados pesan entre 44 y
@@ -249,10 +284,10 @@ disponibles, se usan los entornos HDR procedurales como respaldo.
   triángulos por fotograma. La lógica determinista no cambia y todas las pruebas de lógica y las 85
   comprobaciones de humo pasan.
 
-**Recursos recomendados para el siguiente salto realista:** operativos con esqueleto y skin weights + mapas
-albedo/normal/roughness (Mixamo/Quaternius/Sketchfab CC0); atlas de hojas con alfa (Poly Haven trees /
-ambientCG) para árboles más densos; fachadas y props urbanos PBR (ambientCG/Poly Haven); HDRI 4K opcional y
-texturas en KTX2/WebP si se sube aún más la resolución. Las armas ya cuentan con GLB optimizados y PBR 1K/2K.
+**Recursos recomendados para el siguiente salto realista:** los operativos ya cuentan con GLB riggeado, skin
+weights y PBR 1K (fase 5), y las armas con GLB y PBR 1K/2K (fase 4); siguientes pasos posibles: 2K opcional para
+operativos, atlas de hojas con alfa (Poly Haven trees / ambientCG) para árboles más densos, fachadas y props
+urbanos PBR (ambientCG/Poly Haven); HDRI 4K opcional y texturas en KTX2/WebP si se sube aún más la resolución.
 
 ### Cielo siempre luminoso (corrección definitiva)
 

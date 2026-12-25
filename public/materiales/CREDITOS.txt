@@ -29,3 +29,7 @@ en materiales/2k/.
 
 Armas GLB de IRON VEIL (generadas por tools/exportar-armas.mjs a partir de
 los modelos procedurales del proyecto) en public/modelos/armas/.
+
+Personaje GLB de Grab3D (CC0) — https://grab3d.com/models/characters/sci-fi-soldier
+- public/modelos/personaje/operativo.glb: derivado de sci-fi-soldier-rigged.glb
+  (simplificado a ~43k triángulos, texturas 1K WebP embebidas, clips walk/run).

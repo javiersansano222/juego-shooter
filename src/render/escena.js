@@ -21,6 +21,13 @@ import { presetCalidad } from './calidad.js';
 function liberarPersonaje(wrapper) {
   for (const hijo of [...wrapper.children]) {
     hijo.traverse((obj) => {
+      // Los meshes del operativo GLB comparten geometría y mapas con el
+      // prototipo; solo se liberan los materiales clonados por personaje.
+      if (obj.userData?.compartido) {
+        const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+        for (const m of mats) if (m.dispose) m.dispose();
+        return;
+      }
       if (obj.geometry?.dispose) obj.geometry.dispose();
       const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
       for (const m of mats) {
@@ -28,6 +35,7 @@ function liberarPersonaje(wrapper) {
         if (m.dispose) m.dispose();
       }
     });
+    if (hijo.userData) hijo.userData.cancelado = true;
     wrapper.remove(hijo);
   }
   wrapper.userData = {};
@@ -37,7 +45,9 @@ function rellenarPersonaje(wrapper, escala, opciones) {
   liberarPersonaje(wrapper);
   const interno = crearPersonaje({ ...opciones, escala });
   wrapper.add(interno);
-  wrapper.userData = { ...interno.userData };
+  // Misma referencia: el montaje asíncrono del GLB actualiza el userData que
+  // usa animarPersonaje(wrapper) sin copias desactualizadas.
+  wrapper.userData = interno.userData;
   return interno;
 }
 

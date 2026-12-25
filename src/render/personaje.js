@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as clonarEsqueleto } from 'three/addons/utils/SkeletonUtils.js';
 import { texturaEtiqueta } from './texturas.js';
 import { cajaRedondeada, cilindroSuave, esferaSuave, capsulaSuave, toroSuave } from './geometria.js';
 import { tejidoPBR } from './pbr.js';
@@ -393,6 +395,413 @@ function crearFusil(mat) {
   esfera(0.016, mat.luz, fusil, 0.052, 0.02, 0.396, 1, 1, 0.45);
 
   return fusil;
+}
+
+// --- Operativo GLB con esqueleto y animaciones (CC0, Grab3D) ----------------
+// Soldado blindado optimizado (~43 k triángulos, texturas 1K WebP) con clips
+// `walk` y `run`. El apuntado, reposo, gestos y muerte se superponen sobre los
+// huesos para conservar el contrato de animación del juego.
+
+const operativoGLB = {
+  promesa: null,
+  prototipo: null,
+  fallido: false,
+  pendientes: [],
+  temporizador: null,
+};
+const _eulerHueso = new THREE.Euler(0, 0, 0, 'XYZ');
+const _quatHueso = new THREE.Quaternion();
+const _quatDelta = new THREE.Quaternion();
+
+// El montaje del GLB se aplaza hasta que el primer fotograma está listo y la
+// portada se ha cerrado: así el operativo procedural cubre el arranque sin
+// añadir compilación de shaders ni carga de texturas a la primera pantalla.
+function programarMontajeOperativo() {
+  if (operativoGLB.temporizador != null) return;
+  operativoGLB.temporizador = setTimeout(() => {
+    operativoGLB.temporizador = null;
+    if (operativoGLB.fallido || !operativoGLB.pendientes.length) return;
+    const portada =
+      typeof document !== 'undefined' ? document.getElementById('portada-iron-veil') : null;
+    if (!operativoGLB.prototipo || portada || (typeof window !== 'undefined' && !window.__listo)) {
+      programarMontajeOperativo();
+      return;
+    }
+    const cola = operativoGLB.pendientes.splice(0);
+    for (const montar of cola) montar(operativoGLB.prototipo);
+  }, 100);
+}
+
+function cargarOperativoGLB() {
+  if (operativoGLB.promesa) return operativoGLB.promesa;
+  operativoGLB.promesa = new GLTFLoader()
+    .loadAsync(import.meta.env.BASE_URL + 'modelos/personaje/operativo.glb')
+    .then((gltf) => {
+      operativoGLB.prototipo = { escena: gltf.scene, clips: gltf.animations };
+      programarMontajeOperativo();
+      return operativoGLB.prototipo;
+    })
+    .catch((error) => {
+      operativoGLB.fallido = true;
+      operativoGLB.pendientes.length = 0;
+      console.warn('No se pudo cargar el operativo GLB; se mantiene el modelo procedural.', error);
+      return null;
+    });
+  return operativoGLB.promesa;
+}
+
+function crearFusilOperativo(mat) {
+  const fusil = new THREE.Group();
+  caja(0.075, 0.12, 0.28, mat.armaPolimero, fusil, 0, -0.01, -0.3);
+  caja(0.085, 0.145, 0.04, mat.goma, fusil, 0, -0.015, -0.45);
+  caja(0.1, 0.125, 0.46, mat.armaMetal, fusil, 0, 0.01, 0.04);
+  caja(0.088, 0.09, 0.36, mat.armaPolimero, fusil, 0, 0.015, 0.36);
+  const canon = cilindro(0.022, 0.022, 0.42, 10, mat.armaMetal, fusil, 0, 0.025, 0.7);
+  canon.rotation.x = Math.PI / 2;
+  caja(0.05, 0.19, 0.09, mat.armaPolimero, fusil, 0, -0.135, 0.06);
+  caja(0.034, 0.045, 0.16, mat.armaMetal, fusil, 0, 0.115, 0.05);
+  caja(0.02, 0.026, 0.06, mat.acento, fusil, 0.062, 0.05, 0.16);
+  esfera(0.018, mat.luz, fusil, 0.058, 0.06, 0.53);
+  return fusil;
+}
+
+// `ponerHueso` recibe ángulos en los ejes del modelo (X derecha, Y arriba,
+// Z frente), no en los ejes locales Mixamo; así las poses son legibles y
+// estables aunque cambie la orientación de reposo de cada hueso.
+function ponerHueso(glb, nombre, x, y, z) {
+  const hueso = glb.huesos[nombre];
+  if (!hueso) return;
+  const base = glb.rest.get(hueso);
+  const mundo = glb.restMundo.get(hueso);
+  if (!base || !mundo) return;
+  _eulerHueso.set(x, y, z, 'XYZ');
+  _quatHueso.setFromEuler(_eulerHueso);
+  // delta local = restMundo⁻¹ · deltaModelo · restMundo
+  _quatDelta.copy(mundo).invert().multiply(_quatHueso).multiply(mundo);
+  hueso.quaternion.copy(base).multiply(_quatDelta);
+}
+
+function restaurarHuesos(glb) {
+  for (const [hueso, base] of glb.rest) hueso.quaternion.copy(base);
+}
+
+function crearEquipoClase(clase, mat) {
+  const eq = new THREE.Group();
+  const cajaE = (w, h, d, m, p, x, y, z) => {
+    const piezaMesh = caja(w, h, d, m, p, x, y, z);
+    piezaMesh.receiveShadow = true;
+    return piezaMesh;
+  };
+  if (clase === 'pesada') {
+    cajaE(0.3, 0.2, 0.06, mat.chaleco, eq, 0, 1.31, 0.145);
+    cajaE(0.18, 0.028, 0.02, mat.acento, eq, 0, 1.365, 0.178);
+    cajaE(0.3, 0.28, 0.12, mat.chaleco, eq, 0, 1.34, -0.19);
+    const izq = new THREE.Group();
+    const der = new THREE.Group();
+    cajaE(0.2, 0.1, 0.22, mat.chaleco, izq, 0.23, 1.49, 0);
+    cajaE(0.17, 0.03, 0.13, mat.acento, izq, 0.235, 1.548, 0);
+    cajaE(0.2, 0.1, 0.22, mat.chaleco, der, -0.23, 1.49, 0);
+    cajaE(0.17, 0.03, 0.13, mat.acento, der, -0.235, 1.548, 0);
+    eq.userData.brazos = [
+      [izq, 'LeftArm'],
+      [der, 'RightArm'],
+    ];
+  } else if (clase === 'explorador') {
+    cajaE(0.24, 0.26, 0.11, mat.chaleco, eq, 0, 1.36, -0.17);
+    cajaE(0.17, 0.03, 0.02, mat.acento, eq, 0, 1.43, -0.232);
+    cajaE(0.014, 0.32, 0.014, mat.metal, eq, 0.1, 1.62, -0.19);
+    cajaE(0.03, 0.03, 0.03, mat.acento, eq, 0.1, 1.79, -0.19);
+    const brazalete = new THREE.Group();
+    cajaE(0.085, 0.04, 0.085, mat.chaleco, brazalete, 0.265, 1.325, -0.045);
+    cajaE(0.03, 0.1, 0.05, mat.acento, brazalete, 0.3, 1.33, -0.045);
+    eq.userData.brazos = [[brazalete, 'LeftForeArm']];
+  } else {
+    cajaE(0.22, 0.13, 0.07, mat.chaleco, eq, -0.1, 1.24, 0.16);
+    cajaE(0.07, 0.055, 0.075, mat.acento, eq, -0.11, 1.25, 0.165);
+    cajaE(0.14, 0.025, 0.035, mat.acento, eq, 0.13, 1.35, 0.16);
+  }
+  return eq;
+}
+
+function montarOperadorGLB(grupo, proto, opciones) {
+  const u = grupo.userData;
+  if (!u || u.cancelado || !proto) return;
+  const mat = u._mat;
+  const modelo = clonarEsqueleto(proto.escena);
+  modelo.name = 'operativo_glb';
+
+  // El tinte se mezcla en sRGB (no en lineal): así los camuflajes oscuros
+  // siguen siendo oscuros y los colores no se lavan hacia el blanco.
+  const tinte = new THREE.Color(opciones.color ?? 0x2ec4d6).getRGB({}, THREE.SRGBColorSpace);
+  if (opciones.patron && opciones.patron !== 'liso' && opciones.secundario != null) {
+    const sec = new THREE.Color(opciones.secundario).getRGB({}, THREE.SRGBColorSpace);
+    tinte.r += (sec.r - tinte.r) * 0.3;
+    tinte.g += (sec.g - tinte.g) * 0.3;
+    tinte.b += (sec.b - tinte.b) * 0.3;
+  }
+  tinte.r += (1 - tinte.r) * 0.12;
+  tinte.g += (1 - tinte.g) * 0.12;
+  tinte.b += (1 - tinte.b) * 0.12;
+  const colorTinte = new THREE.Color().setRGB(tinte.r, tinte.g, tinte.b, THREE.SRGBColorSpace);
+
+  modelo.traverse((obj) => {
+    if (!obj.isMesh) return;
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+    obj.frustumCulled = false;
+    // Las geometrías/mapas son compartidos entre clones: liberarPersonaje no
+    // debe destruirlos.
+    obj.userData.compartido = true;
+    const base = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+    if (!base) return;
+    const material = base.clone();
+    material.color.copy(colorTinte);
+    material.envMapIntensity = 1.05;
+    material.needsUpdate = true;
+    obj.material = material;
+  });
+  grupo.add(modelo);
+  grupo.updateMatrixWorld(true);
+
+  const huesos = {};
+  const rest = new Map();
+  const restMundo = new Map();
+  modelo.traverse((obj) => {
+    if (!obj.isBone) return;
+    rest.set(obj, obj.quaternion.clone());
+    const q = obj.getWorldQuaternion(new THREE.Quaternion());
+    restMundo.set(obj, q);
+    huesos[obj.name] = obj;
+  });
+  // La pose de reposo ya es correcta: no se llama a Skeleton.pose() porque en
+  // este rig los huesos cuelgan de un Armature con escala 0.01 y pose()
+  // hornearía esa escala en los huesos. Para colgar accesorios (fusil, luz,
+  // equipo) se usa attach() con las matrices del modelo ya actualizadas.
+
+  const torso = huesos.Spine02 || huesos.Spine01 || huesos.Spine;
+  const anclar = (objeto, hueso) => {
+    modelo.add(objeto);
+    if (hueso) {
+      modelo.updateMatrixWorld(true);
+      hueso.attach(objeto);
+    }
+  };
+
+  let fusil = null;
+  if (opciones.arma !== false) {
+    fusil = crearFusilOperativo(mat);
+    fusil.position.set(0.1, 1.29, 0.31);
+    fusil.rotation.set(-0.02, 0.04, -0.05);
+    anclar(fusil, torso);
+  }
+  const luzPecho = new THREE.Mesh(
+    new THREE.SphereGeometry(0.017, 10, 8),
+    new THREE.MeshBasicMaterial({ color: opciones.acento ?? 0xffd166, toneMapped: false })
+  );
+  luzPecho.position.set(0.12, 1.42, 0.2);
+  anclar(luzPecho, torso);
+
+  // Equipo distintivo de clase sobre el traje blindado (mismo lenguaje visual
+  // que el respaldo procedural, ahora rígido sobre los huesos).
+  const equipo = crearEquipoClase(u.clase, mat);
+  if (equipo) {
+    anclar(equipo, torso);
+    if (equipo.userData.brazos) {
+      for (const [objeto, nombreHueso] of equipo.userData.brazos) {
+        anclar(objeto, huesos[nombreHueso]);
+      }
+    }
+  }
+
+  const mixer = new THREE.AnimationMixer(modelo);
+  const acciones = {};
+  for (const clip of proto.clips || []) {
+    const accion = mixer.clipAction(clip);
+    accion.setLoop(THREE.LoopRepeat, Infinity);
+    acciones[clip.name] = accion;
+  }
+
+  u.cuerpo.visible = false;
+  u.fusil = fusil;
+  u.glb = {
+    modelo,
+    mixer,
+    acciones,
+    rest,
+    restMundo,
+    huesos,
+    activa: null,
+    muerto: false,
+    fusil,
+    luzPecho,
+  };
+}
+
+const POSE_ARMA = [
+  ['LeftArm', -0.25, -0.6, -0.15],
+  ['RightArm', -0.25, 0.45, 0.45],
+  ['LeftForeArm', -0.9, -0.7, 0],
+  ['RightForeArm', -0.7, 1.6, 0],
+  ['LeftHand', 0.2, 0, 0.2],
+  ['RightHand', 0.2, 0, -0.1],
+];
+
+function aplicarPoseArma(glb, t, movimiento = 0) {
+  const resp = Math.sin(t * 1.6) * 0.012;
+  const paso = movimiento ? Math.sin(t * 9) : 0;
+  ponerHueso(glb, POSE_ARMA[0][0], POSE_ARMA[0][1] + resp, POSE_ARMA[0][2], POSE_ARMA[0][3] - resp * 0.5);
+  ponerHueso(glb, POSE_ARMA[1][0], POSE_ARMA[1][1] + resp, POSE_ARMA[1][2], POSE_ARMA[1][3] + resp * 0.5);
+  ponerHueso(glb, POSE_ARMA[2][0], POSE_ARMA[2][1] - resp + paso * 0.04, POSE_ARMA[2][2], POSE_ARMA[2][3] + paso * 0.03);
+  ponerHueso(glb, POSE_ARMA[3][0], POSE_ARMA[3][1] - resp + paso * 0.04, POSE_ARMA[3][2], POSE_ARMA[3][3] - paso * 0.03);
+  ponerHueso(glb, POSE_ARMA[4][0], POSE_ARMA[4][1], POSE_ARMA[4][2], POSE_ARMA[4][3]);
+  ponerHueso(glb, POSE_ARMA[5][0], POSE_ARMA[5][1], POSE_ARMA[5][2], POSE_ARMA[5][3]);
+}
+
+function animarOperativoGLB(u, dt, velocidad, gesto) {
+  const glb = u.glb;
+  u.t += dt;
+  const t = u.t;
+  if (glb.muerto) {
+    glb.muerto = false;
+    glb.modelo.position.y = 0;
+    if (glb.fusil) glb.fusil.visible = true;
+  }
+  const tieneArma = !!u.tieneArma;
+
+  if (gesto) {
+    if (glb.activa) {
+      glb.acciones[glb.activa]?.stop();
+      glb.activa = null;
+    }
+    restaurarHuesos(glb);
+    if (glb.fusil) glb.fusil.visible = false;
+    glb.modelo.position.y = 0;
+    if (gesto === 'saludar') {
+      // Brazo derecho en alto, saludo con antebrazo; el izquierdo relajado.
+      ponerHueso(glb, 'RightArm', -0.1, 0.25, -2.0);
+      ponerHueso(glb, 'RightForeArm', -0.2, 0, -1.2 + Math.sin(t * 9) * 0.32);
+      ponerHueso(glb, 'RightHand', 0, 0, Math.sin(t * 9 + 0.6) * 0.2);
+      ponerHueso(glb, 'LeftArm', -0.05, 0.05, -0.28);
+      ponerHueso(glb, 'LeftForeArm', -0.12, 0, 0.05);
+      ponerHueso(glb, 'Spine01', 0, 0, Math.sin(t * 5) * 0.03);
+      ponerHueso(glb, 'Head', -0.05, -0.08, 0.04);
+    } else if (gesto === 'celebrar') {
+      // Ambos brazos en victoria, puños al ritmo.
+      const ritmo = Math.sin(t * 9);
+      ponerHueso(glb, 'LeftArm', -0.2, -0.2, 1.55 + ritmo * 0.16);
+      ponerHueso(glb, 'RightArm', -0.2, 0.2, -1.55 - ritmo * 0.16);
+      ponerHueso(glb, 'LeftForeArm', 0, -0.2, 0.85 + ritmo * 0.22);
+      ponerHueso(glb, 'RightForeArm', 0, 0.2, -0.85 - ritmo * 0.22);
+      ponerHueso(glb, 'Spine01', -0.08, Math.sin(t * 4.5) * 0.1, 0);
+      ponerHueso(glb, 'Head', -0.12 + Math.sin(t * 4.5) * 0.04, 0, 0);
+      glb.modelo.position.y = Math.abs(Math.sin(t * 7.5)) * 0.07;
+    } else if (gesto === 'provocar') {
+      // Seña con la mano derecha a la altura del pecho, palma arriba.
+      ponerHueso(glb, 'RightArm', -1.05, 0.15, 0.2);
+      ponerHueso(glb, 'RightForeArm', -0.3, 0.85 + Math.sin(t * 8) * 0.3, 0);
+      ponerHueso(glb, 'RightHand', 0, 0, 0.2 + Math.sin(t * 8 + 1) * 0.25);
+      ponerHueso(glb, 'LeftArm', -0.05, 0.05, -0.28);
+      ponerHueso(glb, 'LeftForeArm', -0.15, 0, 0.05);
+      ponerHueso(glb, 'Spine01', 0.08, 0, 0);
+      ponerHueso(glb, 'Head', 0.04, Math.sin(t * 3) * 0.1, 0);
+    } else if (gesto === 'bailar') {
+      const ritmo = Math.sin(t * 8);
+      const ritmo2 = Math.cos(t * 8);
+      ponerHueso(glb, 'Hips', 0, ritmo * 0.16, Math.sin(t * 8) * 0.09);
+      ponerHueso(glb, 'Spine01', 0.03, -ritmo * 0.14, -ritmo * 0.1);
+      ponerHueso(glb, 'Head', 0, ritmo2 * 0.18, ritmo * 0.06);
+      ponerHueso(glb, 'LeftArm', -0.4, -0.2, 1.0 + ritmo2 * 0.3);
+      ponerHueso(glb, 'RightArm', -0.4, 0.2, -1.0 - ritmo * 0.3);
+      ponerHueso(glb, 'LeftForeArm', -0.6, -0.4, 0.55 + ritmo * 0.25);
+      ponerHueso(glb, 'RightForeArm', -0.6, 0.4, -0.55 - ritmo2 * 0.25);
+      ponerHueso(glb, 'LeftUpLeg', Math.max(0, ritmo) * 0.22, 0, 0);
+      ponerHueso(glb, 'RightUpLeg', Math.max(0, -ritmo) * 0.22, 0, 0);
+      glb.modelo.position.y = Math.abs(Math.sin(t * 8)) * 0.055;
+    }
+  } else {
+    if (glb.fusil) glb.fusil.visible = tieneArma;
+    glb.modelo.position.y = 0;
+    const moviendo = velocidad > 0.25;
+    if (!moviendo) {
+      if (glb.activa) {
+        glb.acciones[glb.activa]?.stop();
+        glb.activa = null;
+      }
+      restaurarHuesos(glb);
+      if (tieneArma) {
+        aplicarPoseArma(glb, t, 0);
+      } else {
+        // Desarmado: brazos relajados junto al cuerpo.
+        ponerHueso(glb, 'LeftArm', 0.04, 0.05, -0.28);
+        ponerHueso(glb, 'RightArm', 0.04, -0.05, 0.28);
+        ponerHueso(glb, 'LeftForeArm', -0.1, 0, 0.05);
+        ponerHueso(glb, 'RightForeArm', -0.1, 0, -0.05);
+      }
+      ponerHueso(glb, 'Spine01', 0.04 + Math.sin(t * 1.5) * 0.012, 0, 0);
+      ponerHueso(glb, 'Head', -0.03 + Math.sin(t * 1.1) * 0.015, Math.sin(t * 0.62) * 0.08, 0);
+    } else {
+      const nombre = velocidad > 3.3 && glb.acciones.run ? 'run' : glb.acciones.walk ? 'walk' : 'run';
+      if (glb.activa !== nombre) {
+        if (glb.activa) glb.acciones[glb.activa]?.stop();
+        const accion = glb.acciones[nombre];
+        if (accion) {
+          accion.reset();
+          accion.setEffectiveWeight(1);
+          accion.play();
+          glb.activa = nombre;
+        } else {
+          glb.activa = null;
+        }
+      }
+      if (glb.activa) {
+        const base = nombre === 'run' ? 4.3 : 1.5;
+        glb.acciones[nombre].timeScale = Math.max(0.65, Math.min(1.75, velocidad / base));
+        glb.mixer.update(dt);
+        if (tieneArma) {
+          aplicarPoseArma(glb, t, 1);
+          ponerHueso(glb, 'Spine01', 0.1, 0, 0);
+          ponerHueso(glb, 'Head', -0.08, 0, 0);
+        }
+      }
+    }
+  }
+
+  u.anillo.rotation.z = t * 0.8;
+  u.anillo.material.opacity =
+    (gesto ? 0.55 : 0.42) + (gesto === 'bailar' ? 0.2 : 0.14) * Math.sin(t * (gesto ? 6 : 3.2));
+  u.nucleo.scale.setScalar(0.9 + 0.16 * Math.sin(t * 6));
+  if (u.placa) u.placa.position.y = u.baseEtiquetaY + Math.sin(t * 2.6) * 0.05;
+}
+
+function animarMuerteOperativoGLB(grupo, u, t, duracion) {
+  const glb = u.glb;
+  if (!glb.muerto) {
+    glb.muerto = true;
+    if (glb.activa) {
+      glb.acciones[glb.activa]?.stop();
+      glb.activa = null;
+    }
+    restaurarHuesos(glb);
+    glb.modelo.position.y = 0;
+    // Suelta el fusil: cae junto al cuerpo.
+    ponerHueso(glb, 'LeftArm', 0.12, -0.15, 0.35);
+    ponerHueso(glb, 'RightArm', 0.12, 0.15, -0.35);
+    ponerHueso(glb, 'LeftForeArm', -0.35, 0, 0.25);
+    ponerHueso(glb, 'RightForeArm', -0.35, 0, -0.25);
+    if (glb.fusil) glb.fusil.visible = false;
+  }
+  const tiempo = Math.max(0, t);
+  const aturdido = Math.min(1, tiempo / 0.3);
+  const caida = Math.max(0, Math.min(1, (tiempo - 0.28) / 0.62));
+  const suave = caida * caida * (3 - 2 * caida);
+  grupo.rotation.x = -0.38 * aturdido * (1 - suave) + 1.47 * suave;
+  grupo.rotation.z = Math.sin(tiempo * 23) * 0.1 * aturdido * (1 - suave) + 0.2 * suave;
+  ponerHueso(glb, 'Spine01', -0.15 * aturdido * (1 - suave) + 0.25 * suave, 0, 0.1 * suave);
+  ponerHueso(glb, 'Head', -0.2 * aturdido * (1 - suave) + 0.3 * suave, 0, 0.2 * suave);
+  const apagado = Math.max(0, 1 - tiempo / (duracion * 0.85));
+  u.anillo.material.opacity = 0.4 * apagado;
+  u.nucleo.scale.setScalar(0.9 + 0.25 * Math.abs(Math.sin(tiempo * 42)) * apagado);
+  if (u.placa) u.placa.position.y = u.baseEtiquetaY * (1 - 0.45 * suave);
 }
 
 export function crearPersonaje({
@@ -793,7 +1202,17 @@ export function crearPersonaje({
     clase: claseLimpia,
     baseY: 0,
     t: Math.random() * 10,
+    _mat: mat,
   };
+
+  // Modelo riggeado con animaciones; el procedural queda como respaldo
+  // inmediato hasta que termina la carga y la portada deja paso al menú.
+  const opcionesMontaje = { color, acento, secundario, patron, arma };
+  operativoGLB.pendientes.push((proto) => {
+    if (!grupo.userData.cancelado) montarOperadorGLB(grupo, proto, opcionesMontaje);
+  });
+  cargarOperativoGLB();
+  programarMontajeOperativo();
 
   return grupo;
 }
@@ -801,6 +1220,10 @@ export function crearPersonaje({
 export function animarPersonaje(grupo, dt, velocidad = 0, gesto = null) {
   const u = grupo.userData;
   if (!u || !u.cuerpo) return;
+  if (u.glb) {
+    animarOperativoGLB(u, dt, velocidad, gesto);
+    return;
+  }
   u.t += dt;
   const t = u.t;
   const rapido = Math.min(1, Math.max(0, velocidad / 6));
@@ -884,6 +1307,10 @@ export function animarPersonaje(grupo, dt, velocidad = 0, gesto = null) {
 // y cae al suelo. La sangre, chispas y despojos los cronometra `combate.js`.
 export function animarMuertePersonaje(grupo, t, duracion = 1.3) {
   const u = grupo.userData;
+  if (u?.glb) {
+    animarMuerteOperativoGLB(grupo, u, t, duracion);
+    return;
+  }
   if (!u || !u.cuerpo) return;
   const tiempo = Math.max(0, t);
   const aturdido = Math.min(1, tiempo / 0.3);
