@@ -20,3 +20,12 @@ Modelos GLB de Poly Haven (CC0) — https://polyhaven.com/models
 - public/modelos/banco (painted_wooden_bench, texturas 1K)
 - public/modelos/papelera (metal_trash_can, texturas 1K)
 - public/modelos/aire (exterior_aircon_unit, texturas 1K)
+
+Texturas de armas de ambientCG (CC0) — https://ambientcg.com
+- Metal009 -> arma-acero-*: https://ambientcg.com/a/Metal009
+- Plastic006 -> arma-polimero-*: https://ambientcg.com/a/Plastic006
+Mapas de color, normal GL, rugosidad y metalizado; 1K en materiales/ y 2K
+en materiales/2k/.
+
+Armas GLB de IRON VEIL (generadas por tools/exportar-armas.mjs a partir de
+los modelos procedurales del proyecto) en public/modelos/armas/.

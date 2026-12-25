@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { crearManos } from './manos.js';
 import { construirModelo } from './armasModelos.js';
-import { aceroArmaPBR, polimeroPBR, aplicarPBR } from './pbr.js';
 import { cilindroSuave } from './geometria.js';
+import { presetCalidad } from './calidad.js';
 
 // Armas de primera persona de IRON VEIL: escena aparte que se pinta encima del
 // mundo para que el cañón no atraviese las paredes. Cada arma del arsenal tiene
@@ -69,7 +70,7 @@ function suave(x) {
   return k * k * (3 - 2 * k);
 }
 
-export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0x29e6ff } = {}) {
+export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0x29e6ff, calidad = 'media' } = {}) {
   const escena = new THREE.Scene();
   if (entorno) {
     escena.environment = entorno;
@@ -100,32 +101,118 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
   const raiz = new THREE.Group();
   escena.add(raiz);
 
-  const setAcero = aceroArmaPBR({ key: 'arma', base: '#3b414b', claro: '#6a7482', semilla: 23 });
-  const setAceroClaro = aceroArmaPBR({ key: 'armaClaro', base: '#5a626e', claro: '#9aa4b2', semilla: 31 });
-  const setAceroOscuro = aceroArmaPBR({ key: 'armaOscuro', base: '#23262c', claro: '#3d434d', semilla: 47 });
-  const setPolimero = polimeroPBR('#2b2e35', { semilla: 17 });
-  const setPolimeroTan = polimeroPBR('#5d5142', { semilla: 29 });
+  // --- Texturas PBR reales del arma (1K por defecto, 2K en calidad alta) ----
+  // Mapas CC0 de ambientCG: Metal009 (acero cepillado) y Plastic006 (polímero).
+  const presetInicial = presetCalidad(calidad);
+  let resolucionArmas = presetInicial.texturas;
+  const cargadorTexturas = new THREE.TextureLoader();
+  const cacheTexturasArmas = new Map();
+  const registrosTexturasArmas = [];
 
-  const matAcero = aplicarPBR(new THREE.MeshPhysicalMaterial({
-    color: 0x9aa4b4, roughness: 0.34, metalness: 0.88,
-    clearcoat: 0.35, clearcoatRoughness: 0.22,
-  }), setAcero);
-  const matAceroClaro = aplicarPBR(new THREE.MeshPhysicalMaterial({
-    color: 0xc4ccd8, roughness: 0.26, metalness: 0.92,
-    clearcoat: 0.45, clearcoatRoughness: 0.18,
-  }), setAceroClaro);
-  const matAceroOscuro = aplicarPBR(new THREE.MeshPhysicalMaterial({
-    color: 0x3d434d, roughness: 0.42, metalness: 0.82,
-    clearcoat: 0.25, clearcoatRoughness: 0.3,
-  }), setAceroOscuro);
-  const matPolimero = aplicarPBR(new THREE.MeshPhysicalMaterial({
-    color: 0x2b2e35, roughness: 0.8, metalness: 0.06,
-    clearcoat: 0.08, clearcoatRoughness: 0.6,
-  }), setPolimero);
-  const matPolimeroTan = aplicarPBR(new THREE.MeshPhysicalMaterial({
-    color: 0x5d5142, roughness: 0.84, metalness: 0.05,
-    clearcoat: 0.06, clearcoatRoughness: 0.65,
-  }), setPolimeroTan);
+  function pedirTexturaArma(nombre, color, rep, resolucion) {
+    const clave = `${nombre}|${rep}|${color ? 'srgb' : 'lin'}|${resolucion}`;
+    const enCache = cacheTexturasArmas.get(clave);
+    if (enCache) return enCache;
+    const mapa = new THREE.Texture();
+    mapa.wrapS = mapa.wrapT = THREE.RepeatWrapping;
+    mapa.repeat.set(rep, rep);
+    mapa.anisotropy = 8;
+    mapa.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    mapa.userData = { listo: false, esperas: [] };
+    const base = import.meta.env.BASE_URL + 'materiales/';
+    const url = base + (resolucion === '2k' ? '2k/' : '') + nombre + '.jpg';
+    const cargar = (direccion, respaldo) => {
+      cargadorTexturas.load(
+        direccion,
+        (cargada) => {
+          mapa.image = cargada.image;
+          mapa.needsUpdate = true;
+          mapa.userData.listo = true;
+          for (const espera of mapa.userData.esperas.splice(0)) espera(mapa);
+        },
+        undefined,
+        () => {
+          if (respaldo) cargar(respaldo, null);
+          else {
+            mapa.userData.listo = true;
+            for (const espera of mapa.userData.esperas.splice(0)) espera(mapa);
+          }
+        }
+      );
+    };
+    cargar(url, resolucion === '2k' ? base + nombre + '.jpg' : null);
+    cacheTexturasArmas.set(clave, mapa);
+    return mapa;
+  }
+
+  function registrarTexturaArma(material, propiedad, nombre, color, rep) {
+    registrosTexturasArmas.push({ material, propiedad, nombre, color, rep });
+    material[propiedad] = pedirTexturaArma(nombre, color, rep, '1k');
+  }
+
+  function aplicarResolucionArmas(resolucion) {
+    resolucionArmas = resolucion;
+    for (const reg of registrosTexturasArmas) {
+      const mapa = pedirTexturaArma(reg.nombre, reg.color, reg.rep, resolucion);
+      const asignar = () => {
+        if (resolucionArmas !== resolucion) return;
+        if (reg.material[reg.propiedad] === mapa) return;
+        reg.material[reg.propiedad] = mapa;
+        reg.material.needsUpdate = true;
+      };
+      if (mapa.userData.listo) asignar();
+      else mapa.userData.esperas.push(asignar);
+    }
+  }
+
+  const matAcero = new THREE.MeshPhysicalMaterial({
+    color: 0xaeb7c3, roughness: 1, metalness: 0.94,
+    clearcoat: 0.35, clearcoatRoughness: 0.22, envMapIntensity: 1.15,
+  });
+  registrarTexturaArma(matAcero, 'map', 'arma-acero-color', true, 1.6);
+  registrarTexturaArma(matAcero, 'normalMap', 'arma-acero-normal', false, 1.6);
+  registrarTexturaArma(matAcero, 'roughnessMap', 'arma-acero-roughness', false, 1.6);
+  registrarTexturaArma(matAcero, 'metalnessMap', 'arma-acero-metalness', false, 1.6);
+  matAcero.normalScale.set(0.85, 0.85);
+
+  const matAceroClaro = new THREE.MeshPhysicalMaterial({
+    color: 0xd6dde6, roughness: 1, metalness: 0.95,
+    clearcoat: 0.45, clearcoatRoughness: 0.18, envMapIntensity: 1.2,
+  });
+  registrarTexturaArma(matAceroClaro, 'map', 'arma-acero-color', true, 1.6);
+  registrarTexturaArma(matAceroClaro, 'normalMap', 'arma-acero-normal', false, 1.6);
+  registrarTexturaArma(matAceroClaro, 'roughnessMap', 'arma-acero-roughness', false, 1.6);
+  registrarTexturaArma(matAceroClaro, 'metalnessMap', 'arma-acero-metalness', false, 1.6);
+  matAceroClaro.normalScale.set(0.85, 0.85);
+
+  const matAceroOscuro = new THREE.MeshPhysicalMaterial({
+    color: 0x646b77, roughness: 1, metalness: 0.9,
+    clearcoat: 0.25, clearcoatRoughness: 0.3, envMapIntensity: 1.05,
+  });
+  registrarTexturaArma(matAceroOscuro, 'map', 'arma-acero-color', true, 1.6);
+  registrarTexturaArma(matAceroOscuro, 'normalMap', 'arma-acero-normal', false, 1.6);
+  registrarTexturaArma(matAceroOscuro, 'roughnessMap', 'arma-acero-roughness', false, 1.6);
+  registrarTexturaArma(matAceroOscuro, 'metalnessMap', 'arma-acero-metalness', false, 1.6);
+  matAceroOscuro.normalScale.set(0.85, 0.85);
+
+  const matPolimero = new THREE.MeshPhysicalMaterial({
+    color: 0xa4a6ad, roughness: 1, metalness: 0.04,
+    clearcoat: 0.08, clearcoatRoughness: 0.6, envMapIntensity: 0.85,
+  });
+  registrarTexturaArma(matPolimero, 'map', 'arma-polimero-color', true, 2.2);
+  registrarTexturaArma(matPolimero, 'normalMap', 'arma-polimero-normal', false, 2.2);
+  registrarTexturaArma(matPolimero, 'roughnessMap', 'arma-polimero-roughness', false, 2.2);
+  matPolimero.normalScale.set(1.1, 1.1);
+
+  const matPolimeroTan = new THREE.MeshPhysicalMaterial({
+    color: 0xb89a7d, roughness: 1, metalness: 0.04,
+    clearcoat: 0.06, clearcoatRoughness: 0.65, envMapIntensity: 0.8,
+  });
+  registrarTexturaArma(matPolimeroTan, 'map', 'arma-polimero-color', true, 2.2);
+  registrarTexturaArma(matPolimeroTan, 'normalMap', 'arma-polimero-normal', false, 2.2);
+  registrarTexturaArma(matPolimeroTan, 'roughnessMap', 'arma-polimero-roughness', false, 2.2);
+  matPolimeroTan.normalScale.set(1.1, 1.1);
+  aplicarResolucionArmas(resolucionArmas);
   const matGoma = new THREE.MeshPhysicalMaterial({
     color: 0x111216, roughness: 0.94, metalness: 0.02,
     clearcoat: 0.04, clearcoatRoughness: 0.8,
@@ -180,16 +267,84 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
   let escalaBase = 0.52;
   let escalaMira = 0.48;
 
-  function equipar(id, opciones = {}) {
-    const datos = construirModelo(id ?? 'vk7', mats);
+  const ARMAS_VALIDAS = ['vk7', 'titan12', 'avispa9', 'k9', 'colmillo50', 'halcon2'];
+  const cargadorGLB = new GLTFLoader();
+  const promesasGLB = new Map();
+  const prototiposGLB = new Map();
+  let tokenEquipar = 0;
+
+  function prepararPrototipoGLB(id, gltf) {
+    let prototipo = gltf.scene.getObjectByName(id);
+    if (!prototipo && gltf.scene.children.length === 1) prototipo = gltf.scene.children[0];
+    if (!prototipo) return null;
+    const extra = prototipo.userData ?? {};
+    if (!extra.boca || !extra.pose || !extra.mira) return null;
+    if (!prototipo.getObjectByName('cargador') || !prototipo.getObjectByName('cerrojo')) return null;
+    prototipo.traverse((obj) => {
+      if (!obj.isMesh) return;
+      const origen = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      const nombre = origen?.name || 'acero';
+      obj.material = mats[nombre] || matAcero;
+      obj.frustumCulled = false;
+    });
+    return {
+      prototipo,
+      boca: extra.boca,
+      eyeccion: extra.eyeccion ?? [0, 0.07, 0],
+      mira: extra.mira,
+      pose: extra.pose,
+      manos: extra.manos ?? null,
+    };
+  }
+
+  function cargarGLB(id) {
+    if (prototiposGLB.has(id)) return Promise.resolve(prototiposGLB.get(id));
+    if (promesasGLB.has(id)) return promesasGLB.get(id);
+    const promesa = cargadorGLB
+      .loadAsync(import.meta.env.BASE_URL + `modelos/armas/${id}.glb`)
+      .then((gltf) => {
+        const proto = prepararPrototipoGLB(id, gltf);
+        if (proto) prototiposGLB.set(id, proto);
+        return proto;
+      })
+      .catch((error) => {
+        console.warn('No se pudo cargar el GLB del arma', id, '; se mantiene el modelo procedural.', error);
+        return null;
+      });
+    promesasGLB.set(id, promesa);
+    return promesa;
+  }
+
+  function datosDesdePrototipo(proto) {
+    const grupo = proto.prototipo.clone(true);
+    grupo.name = 'arma_glb';
+    grupo.userData.esGLB = true;
+    return {
+      grupo,
+      cargador: grupo.getObjectByName('cargador'),
+      cerrojo: grupo.getObjectByName('cerrojo'),
+      boca: proto.boca,
+      eyeccion: proto.eyeccion,
+      mira: proto.mira,
+      pose: proto.pose,
+      manos: proto.manos,
+    };
+  }
+
+  function instalarModelo(datos, id, opciones, esGLB) {
     if (grupoModelo) {
       raiz.remove(grupoModelo);
-      grupoModelo.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      // Las geometrías del GLB se comparten entre clones: solo se liberan las
+      // del modelo procedural de respaldo.
+      if (!grupoModelo.userData.esGLB) {
+        grupoModelo.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      }
     }
     grupoModelo = datos.grupo;
+    grupoModelo.userData.esGLB = !!esGLB;
     raiz.add(grupoModelo);
     modelo = datos;
-    armaActual = ['vk7', 'titan12', 'avispa9', 'k9', 'colmillo50', 'halcon2'].includes(id) ? id : 'vk7';
+    armaActual = id;
     manos = crearManos(grupoModelo);
     const pos = datos.manos ?? {};
     for (const nombre of ['derecha', 'izquierda']) {
@@ -225,6 +380,22 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     datos.cargador.visible = true;
     datos.cerrojo.position.z = boltBaseZ;
     return armaActual;
+  }
+
+  function equipar(id, opciones = {}) {
+    const limpio = ARMAS_VALIDAS.includes(id) ? id : 'vk7';
+    const token = ++tokenEquipar;
+    if (prototiposGLB.has(limpio)) {
+      return instalarModelo(datosDesdePrototipo(prototiposGLB.get(limpio)), limpio, opciones, true);
+    }
+    // Respaldo procedural inmediato; cuando el GLB termina se cambia en caliente
+    // solo si sigue siendo el arma equipada.
+    const fallback = instalarModelo(construirModelo(limpio, mats), limpio, opciones, false);
+    cargarGLB(limpio).then((proto) => {
+      if (!proto || token !== tokenEquipar || armaActual !== limpio) return;
+      instalarModelo(datosDesdePrototipo(proto), limpio, opciones, true);
+    });
+    return fallback;
   }
 
   // --- Fogonazo, humo y casquillos ----------------------------------------
@@ -463,6 +634,10 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     camara.updateProjectionMatrix();
   }
 
+  // Precarga de los GLB en segundo plano: el primer equipamiento de cada arma
+  // arranca con el procedural y cambia al GLB en cuanto está listo.
+  for (const id of ARMAS_VALIDAS) cargarGLB(id);
+
   return {
     escena,
     camara,
@@ -478,6 +653,12 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     get armaId() { return armaActual; },
     get recargando() { return recargaActual.activa; },
     get progresoRecarga() { return recargaActual.progreso; },
+    get modeloGLB() { return !!(grupoModelo && grupoModelo.userData.esGLB); },
+    aplicarCalidad(calidadId) {
+      const preset = presetCalidad(calidadId);
+      aplicarResolucionArmas(preset.texturas);
+      return preset.id;
+    },
     ponerEntorno(entorno, intensidad = 1.1) {
       if (!entorno) return;
       escena.environment = entorno;

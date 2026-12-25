@@ -20,6 +20,7 @@ npm run pruebas    # lógica pura en node, sin navegador (6 suites, 74 comprobac
 npm run humo       # navegador real: portada, campaña completa, arsenal/recarga y dos pestañas en red
 npm run simular    # 450 partidas por misión: balance de las misiones 3, 4 y 5
 npm run captura    # captura sin pantalla → capturas/actual.png
+npm run armas      # regenera los GLB de las seis armas desde los modelos procedurales
 npm run build      # build de producción
 ```
 
@@ -175,6 +176,27 @@ disponibles, se usan los entornos HDR procedurales como respaldo.
   vsync; sin límite de fotogramas, ~140–170 fps en arena y ~125–140 fps en el Distrito 09, con ~1.300–1.430
   llamadas y ~430–600 k triángulos. `npm run pruebas`, `npm run build` y las 85 comprobaciones de humo pasan.
 
+### Fase 4 realista: armas GLB optimizadas y PBR real
+
+- **GLB optimizados para las seis armas** (`public/modelos/armas/`: `vk7`, `k9`, `titan12`, `avispa9`,
+  `colmillo50` y `halcon2`), generados por `tools/exportar-armas.mjs` con `npm run armas`. El exportador toma
+  los constructores procedurales, fusiona toda la geometría estática por material (una malla por material) y
+  separa `cargador` y `cerrojo` como nodos propios para la animación de recarga y acerrojado. Cada arma queda en
+  13–17 mallas y 13–33 k triángulos, con boca, eyección, mira, pose y anclajes de manos guardados en `extras`.
+- **Carga en caliente con respaldo:** `src/render/arma.js` precarga los seis GLB con `GLTFLoader`. El primer
+  equipamiento usa el modelo procedural como respaldo y cambia al GLB cuando termina de cargar; los siguientes
+  cambios son instantáneos. Las geometrías del GLB se comparten entre clones (sin liberarlas al cambiar de arma)
+  y las mallas usan `frustumCulled = false` para no desaparecer cerca de la cámara.
+- **Materiales PBR reales 1K/2K:** acero cepillado (`Metal009` de ambientCG) para `acero`, `aceroClaro` y
+  `aceroOscuro`, y polímero (`Plastic006`) para `polimero` y `polimeroTan`, con color, normal, rugosidad y
+  metalizado. `arma.aplicarCalidad()` intercambia 1K↔2K junto con el preset de gráficos (1K por defecto, 2K en
+  alta), con el mismo control de carreras que las texturas de ciudad. Los materiales emisivos (acento, retícula,
+  lente, luz fría) siguen siendo propios del juego.
+- **Rendimiento:** al fusionar el arma en 13–17 llamadas en lugar de cientos de piezas, las llamadas totales bajan
+  a ~1.020–1.330. A 1920×1080 en RX 6600: 75 fps con vsync en los tres presets; sin límite, **~200–270 fps en
+  arena** y **~187–200 fps en el Distrito 09**, ~375–511 k triángulos. `npm run pruebas`, `npm run build` y las
+  85 comprobaciones de humo en verde; recarga y cambio de las seis armas verificados con los GLB activos.
+
 ### Fase 3 realista: árboles con hojas alfa y sombras recortadas
 
 - **Descarte de árboles GLB masivos:** los modelos de árbol de Poly Haven (CC0) consultados pesan entre 44 y
@@ -228,9 +250,9 @@ disponibles, se usan los entornos HDR procedurales como respaldo.
   comprobaciones de humo pasan.
 
 **Recursos recomendados para el siguiente salto realista:** operativos con esqueleto y skin weights + mapas
-albedo/normal/roughness (Mixamo/Quaternius/Sketchfab CC0); modelos GLB de armas con PBR y LODs; atlas de hojas
-con alfa (Poly Haven trees / ambientCG) para árboles más densos; fachadas y props urbanos PBR (ambientCG/Poly
-Haven); HDRI 4K opcional y texturas en KTX2/WebP si se sube aún más la resolución.
+albedo/normal/roughness (Mixamo/Quaternius/Sketchfab CC0); atlas de hojas con alfa (Poly Haven trees /
+ambientCG) para árboles más densos; fachadas y props urbanos PBR (ambientCG/Poly Haven); HDRI 4K opcional y
+texturas en KTX2/WebP si se sube aún más la resolución. Las armas ya cuentan con GLB optimizados y PBR 1K/2K.
 
 ### Cielo siempre luminoso (corrección definitiva)
 

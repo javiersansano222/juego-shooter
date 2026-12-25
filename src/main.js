@@ -94,7 +94,7 @@ const {
 } = crearEscena({ entornos: entornosIniciales, calidad: calidadGrafica });
 const vista = crearPrimeraPersona(lienzo);
 const combate = crearCombate(escena);
-const arma = crearArma({ renderer, entorno: entornosIniciales.arena });
+const arma = crearArma({ renderer, entorno: entornosIniciales.arena, calidad: calidadGrafica });
 const pixel = crearPixel(renderer, { arma, calidad: calidadGrafica });
 // Los HDRI 2K sustituyen a los entornos procedurales en cuanto están listos;
 // si fallan, el juego sigue con los procedurales sin bloquear el arranque.
@@ -2370,6 +2370,7 @@ function cambiarCalidadGrafica(valor) {
   calidadGrafica = guardarCalidad(preset.id);
   pixel.aplicarCalidad(calidadGrafica);
   aplicarCalidadEscena(calidadGrafica);
+  arma.aplicarCalidad(calidadGrafica);
   menu.mostrarCalidad(calidadGrafica);
   return calidadGrafica;
 }
@@ -2495,6 +2496,7 @@ window.juego = {
   get recargando() { return !!municionJugador()?.recargando; },
   get progresoRecarga() { const m = municionJugador(); return m ? progresoRecarga(m) : 1; },
   get armaVisual() { return arma.armaId; },
+  get armaGLB() { return arma.modeloGLB; },
   recargar() {
     return recargarArma();
   },
