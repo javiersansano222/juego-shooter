@@ -20,6 +20,13 @@ export function crearAudio() {
   let musicaActiva = false;
   let musicaNodos = null;
   let desbloqueado = false;
+  // Niveles lineales 0..1; main.js los sincroniza con los ajustes (0..100).
+  const volumenes = { maestro: 0.7, musica: 0.6, efectos: 0.9 };
+  const limitarVolumen = (v, anterior) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return anterior;
+    return Math.max(0, Math.min(1, n));
+  };
 
   // Voz de radio del despliegue: Web Speech si existe + locución procedural
   // (portadora modulada con sílabas de ruido) para que siempre haya audio.
@@ -36,15 +43,15 @@ export function crearAudio() {
     try {
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = 0.7;
+      master.gain.value = volumenes.maestro;
       master.connect(ctx.destination);
 
       efectos = ctx.createGain();
-      efectos.gain.value = 0.9;
+      efectos.gain.value = volumenes.efectos;
       efectos.connect(master);
 
       musica = ctx.createGain();
-      musica.gain.value = 0.58;
+      musica.gain.value = volumenes.musica;
       musica.connect(master);
 
       const muestras = Math.floor(ctx.sampleRate * 0.4);
@@ -367,6 +374,18 @@ export function crearAudio() {
     else detenerMusica();
   }
 
+  function aplicarVolumen({ maestro, musica: volMusica, efectos: volEfectos } = {}) {
+    volumenes.maestro = limitarVolumen(maestro, volumenes.maestro);
+    volumenes.musica = limitarVolumen(volMusica, volumenes.musica);
+    volumenes.efectos = limitarVolumen(volEfectos, volumenes.efectos);
+    if (ctx) {
+      if (master) master.gain.value = volumenes.maestro;
+      if (efectos) efectos.gain.value = volumenes.efectos;
+      if (musica) musica.gain.value = volumenes.musica;
+    }
+    return { ...volumenes };
+  }
+
   return {
     disparo,
     deslizarse,
@@ -376,8 +395,12 @@ export function crearAudio() {
     entrada,
     musicaMenu,
     desbloquear,
+    aplicarVolumen,
     vozDespliegue,
     detenerVoz,
+    get volumen() {
+      return { ...volumenes };
+    },
     get musicaActiva() {
       return musicaActiva;
     },

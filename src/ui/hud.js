@@ -41,6 +41,36 @@ export function crearHUD({ alMenu = null } = {}) {
     .panel button:hover { filter: brightness(1.08); transform: translateY(-1px); box-shadow: 0 0 38px rgba(41, 230, 255, 0.5); }
     .pista { color: #7f97bd; font-size: 10px; line-height: 1.55; letter-spacing: 0.02em; }
 
+    /* --- Briefing tipo expediente ---------------------------------------- */
+    .ayuda-panel:focus, .cfg-panel:focus, .pausa-panel:focus { outline: none; }
+    .panel.panel-briefing { width: min(680px, 93vw); padding: 28px 32px 24px; }
+    .panel-briefing .briefing-ficha { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+                                      gap: 8px; margin: 0 0 14px; }
+    .panel-briefing .briefing-ficha.vacia { display: none; }
+    .briefing-dato { padding: 9px 11px 10px; background: linear-gradient(160deg, rgba(14, 19, 45, 0.8), rgba(6, 8, 22, 0.7));
+                     border: 1px solid rgba(125, 239, 255, 0.15); border-left: 2px solid var(--v-cian); }
+    .briefing-dato.ancho { grid-column: 1 / -1; }
+    .briefing-dato.acento { border-left-color: var(--v-ambar); }
+    .briefing-dato span { display: block; color: var(--v-cian); font-size: 8px; font-weight: 700;
+                          letter-spacing: 0.2em; text-transform: uppercase; }
+    .briefing-dato.acento span { color: var(--v-ambar); }
+    .briefing-dato b { display: block; margin-top: 4px; color: #eef8ff; font-size: 12px; font-weight: 600;
+                       line-height: 1.45; letter-spacing: 0.03em; }
+    .panel-briefing .lineas.vacio { display: none; }
+    .panel-briefing .linea { padding: 9px 13px; }
+    .briefing-consejo { margin-top: 12px; padding: 10px 13px 11px; background: rgba(255, 209, 102, 0.07);
+                        border: 1px solid rgba(255, 209, 102, 0.2); border-left: 2px solid var(--v-ambar); }
+    .briefing-consejo:empty { display: none; }
+    .briefing-consejo b { display: block; color: var(--v-ambar); font-size: 8px; font-weight: 700;
+                          letter-spacing: 0.22em; }
+    .briefing-consejo p { margin: 4px 0 0; color: #d9e7ff; font-size: 12px; line-height: 1.55; }
+    .briefing-dotacion { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px;
+                         grid-column: 1 / -1; }
+    .briefing-dotacion span { padding: 3px 7px; color: #bfe6ff; font-size: 8.5px; letter-spacing: 0.1em;
+                              background: rgba(7, 10, 26, 0.7); border: 1px solid rgba(125, 239, 255, 0.16); }
+    .briefing-dotacion span:first-child { color: #1a1206; background: var(--v-ambar); border-color: var(--v-ambar);
+                                          font-weight: 700; }
+
     /* --- Objetivo (arriba a la izquierda) -------------------------------- */
     #hud-objetivo { position: fixed; top: 18px; left: 18px; z-index: 15; box-sizing: border-box;
                     width: min(330px, 36vw); padding: 11px 14px 12px; color: #eaf4ff; text-align: left;
@@ -347,10 +377,12 @@ export function crearHUD({ alMenu = null } = {}) {
   const briefing = document.createElement('div');
   briefing.className = 'capa oculto';
   briefing.innerHTML = `
-    <div class="panel">
+    <div class="panel panel-briefing">
       <div class="sistema"></div>
       <h1></h1>
+      <div class="briefing-ficha"></div>
       <div class="lineas"></div>
+      <div class="briefing-consejo"></div>
       <div class="panel-pie">
         <button type="button">Empezar</button>
         <div class="pista"></div>
@@ -359,7 +391,9 @@ export function crearHUD({ alMenu = null } = {}) {
   document.body.appendChild(briefing);
   const bSistema = briefing.querySelector('.sistema');
   const bTitulo = briefing.querySelector('h1');
+  const bFicha = briefing.querySelector('.briefing-ficha');
   const bLineas = briefing.querySelector('.lineas');
+  const bConsejo = briefing.querySelector('.briefing-consejo');
   const bBoton = briefing.querySelector('button');
   briefing.querySelector('.pista').textContent = CONTROLES;
 
@@ -499,6 +533,7 @@ export function crearHUD({ alMenu = null } = {}) {
   botonMenu.id = 'hud-menu';
   botonMenu.className = 'oculto';
   botonMenu.textContent = 'MENÚ';
+  botonMenu.title = 'Pausa (Esc)';
   botonMenu.addEventListener('click', () => { if (alMenu) alMenu(); });
   document.body.appendChild(botonMenu);
 
@@ -563,10 +598,42 @@ export function crearHUD({ alMenu = null } = {}) {
       bTitulo.textContent = guion.titulo;
       bBoton.textContent = guion.boton ?? 'Empezar';
       bLineas.innerHTML = '';
+      bFicha.innerHTML = '';
+      bConsejo.innerHTML = '';
+      const ficha = Array.isArray(guion.ficha) ? guion.ficha.filter((d) => d && d[1]) : [];
+      for (const dato of ficha) {
+        const [etiqueta, valor, estilo] = dato;
+        const div = document.createElement('div');
+        div.className = `briefing-dato${estilo === 'ancho' ? ' ancho' : ''}${estilo === 'acento' ? ' acento' : ''}`;
+        const span = document.createElement('span');
+        span.textContent = etiqueta;
+        const b = document.createElement('b');
+        b.textContent = valor;
+        div.append(span, b);
+        bFicha.appendChild(div);
+      }
+      bFicha.classList.toggle('vacia', ficha.length === 0);
+      const dotacion = guion.dotacion;
+      if (dotacion && typeof dotacion === 'object') {
+        const fila = document.createElement('div');
+        fila.className = 'briefing-dotacion';
+        const piezas = [
+          dotacion.clase,
+          dotacion.primaria,
+          dotacion.secundaria,
+          dotacion.habilidad ? `Habilidad: ${dotacion.habilidad}` : null,
+        ].filter(Boolean);
+        for (const texto of piezas) {
+          const chip = document.createElement('span');
+          chip.textContent = texto;
+          fila.appendChild(chip);
+        }
+        bFicha.appendChild(fila);
+      }
       // El diálogo de la misión se cuenta en la entrada cinematográfica; el
       // briefing resume el objetivo para que no se repita dos veces.
       const lineas = [...(guion.lineas ?? [])];
-      if (!lineas.length && guion.objetivo) {
+      if (!lineas.length && !ficha.length && guion.objetivo) {
         lineas.push({ quien: 'OBJETIVO', texto: guion.objetivo });
       }
       for (const l of lineas) {
@@ -578,6 +645,22 @@ export function crearHUD({ alMenu = null } = {}) {
         p.textContent = l.texto;
         div.append(b, p);
         bLineas.appendChild(div);
+      }
+      bLineas.classList.toggle('vacio', lineas.length === 0);
+      const consejos = Array.isArray(guion.consejos)
+        ? guion.consejos
+        : guion.consejo
+          ? [guion.consejo]
+          : [];
+      if (consejos.length) {
+        const titulo = document.createElement('b');
+        titulo.textContent = 'CONSEJO DE CAMPO';
+        bConsejo.appendChild(titulo);
+        for (const texto of consejos) {
+          const p = document.createElement('p');
+          p.textContent = texto;
+          bConsejo.appendChild(p);
+        }
       }
       briefing.classList.remove('oculto');
     },

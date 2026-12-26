@@ -166,6 +166,110 @@ try {
   afirmar(await pagina.evaluate(`juego.perfil.clase === 'asalto'`), 'se puede volver a Asalto antes de la campaña');
   await pagina.screenshot({ path: 'capturas/sesion-06-menu.png' });
 
+  // Sesión 7: ajustes y ayuda desde el menú principal.
+  const extrasMenu = await pagina.evaluate(`({
+    ajustes: !!document.querySelector('.menu-ajustes'),
+    ayuda: !!document.querySelector('.menu-ayuda'),
+    ajustesVisible: (() => { const r = document.querySelector('.menu-ajustes').getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= 720; })(),
+    ayudaVisible: (() => { const r = document.querySelector('.menu-ayuda').getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= 720; })(),
+  })`);
+  afirmar(extrasMenu.ajustes && extrasMenu.ayuda && extrasMenu.ajustesVisible && extrasMenu.ayudaVisible,
+    'el menú principal ofrece AJUSTES y AYUDA visibles a 720 px');
+  await pagina.evaluate(`document.querySelector('.menu-ajustes').click()`);
+  await esperar(220);
+  const ajustesAbiertos = await pagina.evaluate(`({
+    visible: juego.ajustesVisible,
+    overlay: !document.getElementById('ajustes').classList.contains('oculto'),
+    rangos: [...document.querySelectorAll('.cfg-rango')].map((e) => e.dataset.ajuste),
+    checks: [...document.querySelectorAll('.cfg-check')].map((e) => e.dataset.ajuste),
+    calidad: document.querySelector('.cfg-calidad.activa')?.dataset.calidad ?? null,
+    titulo: document.querySelector('#ajustes h1').textContent,
+  })`);
+  afirmar(ajustesAbiertos.visible && ajustesAbiertos.overlay && ajustesAbiertos.titulo === 'AJUSTES' &&
+    ['volumenMaestro', 'volumenMusica', 'volumenEfectos', 'sensibilidad', 'fov'].every((k) => ajustesAbiertos.rangos.includes(k)) &&
+    ['musicaMenu', 'invertirY', 'sacudidaCamara'].every((k) => ajustesAbiertos.checks.includes(k)) &&
+    ajustesAbiertos.calidad === 'media',
+    'AJUSTES abre con volumen, música, efectos, sensibilidad, FOV, tres interruptores y calidad media');
+  await pagina.screenshot({ path: 'capturas/sesion-07-ajustes.png' });
+  await pagina.evaluate(`(() => {
+    const rango = (clave, valor) => {
+      const el = document.querySelector('.cfg-rango[data-ajuste="' + clave + '"]');
+      el.value = String(valor);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    rango('volumenMaestro', 35);
+    rango('sensibilidad', 1.5);
+    rango('fov', 90);
+    document.querySelector('.cfg-check[data-ajuste="invertirY"]').click();
+    document.querySelector('.cfg-calidad[data-calidad="baja"]').click();
+  })()`);
+  await esperar(180);
+  const ajustesAplicados = await pagina.evaluate(`({
+    ajustes: juego.ajustes,
+    volumen: juego.audio.volumen,
+    calidad: juego.calidadGrafica,
+    activa: document.querySelector('.cfg-calidad.activa')?.dataset.calidad ?? null,
+    valores: [...document.querySelectorAll('.cfg-valor')].map((e) => e.textContent),
+    guardado: JSON.parse(localStorage.getItem('vatio:ajustes:v1') ?? 'null'),
+  })`);
+  afirmar(
+    ajustesAplicados.ajustes.volumenMaestro === 35 && ajustesAplicados.ajustes.sensibilidad === 1.5 &&
+      ajustesAplicados.ajustes.fov === 90 && ajustesAplicados.ajustes.invertirY === true &&
+      Math.abs(ajustesAplicados.volumen.maestro - 0.35) < 0.001 &&
+      ajustesAplicados.calidad === 'baja' && ajustesAplicados.activa === 'baja' &&
+      ['35%', '1.50×', '90°'].every((v) => ajustesAplicados.valores.includes(v)) &&
+      ajustesAplicados.guardado?.volumenMaestro === 35 && ajustesAplicados.guardado?.invertirY === true,
+    'los ajustes se aplican en caliente y persisten: volumen 35%, sensibilidad 1.50×, FOV 90 y gráficos bajos'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-07-ajustes-cambiados.png' });
+  await pagina.evaluate(`document.querySelector('.cfg-restablecer').click()`);
+  await esperar(180);
+  const ajustesReseteo = await pagina.evaluate(`({
+    ajustes: juego.ajustes,
+    defecto: juego.ajustesPorDefecto,
+    volumen: juego.audio.volumen,
+    calidad: juego.calidadGrafica,
+    activa: document.querySelector('.cfg-calidad.activa')?.dataset.calidad ?? null,
+    menuActiva: document.querySelector('.menu-grafico.activa')?.dataset.calidad ?? null,
+    guardado: JSON.parse(localStorage.getItem('vatio:ajustes:v1') ?? 'null'),
+  })`);
+  afirmar(
+    JSON.stringify(ajustesReseteo.ajustes) === JSON.stringify(ajustesReseteo.defecto) &&
+      Math.abs(ajustesReseteo.volumen.maestro - 0.7) < 0.001 &&
+      ajustesReseteo.calidad === 'media' && ajustesReseteo.activa === 'media' &&
+      ajustesReseteo.menuActiva === 'media' && ajustesReseteo.guardado?.fov === 76,
+    'RESTABLECER devuelve audio, controles, cámara y calidad a los valores por defecto'
+  );
+  await pagina.evaluate(`document.querySelector('.cfg-volver').click()`);
+  await esperar(120);
+  afirmar(await pagina.evaluate(`!juego.ajustesVisible && juego.menuVisible`),
+    'VOLVER cierra ajustes y deja el menú principal intacto');
+  await pagina.evaluate(`document.querySelector('.menu-ayuda').click()`);
+  await esperar(220);
+  const ayudaAbierta = await pagina.evaluate(`({
+    visible: juego.ayudaVisible,
+    overlay: !document.getElementById('ayuda').classList.contains('oculto'),
+    titulo: document.querySelector('#ayuda h1').textContent,
+    scroll: document.querySelector('.ayuda-panel').scrollTop,
+    claves: document.querySelectorAll('.ayuda-teclas li').length,
+    clases: document.querySelectorAll('.ayuda-clase').length,
+    texto: document.querySelector('.ayuda-panel').textContent,
+  })`);
+  afirmar(
+    ayudaAbierta.visible && ayudaAbierta.overlay && ayudaAbierta.titulo === 'AYUDA' &&
+      ayudaAbierta.scroll === 0 && ayudaAbierta.claves >= 10 && ayudaAbierta.clases === 3 &&
+      ayudaAbierta.texto.includes('WALL-RUN') && ayudaAbierta.texto.includes('CLASES JUGABLES') &&
+      ayudaAbierta.texto.includes('DOBLE SALTO') && ayudaAbierta.texto.includes('MULTIJUGADOR'),
+    'AYUDA muestra controles, movimiento, modos y las tres clases jugables'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-07-ayuda.png' });
+  await pagina.keyboard.press('Escape');
+  await esperar(120);
+  afirmar(await pagina.evaluate(`!juego.ayudaVisible && juego.menuVisible`),
+    'ESC cierra la ayuda y devuelve el foco al menú principal');
+
   await pagina.evaluate(`document.querySelector('.menu-campana').click()`);
   await esperar(200);
   const prologo = await pagina.evaluate(`({
@@ -194,6 +298,28 @@ try {
     !briefing1.enPrologo && briefing1.indice === 0 && briefing1.titulo === 'La llegada' && !briefing1.oculto,
     'entrar en la ciudad abre el briefing de la misión 1'
   );
+  const briefingFicha = await pagina.evaluate(`({
+    datos: [...document.querySelectorAll('.panel-briefing .briefing-dato')].map((d) => ({
+      etiqueta: d.querySelector('span').textContent,
+      valor: d.querySelector('b').textContent,
+    })),
+    dotacion: document.querySelector('.panel-briefing .briefing-dotacion')?.textContent ?? '',
+    consejo: document.querySelector('.panel-briefing .briefing-consejo')?.textContent ?? '',
+    lineas: document.querySelectorAll('.panel-briefing .linea').length,
+    empezar: document.querySelector('.panel-briefing button').textContent,
+  })`);
+  afirmar(
+    briefingFicha.datos.length >= 3 &&
+      briefingFicha.datos[0].etiqueta === 'OBJETIVO' &&
+      briefingFicha.datos[0].valor === 'Alcanza el punto de acceso' &&
+      briefingFicha.datos.some((d) => d.etiqueta === 'LUGAR' && d.valor.includes('CORREDOR DE ACCESO')) &&
+      briefingFicha.datos.some((d) => d.etiqueta === 'MODALIDAD' && d.valor.includes('ACCESO')) &&
+      briefingFicha.dotacion.includes('ASALTO') && briefingFicha.dotacion.includes('VK-7') &&
+      briefingFicha.dotacion.includes('P-9') && briefingFicha.consejo.includes('CONSEJO DE CAMPO') &&
+      briefingFicha.lineas === 0 && briefingFicha.empezar === 'Empezar',
+    'el briefing de misión es un expediente con objetivo, lugar, modalidad, dotación y consejo de campo'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-07-briefing.png' });
   await pagina.evaluate(`document.querySelector('.panel button').click()`);
   await esperar(200);
   const entrada1 = await pagina.evaluate(`({
@@ -386,10 +512,69 @@ try {
     afirmar(mirando.fov < fovAntes - 5, 'la mira acerca la cámara');
     afirmar(mirando.clase, 'la retícula cambia al apuntar');
     await pagina.evaluate('document.exitPointerLock()');
-    await esperar(120);
+    await esperar(160);
   } else {
     console.log('  --  pointer lock no disponible en headless; se omite la prueba de mira');
   }
+
+  // Sesión 7: salir del pointer lock (o el botón de pausa) congela la campaña
+  // y abre el estado de pausa con ajustes y ayuda anidados.
+  const pausaPorRaton = await pagina.evaluate('juego.enPausa');
+  if (!pausaPorRaton) {
+    await pagina.evaluate('juego.pausar()');
+    await esperar(120);
+  }
+  const pausaInicio = await pagina.evaluate(`({
+    enPausa: juego.enPausa,
+    pantalla: juego.pantalla,
+    jugando: juego.jugando,
+    overlay: juego.pausaVisible,
+    visible: !document.getElementById('pausa').classList.contains('oculto'),
+    titulo: document.querySelector('.pausa-contexto').textContent,
+    bloqueado: juego.controlesBloqueados,
+    tiempo: juego.mision.tiempo,
+  })`);
+  afirmar(
+    pausaInicio.enPausa && pausaInicio.pantalla === 'pausa' && !pausaInicio.jugando &&
+      pausaInicio.overlay && pausaInicio.visible && pausaInicio.titulo.includes('MISIÓN 1') &&
+      pausaInicio.bloqueado && (pausaPorRaton || pausaInicio.enPausa),
+    `salir del ratón o pulsar pausa congela la campaña y muestra el menú de pausa${pausaPorRaton ? ' (automático al soltar el pointer lock)' : ''}`
+  );
+  await esperar(350);
+  const tiempoPausado = await pagina.evaluate('juego.mision.tiempo');
+  afirmar(Math.abs(tiempoPausado - pausaInicio.tiempo) < 0.002, 'la pausa congela el tiempo de la misión');
+  await pagina.screenshot({ path: 'capturas/sesion-07-pausa.png' });
+  await pagina.evaluate(`document.querySelector('.pausa-ajustes').click()`);
+  await esperar(160);
+  afirmar(await pagina.evaluate(`juego.ajustesVisible && juego.enPausa && juego.pausaVisible && juego.pantalla === 'pausa'`),
+    'la pausa abre ajustes sin reanudar la partida');
+  await pagina.keyboard.press('Escape');
+  await esperar(120);
+  afirmar(await pagina.evaluate(`!juego.ajustesVisible && juego.enPausa && juego.pausaVisible`),
+    'ESC cierra ajustes y vuelve a la pausa');
+  await pagina.evaluate(`document.querySelector('.pausa-ayuda').click()`);
+  await esperar(160);
+  afirmar(await pagina.evaluate(`juego.ayudaVisible && juego.enPausa && !juego.ajustesVisible`),
+    'la pausa abre la ayuda sin reanudar la partida');
+  await pagina.keyboard.press('Escape');
+  await esperar(120);
+  afirmar(await pagina.evaluate(`!juego.ayudaVisible && juego.enPausa && juego.pausaVisible`),
+    'ESC cierra la ayuda y devuelve a la pausa');
+  await pagina.evaluate(`document.querySelector('.pausa-reanudar').click()`);
+  await esperar(220);
+  const trasReanudar = await pagina.evaluate(`({
+    enPausa: juego.enPausa,
+    pantalla: juego.pantalla,
+    jugando: juego.jugando,
+    hudVisible: juego.hudVisible,
+    pausaVisible: juego.pausaVisible,
+    bloqueado: juego.controlesBloqueados,
+  })`);
+  afirmar(
+    !trasReanudar.enPausa && trasReanudar.pantalla === 'mision' && trasReanudar.jugando &&
+      trasReanudar.hudVisible && !trasReanudar.pausaVisible && !trasReanudar.bloqueado,
+    'REANUDAR devuelve el control y el HUD a la misión'
+  );
   await pagina.evaluate('juego.saltarA(0, 0.5, 18)');
   await pagina.waitForFunction('juego.estado.enSuelo && juego.estado.y < 0.1', { timeout: 2500, polling: 50 });
 

@@ -14,6 +14,12 @@ import { animarPersonaje } from './render/personaje.js';
 import { crearPanelF3 } from './ui/f3.js';
 import { crearHUD } from './ui/hud.js';
 import { crearMenu } from './ui/menu.js';
+import { crearPausa } from './ui/pausa.js';
+import { crearAjustes } from './ui/ajustes.js';
+import { crearAyuda } from './ui/ayuda.js';
+import { crearAjustesLocal } from './red/ajustesLocal.js';
+import { AJUSTES_POR_DEFECTO, normalizarAjustes, volumenesAudio } from './logic/ajustes.js';
+import { HABILIDADES } from './logic/habilidadesMovimiento.js';
 import {
   crearDespliegue,
   DATOS_DESPLIEGUE,
@@ -77,6 +83,8 @@ import {
 const lienzo = document.getElementById('lienzo');
 const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
 let calidadGrafica = leerCalidad();
+const ajustesLocal = crearAjustesLocal();
+let ajustes = ajustesLocal.leer();
 configurarRenderer(renderer, calidadGrafica);
 const entornosIniciales = crearEntornos(renderer);
 let entornosActivos = entornosIniciales;
@@ -92,7 +100,10 @@ const {
   aplicarAspecto,
   vitrina,
 } = crearEscena({ entornos: entornosIniciales, calidad: calidadGrafica });
-const vista = crearPrimeraPersona(lienzo);
+const vista = crearPrimeraPersona(lienzo, {
+  sensibilidad: ajustes.sensibilidad,
+  invertirY: ajustes.invertirY,
+});
 const combate = crearCombate(escena);
 const arma = crearArma({ renderer, entorno: entornosIniciales.arena, calidad: calidadGrafica });
 const pixel = crearPixel(renderer, { arma, calidad: calidadGrafica });
@@ -104,8 +115,12 @@ cargarEntornosHDRI(renderer).then((entornosHdri) => {
   ponerEntornos(entornosHdri);
 });
 const audio = crearAudio();
+audio.aplicarVolumen(volumenesAudio(ajustes));
 const f3 = crearPanelF3();
-const hud = crearHUD({ alMenu: volverAlMenu });
+const hud = crearHUD({ alMenu: alPulsarMenuHud });
+let pausaUI = null;
+let ajustesUI = null;
+let ayudaUI = null;
 const indicadorHabilidad = crearIndicadorHabilidad();
 const despliegue = crearDespliegue({
   alFase: entrarFaseDespliegue,
@@ -143,6 +158,9 @@ let jugando = false;
 let enPrologo = false;
 let lucesBajas = false;
 let pantalla = 'titulo';
+let enPausa = false;
+let ajustesAbiertos = false;
+let ayudaAbierta = false;
 let modo = 'menu';
 let sala = null;
 let remotos = [];
@@ -345,7 +363,13 @@ aplicarAspectoPerfil();
 const teclas = new Set();
 
 function controlesBloqueados() {
-  return entradaActiva || (!!despliegue && despliegue.activo && despliegue.fase < 2);
+  return (
+    enPausa ||
+    ajustesAbiertos ||
+    ayudaAbierta ||
+    entradaActiva ||
+    (!!despliegue && despliegue.activo && despliegue.fase < 2)
+  );
 }
 
 function hudOcultoPorDespliegue() {
@@ -362,7 +386,28 @@ function limpiarEntrada() {
   apuntando = false;
 }
 
+// Salidas de pointer lock pedidas por el propio juego: no deben confundirse
+// con que el jugador pulse Escape o cambie de ventana.
+let salidaBloqueoIntencional = false;
+function liberarRaton() {
+  if (!document.pointerLockElement) return;
+  salidaBloqueoIntencional = true;
+  document.exitPointerLock();
+}
+
 window.addEventListener('keydown', (e) => {
+  // Con la pausa, ajustes o ayuda abiertos, el teclado pertenece al overlay:
+  // ESC vuelve atrás y el resto de teclas no llega al juego (los botones y
+  // deslizadores enfocados conservan su comportamiento nativo).
+  if (enPausa || ajustesAbiertos || ayudaAbierta) {
+    if (e.code === 'Escape' && !e.repeat) {
+      e.preventDefault();
+      if (ayudaAbierta) ocultarAyuda();
+      else if (ajustesAbiertos) ocultarAjustes();
+      else reanudarJuego();
+    }
+    return;
+  }
   if (entradaActiva) {
     // La entrada se salta con Espacio, Enter o Escape; esas teclas no deben
     // convertirse en salto ni en gesto al recuperar el control.
@@ -383,6 +428,11 @@ window.addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyX' && !e.repeat && jugando) cambiarArma();
   if (e.code === 'Escape' && emote) terminarEmote();
+  else if (e.code === 'Escape' && !e.repeat && jugando && modo === 'campana') {
+    e.preventDefault();
+    pausarJuego();
+    return;
+  }
   if (!e.repeat && EMOTES[e.code] && jugando) {
     e.preventDefault();
     iniciarEmote(EMOTES[e.code].id);
@@ -393,6 +443,25 @@ window.addEventListener('blur', () => {
   teclas.clear();
   ratonAbajo = false;
   ratonDerechoAbajo = false;
+});
+
+// Al salir del pointer lock (Escape del navegador, cambiar de ventana…) la
+// campaña se pausa sola; las salidas programáticas ya han puesto enPausa o
+// jugando=false antes de liberar el ratón.
+let bloqueoPrevio = false;
+document.addEventListener('pointerlockchange', () => {
+  const bloqueado = document.pointerLockElement === lienzo;
+  const perdido = bloqueoPrevio && !bloqueado;
+  bloqueoPrevio = bloqueado;
+  if (perdido) {
+    const intencional = salidaBloqueoIntencional;
+    salidaBloqueoIntencional = false;
+    if (!intencional && jugando && modo === 'campana' && !enPausa && !entradaActiva) {
+      pausarJuego();
+    }
+  } else if (bloqueado) {
+    salidaBloqueoIntencional = false;
+  }
 });
 lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
 lienzo.addEventListener('mousedown', (e) => {
@@ -978,7 +1047,7 @@ function terminarPartidaRed(fuente) {
   jugando = false;
   pantalla = 'resultadoRed';
   modo = 'red';
-  if (document.pointerLockElement) document.exitPointerLock();
+  liberarRaton();
 
   const resumen = resumenJugadorRed(snapshot, sala?.id);
   const gano = !!(snapshot.ganador && sala && String(snapshot.ganador.id) === String(sala.id));
@@ -1035,7 +1104,7 @@ function terminarPartidaRed(fuente) {
 }
 
 function volverAlVestibuloRed() {
-  if (document.pointerLockElement) document.exitPointerLock();
+  liberarRaton();
   jugando = false;
   pantalla = 'sala';
   modo = 'red';
@@ -1093,11 +1162,142 @@ function cerrarSalaSilenciosa() {
   redPropioVivo = true;
 }
 
+// --- Pausa, ajustes y ayuda ----------------------------------------------
+function aplicarAjustesEnVivo() {
+  vista.configurar({ sensibilidad: ajustes.sensibilidad, invertirY: ajustes.invertirY });
+  audio.aplicarVolumen(volumenesAudio(ajustes));
+}
+
+function ajustarAjuste(clave, valor) {
+  if (clave === 'calidad') return cambiarCalidadGrafica(valor);
+  if (!(clave in ajustes)) return undefined;
+  ajustes = normalizarAjustes({ ...ajustes, [clave]: valor });
+  ajustesLocal.guardar(ajustes);
+  aplicarAjustesEnVivo();
+  return ajustes[clave];
+}
+
+function restablecerTodosAjustes() {
+  ajustes = ajustesLocal.restablecer();
+  aplicarAjustesEnVivo();
+  cambiarCalidadGrafica('media');
+  ajustesUI?.actualizar(ajustes, calidadGrafica);
+  return { ...ajustes };
+}
+
+function mostrarAjustes() {
+  if (!ajustesUI) return false;
+  if (ayudaAbierta) ocultarAyuda();
+  if (jugando && modo === 'campana' && !enPausa) pausarJuego();
+  ajustesAbiertos = true;
+  ajustesUI.mostrar(ajustes, calidadGrafica);
+  return true;
+}
+
+function ocultarAjustes() {
+  const estaba = ajustesAbiertos;
+  ajustesAbiertos = false;
+  ajustesUI?.ocultar();
+  return estaba;
+}
+
+function mostrarAyuda() {
+  if (!ayudaUI) return false;
+  if (ajustesAbiertos) ocultarAjustes();
+  if (jugando && modo === 'campana' && !enPausa) pausarJuego();
+  ayudaAbierta = true;
+  ayudaUI.mostrar();
+  return true;
+}
+
+function ocultarAyuda() {
+  const estaba = ayudaAbierta;
+  ayudaAbierta = false;
+  ayudaUI?.ocultar();
+  return estaba;
+}
+
+function limpiarPausa() {
+  enPausa = false;
+  ajustesAbiertos = false;
+  ayudaAbierta = false;
+  ajustesUI?.ocultar();
+  ayudaUI?.ocultar();
+  pausaUI?.ocultar();
+}
+
+function pausarJuego() {
+  if (!jugando || modo !== 'campana' || !mision || mision.completa || entradaActiva || enPausa) {
+    return false;
+  }
+  if (!estado || (despliegue.activo && despliegue.fase < 2)) return false;
+  enPausa = true;
+  jugando = false;
+  pantalla = 'pausa';
+  terminarEmote();
+  limpiarEntrada();
+  liberarRaton();
+  vista.permitirBloqueo(false);
+  hud.ocultarPartida();
+  const cfg = CAMPANA[indiceMision];
+  const guion = MISIONES[cfg.id];
+  pausaUI?.mostrar({
+    titulo: `MISIÓN ${guion.numero} · ${guion.titulo.toUpperCase()}`,
+    detalle: guion.objetivo,
+  });
+  return true;
+}
+
+function reanudarJuego() {
+  if (!enPausa) return false;
+  enPausa = false;
+  ajustesAbiertos = false;
+  ayudaAbierta = false;
+  ajustesUI?.ocultar();
+  ayudaUI?.ocultar();
+  pausaUI?.ocultar();
+  pantalla = 'mision';
+  jugando = true;
+  acumulador = 0;
+  limpiarEntrada();
+  hud.mostrarPartida();
+  hud.mostrarCruceta(!emote && jugador.vida > 0);
+  vista.permitirBloqueo(true);
+  vista.pedirBloqueo();
+  return true;
+}
+
+function reiniciarDesdePausa() {
+  if (!enPausa) return false;
+  limpiarPausa();
+  jugando = false;
+  pantalla = 'mision';
+  limpiarEntrada();
+  vista.permitirBloqueo(false);
+  cargarMision(indiceMision);
+  return true;
+}
+
+function salirDesdePausa() {
+  if (!enPausa) return false;
+  limpiarPausa();
+  volverAlMenu();
+  return true;
+}
+
+function alPulsarMenuHud() {
+  if (modo === 'campana' && jugando && estado && !entradaActiva) {
+    if (pausarJuego()) return;
+  }
+  volverAlMenu();
+}
+
 function prepararFondo() {
+  limpiarPausa();
   pantalla = 'titulo';
   modo = 'menu';
   jugando = false;
-  if (document.pointerLockElement) document.exitPointerLock();
+  liberarRaton();
   colocarEnArena();
   hud.ocultarResultado();
   hud.ocultarMarcador();
@@ -1110,11 +1310,12 @@ function prepararFondo() {
 }
 
 function mostrarPrincipal() {
+  limpiarPausa();
   cerrarSalaSilenciosa();
   pantalla = 'menu';
   modo = 'menu';
   jugando = false;
-  if (document.pointerLockElement) document.exitPointerLock();
+  liberarRaton();
   colocarEnArena();
   hud.ocultarResultado();
   hud.ocultarMarcador();
@@ -1136,11 +1337,12 @@ function iniciarCampana() {
 }
 
 function abrirMultijugador() {
+  limpiarPausa();
   cerrarSalaSilenciosa();
   pantalla = 'multijugador';
   modo = 'menu';
   jugando = false;
-  if (document.pointerLockElement) document.exitPointerLock();
+  liberarRaton();
   colocarEnArena();
   hud.ocultarPartida();
   hud.ocultarTablaRed();
@@ -1242,7 +1444,7 @@ function entrarArenaRed() {
 
 function salirDeSala() {
   cerrarSalaSilenciosa();
-  if (document.pointerLockElement) document.exitPointerLock();
+  liberarRaton();
   jugando = false;
   pantalla = 'multijugador';
   modo = 'menu';
@@ -1257,8 +1459,9 @@ function salirDeSala() {
 }
 
 function volverAlMenu() {
+  limpiarPausa();
   cerrarSalaSilenciosa();
-  if (document.pointerLockElement) document.exitPointerLock();
+  liberarRaton();
   jugando = false;
   modo = 'menu';
   pantalla = 'menu';
@@ -1334,6 +1537,7 @@ function actualizarRemotos(dt) {
 
 // --- Historia -----------------------------------------------------------
 function cargarPrologo() {
+  limpiarPausa();
   cancelarEntrada();
   cancelarDespliegue();
   terminarEmote();
@@ -1344,7 +1548,7 @@ function cargarPrologo() {
   menu.ocultar();
   hud.mostrarPartida();
   f3.mostrar(false);
-  if (document.pointerLockElement) document.exitPointerLock();
+  liberarRaton();
   mision = null;
   bots = [];
   proyectiles = [];
@@ -1367,10 +1571,23 @@ function cargarPrologo() {
   hud.ponerObjetivo('Registro de identidad', 'IRON VEIL');
   hud.actualizarTiempo(0);
   hud.ponerVida(jugador.vida, jugador.vidaMax);
-  hud.mostrarBriefing(PROLOGO, () => cargarMision(0));
+  hud.mostrarBriefing(
+    {
+      ...PROLOGO,
+      ficha: [
+        ['REGISTRO', 'IDENTIDAD CIVIL PENDIENTE', 'ancho'],
+        ['PRUEBAS', '5 MISIONES · 1 TORNEO FINAL'],
+        ['OPERATIVO', '3 CLASES · 10 CAMUFLAJES'],
+      ],
+      consejo:
+        'Completa las cinco pruebas para recuperar tu identidad. Tu perfil, la XP y los camuflajes quedan guardados en este navegador.',
+    },
+    () => cargarMision(0)
+  );
 }
 
 function cargarMision(indice) {
+  limpiarPausa();
   cancelarEntrada();
   cancelarDespliegue();
   terminarEmote();
@@ -1381,7 +1598,7 @@ function cargarMision(indice) {
   menu.ocultar();
   hud.mostrarPartida();
   f3.mostrar(false);
-  if (document.pointerLockElement) document.exitPointerLock();
+  liberarRaton();
   indiceMision = indice;
   const cfg = CAMPANA[indice];
   const guion = MISIONES[cfg.id];
@@ -1407,7 +1624,31 @@ function cargarMision(indice) {
   hud.ocultarCuentaAtras();
   if (cfg.tipo === 'puntos') hud.mostrarMarcador(mision.puntosJugador, mision.puntosRival, cfg.limite);
   else hud.ocultarMarcador();
-  hud.mostrarBriefing({ ...guion, lineas: [] }, empezar);
+  const clase = obtenerClase(perfil.clase);
+  const primaria = armaJugador('primaria');
+  const secundaria = armaJugador('secundaria');
+  const habilidad = HABILIDADES[perfil.clase];
+  const ficha = [
+    ['OBJETIVO', guion.objetivo, 'ancho'],
+    ['LUGAR', guion.lugar],
+    ['MODALIDAD', guion.modalidad ?? 'MISIÓN DE CAMPAÑA'],
+  ];
+  if (guion.rival) ficha.push(['RIVAL', guion.rival, 'acento']);
+  hud.mostrarBriefing(
+    {
+      ...guion,
+      lineas: [],
+      ficha,
+      dotacion: {
+        clase: `${clase.nombre.toUpperCase()} · ${clase.vida} VIDA`,
+        primaria: primaria.nombre,
+        secundaria: secundaria.nombre,
+        habilidad: habilidad?.nombre ?? null,
+      },
+      consejo: guion.consejo,
+    },
+    empezar
+  );
 }
 
 // --- Entrada cinematográfica -------------------------------------------
@@ -1441,7 +1682,7 @@ function iniciarEntrada({
   hud.ocultarCuentaAtras();
   hud.ocultarPartida();
   hud.mostrarCruceta(false);
-  if (document.pointerLockElement) document.exitPointerLock();
+  liberarRaton();
   vista.permitirBloqueo(false);
   camaraEntrada.configurar({ tipo, mision, aparicion });
   entrada.mostrar(
@@ -1688,7 +1929,7 @@ function completar() {
   cancelarDespliegue();
   jugando = false;
   mision.completa = true;
-  if (document.pointerLockElement) document.exitPointerLock();
+  liberarRaton();
 
   const cfg = CAMPANA[indiceMision];
   const esFinal = indiceMision === CAMPANA.length - 1;
@@ -2057,7 +2298,7 @@ function bucle() {
   }
 
   const enMenu = !jugando && ['titulo', 'menu', 'multijugador', 'sala'].includes(pantalla);
-  audio.musicaMenu(enMenu);
+  audio.musicaMenu(enMenu && ajustes.musicaMenu);
   indicadorHabilidad.actualizar(estado, perfil.clase, jugando && !controlesBloqueados());
 
   if (entradaActiva) {
@@ -2157,14 +2398,16 @@ function bucle() {
     jugando && estado && !entradaActiva && !emote && !(despliegue.activo && despliegue.fase < 2);
   const velPlano = estado ? Math.hypot(estado.vx ?? 0, estado.vz ?? 0) : 0;
   const enSueloAhora = !estado || !!estado.enSuelo;
-  if (estado && enSueloAhora && !estabaEnSuelo && velVerticalAnterior < -2.5) {
+  if (estado && enSueloAhora && !estabaEnSuelo && velVerticalAnterior < -2.5 && ajustes.sacudidaCamara) {
     caidaCamara = Math.min(0.18, -velVerticalAnterior * 0.014);
   }
   estabaEnSuelo = enSueloAhora;
   velVerticalAnterior = estado?.vy ?? 0;
   caidaCamara *= Math.exp(-dt * 9.5);
   const objetivoCabeceo =
-    enPrimeraPersona && estado.enSuelo && !estado.deslizando ? Math.min(1, velPlano / 6.5) : 0;
+    enPrimeraPersona && estado.enSuelo && !estado.deslizando && ajustes.sacudidaCamara
+      ? Math.min(1, velPlano / 6.5)
+      : 0;
   cabeceoSuave += (objetivoCabeceo - cabeceoSuave) * Math.min(1, dt * 8);
   if (cabeceoSuave > 0.002) faseCabeceo += dt * (5.2 + velPlano * 0.85);
   const bobEscala = (apuntando ? 0.4 : 1) * cabeceoSuave;
@@ -2238,7 +2481,7 @@ function bucle() {
       ladeoObjetivo = -0.09 * lado;
     }
     ladeoCamara += (ladeoObjetivo - ladeoCamara) * Math.min(1, dt * 9);
-    const sacudida = traumaCamara * traumaCamara;
+    const sacudida = ajustes.sacudidaCamara ? traumaCamara * traumaCamara : 0;
     camara.rotation.x += (apuntando ? 0.55 : 1) * retrocesoCamara + (Math.random() - 0.5) * 2 * sacudida * 0.022;
     camara.rotation.y += guinadaCamara + (Math.random() - 0.5) * 2 * sacudida * 0.022;
     camara.rotation.z += ladeoCamara + bobRoll + (Math.random() - 0.5) * 2 * sacudida * 0.03;
@@ -2246,13 +2489,16 @@ function bucle() {
     ladeoCamara += (0 - ladeoCamara) * Math.min(1, dt * 8);
   }
 
+  // El campo de visión parte del ajuste del jugador; apuntar lo acerca y
+  // correr/deslizarse lo abre un poco, como antes con el 76 por defecto.
+  const fovNormal = ajustes.fov;
   const fovObjetivo = apuntando
-    ? 58
+    ? Math.max(45, fovNormal - 18)
     : enPrimeraPersona && estado.deslizando
-      ? 82
+      ? fovNormal + 6
       : enPrimeraPersona && estado.enPared
-        ? 79
-        : 76;
+        ? fovNormal + 3
+        : fovNormal;
   if (Math.abs(camara.fov - fovObjetivo) > 0.02) {
     camara.fov += (fovObjetivo - camara.fov) * Math.min(1, dt * 12);
     camara.updateProjectionMatrix();
@@ -2280,7 +2526,8 @@ function bucle() {
   combate.actualizar({
     bots: modo === 'red' ? remotos : bots,
     proyectiles,
-    dt,
+    // En pausa se congelan también animaciones, sangre y partículas.
+    dt: enPausa ? 0 : dt,
     duenoLocal: modo === 'red' ? sala?.id : 'jugador',
   });
 
@@ -2386,9 +2633,25 @@ const menu = crearMenu({
   alElegirClase: elegirClase,
   alElegirCamuflaje: elegirCamuflaje,
   alElegirCalidad: cambiarCalidadGrafica,
+  alAbrirAjustes: mostrarAjustes,
+  alAbrirAyuda: mostrarAyuda,
 });
 menu.mostrarPerfil(perfil);
 menu.mostrarCalidad(calidadGrafica);
+
+pausaUI = crearPausa({
+  alReanudar: reanudarJuego,
+  alReiniciar: reiniciarDesdePausa,
+  alAjustes: mostrarAjustes,
+  alAyuda: mostrarAyuda,
+  alSalir: salirDesdePausa,
+});
+ajustesUI = crearAjustes({
+  alCambiar: ajustarAjuste,
+  alRestablecer: restablecerTodosAjustes,
+  alCerrar: ocultarAjustes,
+});
+ayudaUI = crearAyuda({ alCerrar: ocultarAyuda });
 
 prepararFondo();
 iniciarPantallaTitulo(mostrarPrincipal);
@@ -2410,6 +2673,20 @@ window.juego = {
     return { ...presetCalidad(calidadGrafica), fuenteEntorno: entornosActivos.fuente };
   },
   cambiarCalidad(valor) { return cambiarCalidadGrafica(valor); },
+  get enPausa() { return enPausa; },
+  get pausaVisible() { return !!pausaUI?.visible; },
+  get ajustes() { return { ...ajustes }; },
+  get ajustesPorDefecto() { return { ...AJUSTES_POR_DEFECTO }; },
+  get ajustesVisible() { return ajustesAbiertos; },
+  get ayudaVisible() { return ayudaAbierta; },
+  pausar() { return pausarJuego(); },
+  reanudar() { return reanudarJuego(); },
+  abrirAjustes() { return mostrarAjustes(); },
+  cerrarAjustes() { return ocultarAjustes(); },
+  abrirAyuda() { return mostrarAyuda(); },
+  cerrarAyuda() { return ocultarAyuda(); },
+  aplicarAjuste(clave, valor) { return ajustarAjuste(clave, valor); },
+  restablecerAjustes() { return restablecerTodosAjustes(); },
   get jugando() { return jugando; },
   get controlesBloqueados() { return controlesBloqueados(); },
   get hudVisible() {

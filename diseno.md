@@ -1,6 +1,6 @@
 # VATIO — diseño en una página
 
-**Título provisional.** Versión 0.6.0 · sesión 6 de 8.
+**Título provisional.** Versión 0.7.0 · sesión 7 de 8.
 *Un juego pequeño que se acaba, porque lo que queda fuera se decide el primer día.*
 
 **Regla central:** *Eliminación a N puntos — cada baja suma un punto, primero a N gana la partida. El movimiento es el arma.*
@@ -18,7 +18,7 @@
 - **Multijugador:** sala de código de 4 letras, host autoritativo (15 Hz input / 5 Hz estado / interpolación 100 ms), herencia de anfitrión, ranking local y adaptador de BD con RLS preparado.
 - **Distrito 09 (multijugador):** mapa urbano con dos avenidas en cruz, plaza central, cuatro manzanas de edificios, callejones para wall-run, azoteas conectadas por escalerillas y una pasarela elevada. La campaña conserva la arena vertical.
 - **Arena neón ilustrada:** low-poly con colores saturados, cielo con degradado, planeta anillado, ciudad lejana, carteles, cristales flotantes y rejilla de energía. Render a resolución completa con antialias, tonemapping, sombras suaves y viñeta. Armas y balas visibles (trazadoras cian propias / naranjas rivales), mira al apuntar y gestos/bailes en tercera persona.
-- **Menú, cuenta atrás, marcador, pantalla final, ajustes, sonido.**
+- **Menú, pausa, cuenta atrás, marcador, pantalla final, ajustes, ayuda y sonido.**
 
 ## Lo que queda fuera (y sigue fuera)
 
@@ -126,7 +126,7 @@ de física aparte. `three` solo se usa en `render/` y en el bucle de `main.js`.
 | 4 | **Hito 1: la historia se puede terminar** | Misiones 4 y 5, prólogo y epílogo, cuenta atrás, marcador, pantalla final. Balance con `simular.js` |
 | 5 | **Multijugador I** | «Crear sala» de 4 letras, todos se ven moverse |
 | 6 | **Multijugador II** ✅ | Vestíbulo, partidas completas en red, disparos validados, herencia de anfitrión, ranking local + SQL con RLS listo. **Rediseño visual:** arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y placas subdérmicas, arma VK-7 detallada en primera persona, sangre y despojos, y balas visibles. **Ampliación:** bots más móviles y resistentes, música procedural, mira con clic derecho, slide con Q, gestos/bailes, perfil con XP/niveles, tres clases jugables, diez camuflajes desbloqueables y muerte animada por fases |
-| 7 | **Juego completo** | Estados, ajustes, ayuda y acabado de briefings |
+| 7 | **Juego completo** ✅ | Pausa en campaña (reanudar, reiniciar, salir), ajustes de audio/controles/cámara/FOV/gráficos persistidos en caliente, ayuda con controles, movimiento, clases y modos, y briefings de expediente con objetivo, lugar, modalidad, rival, dotación y consejo de campo |
 | 8 | **Release y defensa** | 1.0 publicada con documentación |
 
 ## La presentación

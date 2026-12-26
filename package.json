@@ -1,16 +1,16 @@
 {
   "name": "vatio",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
-  "description": "Vatio (título provisional) — FPS arena con wall-run. Campaña completa y multijugador local con ranking (sesión 6 de 8).",
+  "description": "Vatio (título provisional) — FPS arena con wall-run. Campaña completa y multijugador local con ranking (sesión 7 de 8).",
   "scripts": {
     "start": "vite --open --host 127.0.0.1",
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview",
     "captura": "node tools/captura.mjs",
-    "pruebas": "node tools/prueba-movimiento.mjs && node tools/prueba-combate.mjs && node tools/prueba-salas.mjs && node tools/prueba-progresion.mjs && node tools/prueba-arsenal.mjs && node tools/prueba-red.mjs",
+    "pruebas": "node tools/prueba-movimiento.mjs && node tools/prueba-combate.mjs && node tools/prueba-salas.mjs && node tools/prueba-progresion.mjs && node tools/prueba-arsenal.mjs && node tools/prueba-red.mjs && node tools/prueba-ajustes.mjs",
     "humo": "node tools/humo-navegador.mjs",
     "simular": "node tools/simular.mjs",
     "armas": "node tools/exportar-armas.mjs"

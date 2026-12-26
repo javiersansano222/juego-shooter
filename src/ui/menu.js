@@ -145,6 +145,15 @@ export function crearMenu(acciones = {}) {
                    letter-spacing: 0.14em; cursor: pointer; transition: color 0.15s, border-color 0.15s; }
     .menu-volver:hover { color: #c8f7ff; border-color: rgba(125, 239, 255, 0.55); }
     .menu-volver::before { content: '← '; opacity: 0.7; }
+    .menu-utiles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px; }
+    .menu-utiles .menu-volver { margin-top: 0; }
+    .menu-herramienta { padding: 9px 14px; background: rgba(8, 10, 26, 0.62);
+                        border: 1px solid rgba(255, 209, 102, 0.26); color: #e8d5a6; font: inherit;
+                        font-size: 11px; letter-spacing: 0.14em; cursor: pointer;
+                        clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+                        transition: color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
+    .menu-herramienta:hover { color: #fff3cc; border-color: var(--v-ambar); transform: translateY(-1px);
+                              box-shadow: 0 0 18px rgba(255, 209, 102, 0.16); }
 
     /* --- Opciones gráficas ----------------------------------------------- */
     .menu-graficos { width: min(520px, 100%); box-sizing: border-box; margin-top: 20px; padding: 11px 13px 10px;
@@ -344,7 +353,7 @@ export function crearMenu(acciones = {}) {
       .principal-col, .menu-col, .menu-perfil, .menu-ranking, .lobby-col, .menu-lista-col { width: min(520px, 92vw); max-width: none; }
       .principal-col { align-items: center; text-align: center; }
       .principal-col .menu-modos { align-items: stretch; }
-      .principal-col .menu-volver { align-self: center; }
+      .principal-col .menu-utiles { justify-content: center; }
       .perfil-vitrina { display: none; }
       .menu-capa[data-pantalla="multijugador"], .menu-capa[data-pantalla="vestibulo"] { align-items: center; }
     }
@@ -385,7 +394,11 @@ export function crearMenu(acciones = {}) {
             <span class="modo-nota">Sala local · todos contra todos · ranking</span>
           </div>
         </div>
-        <button type="button" class="menu-volver menu-a-titulo">Volver al título</button>
+        <div class="menu-utiles">
+          <button type="button" class="menu-volver menu-a-titulo">Volver al título</button>
+          <button type="button" class="menu-herramienta menu-ajustes" title="Sonido, controles, cámara y gráficos">AJUSTES</button>
+          <button type="button" class="menu-herramienta menu-ayuda" title="Controles, movimiento, clases y modos">AYUDA</button>
+        </div>
         <div class="menu-graficos">
           <div class="perfil-etiqueta"><span>GRÁFICOS</span><span class="pista">CALIDAD</span></div>
           <div class="menu-graficos-fila" role="group" aria-label="Calidad gráfica">
@@ -584,6 +597,12 @@ export function crearMenu(acciones = {}) {
   });
   raiz.querySelector('.menu-a-titulo').addEventListener('click', () => mostrar('titulo'));
   raiz.querySelector('.menu-a-principal').addEventListener('click', () => mostrar('principal'));
+  raiz.querySelector('.menu-ajustes').addEventListener('click', () => {
+    if (acciones.alAbrirAjustes) acciones.alAbrirAjustes();
+  });
+  raiz.querySelector('.menu-ayuda').addEventListener('click', () => {
+    if (acciones.alAbrirAyuda) acciones.alAbrirAyuda();
+  });
 
   raiz.querySelector('.menu-crear').addEventListener('click', () => {
     limpiarError();

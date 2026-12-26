@@ -2,7 +2,7 @@
 
 FPS 3D con wall-run: campaña en una arena neón de atardecer espacial y multijugador en el Distrito 09, una ciudad de calles, azoteas y pasarelas. Incluye salas por código e historia corta contra bots.
 
-Mundo de Chispa. **8 sesiones, versión 1.0 al final.** Ahora: **0.6.0 — multijugador completo, ranking, clases con arsenal y habilidades propias, audio y gráficos PBR**. El proyecto nació como *Vatio* (título provisional) y ahora se presenta como **IRON VEIL**.
+Mundo de Chispa. **8 sesiones, versión 1.0 al final.** Ahora: **0.7.0 — juego completo: campaña, multijugador, PBR realista, pausa, ajustes, ayuda y briefings de expediente**. El proyecto nació como *Vatio* (título provisional) y ahora se presenta como **IRON VEIL**.
 
 El diseño completo (qué entra, qué queda fuera y el guion de la historia): **[diseno.md](diseno.md)**.
 
@@ -16,8 +16,8 @@ y toda la lógica de juego (movimiento, bots, proyectiles, red, ranking) es Java
 npm install
 npm start          # arranca el juego en http://127.0.0.1:5173 y lo abre en el navegador
 npm run dev        # servidor de desarrollo en http://127.0.0.1:5173 (sin abrir el navegador)
-npm run pruebas    # lógica pura en node, sin navegador (6 suites, 74 comprobaciones)
-npm run humo       # navegador real: portada, campaña completa, arsenal/recarga y dos pestañas en red
+npm run pruebas    # lógica pura en node, sin navegador (7 suites, 81 comprobaciones)
+npm run humo       # navegador real: menú, ajustes/ayuda, pausa, campaña, arsenal y red (100 comprobaciones)
 npm run simular    # 450 partidas por misión: balance de las misiones 3, 4 y 5
 npm run captura    # captura sin pantalla → capturas/actual.png
 npm run armas      # regenera los GLB de las seis armas desde los modelos procedurales
@@ -45,7 +45,7 @@ Arranque → portada animada IRON VEIL (pantalla de título) → menú principal
 - Si el anfitrión sale a mitad de partida, **el siguiente jugador hereda** el último estado y la partida continúa.
 - Al terminar, el resultado muestra la **clasificación de la partida**, el anfitrión guarda los resultados en el ranking local y todos pueden volver al vestíbulo para la revancha.
 - Cada partida abre con una **entrada cinematográfica** de 8,6 s (3,6 s si repites misión o revancha): plano del escenario, rótulo, objetivo, rival y una o dos líneas de VEIL, NEXO o TRUENO. Se salta con **Espacio, Enter, Escape o clic**; después llega la cuenta atrás 3-2-1 de siempre. La entrada no depende del audio para terminar.
-- El menú es claro y directo: Campaña y Multijugador como tarjetas grandes, y el panel de perfil con nivel, barra de XP, vista en vivo del operativo, clases (con sus armas y habilidad), camuflajes y resumen de la dotación equipada. Ajustes y acabado llegan en la sesión 7.
+- El menú es claro y directo: Campaña y Multijugador como tarjetas grandes, y el panel de perfil con nivel, barra de XP, vista en vivo del operativo, clases (con sus armas y habilidad), camuflajes y resumen de la dotación equipada. La sesión 7 (0.7.0) añade **AJUSTES**, **AYUDA**, pausa en campaña y briefings de expediente.
 
 La red sigue siendo **local, entre pestañas del mismo navegador**, con `BroadcastChannel`
 (`src/red/salaLocal.js`). La interfaz ya habla el protocolo definitivo (`entrar`, `mover`, `empezar`,
@@ -360,7 +360,9 @@ El audio combina Web Audio procedural con clips generados para el proyecto en `p
 - **Pared:** roce al engancharse a una pared para el wall-run.
 
 Los navegadores bloquean el audio hasta el primer gesto del usuario. La música arranca en cuanto haces
-el primer clic o pulsas una tecla; si recargas la página, volverá a esperar ese gesto.
+el primer clic o pulsas una tecla; si recargas la página, volverá a esperar ese gesto. En **AJUSTES** se
+regulan el volumen general, la música, los efectos y el ambiente de los menús (por defecto 70/60/90), y los
+cambios se aplican en caliente sin recrear el contexto de audio.
 
 ## Controles
 
@@ -374,7 +376,35 @@ el primer clic o pulsas una tecla; si recargas la página, volverá a esperar es
 - **1-4** gestos y bailes: saludar, bailar, celebrar y provocar (vista en tercera persona;
   dispara, salta o muévete para salir)
 - **F3** (o Fn+F3) panel de datos: fps, llamadas de dibujo, velocidad, estado, vida, red
-- **MENÚ** (abajo a la derecha) deja la partida y vuelve al menú principal
+- **ESC** pausa la campaña (congela la partida); desde la pausa se reanuda, reinicia la misión, abre ajustes o ayuda, o sale al menú
+- **MENÚ** (abajo a la derecha) pausa la campaña; en multijugador sale de la partida y vuelve al menú principal
+
+## Sesión 7: juego completo (0.7.0)
+
+- **Estados y pausa:** `pantalla` añade el estado `pausa`. **ESC** o el botón **MENÚ** pausan la campaña: se congela
+  la simulación (lógica, reloj de misión, bots, animaciones, sangre y partículas), se oculta el HUD, se suelta el
+  pointer lock y se muestra un panel con **REANUDAR**, **REINICIAR MISIÓN**, **AJUSTES**, **AYUDA** y
+  **SALIR AL MENÚ**. Perder el pointer lock (Escape del navegador, cambiar de ventana) pausa automáticamente,
+  mientras que las salidas de ratón pedidas por el propio juego no; **ESC** reanuda y devuelve HUD y control.
+  El multijugador en red no se pausa porque la partida es en tiempo real.
+- **Ajustes:** `src/ui/ajustes.js` (overlay), `src/logic/ajustes.js` (lógica pura) y `src/red/ajustesLocal.js`
+  (`vatio:ajustes:v1`). Incluye volumen general, música y efectos (aplicados en `audio.js` antes y después de
+  crear el AudioContext), música de los menús, sensibilidad del ratón (0,4–2,4×), invertir eje Y, FOV (64–100°),
+  sacudida de cámara/cabeceo al correr y los presets de calidad baja/media/alta sincronizados con
+  `vatio:graficos:v1`. Todo se aplica en caliente; **RESTABLECER** vuelve a 70/60/90, 1,00×, 76° y calidad media.
+  Se abre desde el menú principal y desde la pausa, y se cierra con **VOLVER** o **ESC**.
+- **Ayuda:** `src/ui/ayuda.js` es un manual de campo con 12 atajos, movimiento (doble salto, wall-run y slide),
+  modos y consejos, y las tres clases con vida, habilidad (con su recarga) y armas. Se abre desde el menú y la
+  pausa, se cierra con **VOLVER** o **ESC** y no altera la partida.
+- **Briefings de expediente:** `src/ui/hud.js` pinta una ficha con **OBJETIVO**, **LUGAR**, **MODALIDAD** y
+  **RIVAL** (cuando existe), la dotación equipada (clase, vida, primaria, secundaria y habilidad) y un
+  **CONSEJO DE CAMPO** por misión definido en `src/historia/guion.js`. El prólogo conserva sus líneas de
+  VEIL/NEXO con ficha de registro; el diálogo de misión sigue reservado a la entrada cinematográfica.
+- **Pruebas:** nueva suite pura `tools/prueba-ajustes.mjs` (normalización, límites, conversiones, almacén local
+  y tolerancia a fallos) añadida a `npm run pruebas`; `npm run humo` cubre ahora 100 comprobaciones con menú →
+  ajustes/ayuda → briefing → pausa con ajustes/ayuda anidados → reanudar → campaña completa y red.
+- **Capturas nuevas:** `capturas/sesion-07-ajustes.png`, `sesion-07-ajustes-cambiados.png`, `sesion-07-ayuda.png`,
+  `sesion-07-briefing.png` y `sesion-07-pausa.png`.
 
 ## La historia (0.6.0)
 
@@ -391,7 +421,7 @@ tu registro y **TRUENO** advierte de que los archivos ocultan el origen de los o
 | 5 | Detrás del velo | Primero a 15 contra Trueno + 2 operativos; empiezas 0–3 y con las luces bajas |
 
 El prólogo y el epílogo usan los rótulos «IRON VEIL · ARCHIVO DE LA CIUDAD» e «IRON VEIL · ARCHIVO
-RECUPERADO»; los textos viven en `src/historia/guion.js`. El briefing de cada misión resume objetivo y lugar, y
+RECUPERADO»; los textos viven en `src/historia/guion.js`. El briefing de cada misión es un expediente con objetivo, lugar, modalidad, rival, dotación y consejo de campo;
 las líneas de VEIL, NEXO y TRUENO se reservan para la entrada cinematográfica.
 
 Los operativos llevan placas subdérmicas que reducen el daño recibido (`blindaje` en `src/logic/bots.js`).
@@ -562,8 +592,8 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - [x] **Sesión 4** — hito 1: prólogo, misiones 4-5, cuenta atrás, marcador, derrota/epílogo y balance con partidas simuladas
 - [x] **Sesión 5** — título con contexto, menú, crear/unirse a sala por código, vestíbulo y avatares que se mueven entre pestañas
 - [x] **Sesión 6** — multijugador II: partidas a 10 en red, host autoritativo, disparos validados, respawn, herencia de anfitrión, ranking local y adaptador Supabase + SQL con RLS. Incluye el **rediseño visual**: arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y blindaje subdérmico, arma VK-7 detallada en primera persona, sangre y despojos, balas visibles, música procedural, mira y gestos/bailes. **Ampliación:** perfil con XP/niveles, tres clases jugables, diez camuflajes desbloqueables y muerte animada por fases. **Ampliación 0.6.0:** rebrand **IRON VEIL** con portada animada y nueva historia; habilidades de clase con **E**; arsenal único por clase (seis armas con modelos procedurales), munición, recarga animada con **R** y cambio con **X**; posprocesado, entornos HDR, materiales PBR de Poly Haven, manos en primera persona y audio propio con voz
-- [ ] Sesión 7 — juego completo: estados, ajustes, ayuda y acabado
-- [ ] Sesión 8 — release y defensa (1.0)
+- [x] **Sesión 7** — juego completo: pausa en campaña con reanudar/reiniciar/salir, ajustes de audio, controles, cámara, FOV y gráficos persistidos en caliente, ayuda con controles/movimiento/clases/modos, y briefings de expediente con dotación y consejo de campo. **Versión 0.7.0**
+- [ ] **Sesión 8** — release y defensa (1.0 publicada con documentación)
 
 ## Evidencia visual
 
@@ -586,6 +616,10 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - `capturas/sesion-06-arena.png` — partida en red con tabla de jugadores
 - `capturas/sesion-06-resultado.png` — resultado, clasificación de la partida y opción de revancha
 - `capturas/sesion-06-ranking.png` — ranking local tras la partida
+- `capturas/sesion-07-ajustes.png` / `sesion-07-ajustes-cambiados.png` — ajustes de audio, controles, cámara y gráficos antes y después de aplicarlos
+- `capturas/sesion-07-ayuda.png` — manual de campo con controles, movimiento, modos y clases
+- `capturas/sesion-07-briefing.png` — briefing de expediente con objetivo, lugar, modalidad, dotación y consejo
+- `capturas/sesion-07-pausa.png` — estado de pausa en campaña con reanudar, reiniciar, ajustes, ayuda y salir
 - `capturas/sesion-05-*.png` — título, menú, multijugador, vestíbulo y arena de la sesión 5
 - `capturas/sesion-04-*.png` — campaña completa: prólogo, cuenta atrás, torneo, derrota, final y epílogo
 
