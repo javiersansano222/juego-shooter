@@ -1,6 +1,6 @@
-# VATIO — diseño en una página
+# IRON VEIL (Vatio) — diseño en una página
 
-**Título provisional.** Versión 0.7.0 · sesión 7 de 8.
+**Versión 1.0.0 · publicación final (8 de 8 sesiones).**
 *Un juego pequeño que se acaba, porque lo que queda fuera se decide el primer día.*
 
 **Regla central:** *Eliminación a N puntos — cada baja suma un punto, primero a N gana la partida. El movimiento es el arma.*
@@ -127,7 +127,7 @@ de física aparte. `three` solo se usa en `render/` y en el bucle de `main.js`.
 | 5 | **Multijugador I** | «Crear sala» de 4 letras, todos se ven moverse |
 | 6 | **Multijugador II** ✅ | Vestíbulo, partidas completas en red, disparos validados, herencia de anfitrión, ranking local + SQL con RLS listo. **Rediseño visual:** arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y placas subdérmicas, arma VK-7 detallada en primera persona, sangre y despojos, y balas visibles. **Ampliación:** bots más móviles y resistentes, música procedural, mira con clic derecho, slide con Q, gestos/bailes, perfil con XP/niveles, tres clases jugables, diez camuflajes desbloqueables y muerte animada por fases |
 | 7 | **Juego completo** ✅ | Pausa en campaña (reanudar, reiniciar, salir), ajustes de audio/controles/cámara/FOV/gráficos persistidos en caliente, ayuda con controles, movimiento, clases y modos, y briefings de expediente con objetivo, lugar, modalidad, rival, dotación y consejo de campo |
-| 8 | **Release y defensa** | 1.0 publicada con documentación |
+| 8 | **Release y defensa** ✅ | Versión 1.0.0 publicada: paquete web con lanzador, release y tag `v1.0.0`, manual de juego, guía de defensa, changelog, suite de publicación y build de producción verificado |
 
 ## La presentación
 
@@ -179,3 +179,10 @@ lean de un vistazo:
 4. **Medir antes de tocar el balance.** Simular partidas enteras y contar bajas, rachas y diferencias, antes y después de cada cambio.
 
 **Si se empezara otra vez:** (1) el anfitrión y los mensajes dibujados en la sesión 1 aunque no se programen hasta la 5; (2) la prueba de dos navegadores el mismo día que el primer mensaje por la red; (3) el panel F3 desde la primera escena — *hecho, está en esta sesión*.
+
+## Cierre 1.0.0 (29/12/2026)
+
+- **Publicado:** [release v1.0.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0) con el paquete jugable `iron-veil-1.0.0-web.zip` (build `dist/`, lanzador `Vatio`, `LEEME.txt` y créditos).
+- **Documentación:** [README](README.md), [manual de juego](docs/MANUAL.md), [guía de defensa](docs/DEFENSA.md) y [changelog](CHANGELOG.md).
+- **Verificación final:** 8 suites puras (86 comprobaciones), 101 comprobaciones de humo en navegador real, build de producción comprobado en `vite preview`, suite de publicación y rendimiento medido por encima de 60 fps a 1080p.
+- **Alcance:** todo lo previsto en «Lo que entra» está implementado; «Lo que queda fuera» se mantiene fuera salvo las ampliaciones ya documentadas (clases, camuflajes, arsenal por clase, realismo por fases).

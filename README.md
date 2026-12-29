@@ -2,9 +2,11 @@
 
 FPS 3D con wall-run: campaña en una arena neón de atardecer espacial y multijugador en el Distrito 09, una ciudad de calles, azoteas y pasarelas. Incluye salas por código e historia corta contra bots.
 
-Mundo de Chispa. **8 sesiones, versión 1.0 al final.** Ahora: **0.7.0 — juego completo: campaña, multijugador, PBR realista, pausa, ajustes, ayuda y briefings de expediente**. El proyecto nació como *Vatio* (título provisional) y ahora se presenta como **IRON VEIL**.
+Mundo de Chispa. **Versión 1.0.0 — publicación final (8 de 8 sesiones).** Campaña, multijugador local, PBR realista, pausa, ajustes, ayuda y briefings de expediente. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
 
 El diseño completo (qué entra, qué queda fuera y el guion de la historia): **[diseno.md](diseno.md)**.
+
+**Publicación:** [release v1.0.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
 
 **Motor:** Three.js 0.187 sobre WebGL2 (renderer PBR con tone mapping ACES Filmic, sombras PCF suaves y
 posprocesado propio), empaquetado con Vite 8. La interfaz y el HUD son DOM/CSS, el audio es Web Audio procedural
@@ -16,13 +18,34 @@ y toda la lógica de juego (movimiento, bots, proyectiles, red, ranking) es Java
 npm install
 npm start          # arranca el juego en http://127.0.0.1:5173 y lo abre en el navegador
 npm run dev        # servidor de desarrollo en http://127.0.0.1:5173 (sin abrir el navegador)
-npm run pruebas    # lógica pura en node, sin navegador (7 suites, 81 comprobaciones)
-npm run humo       # navegador real: menú, ajustes/ayuda, pausa, campaña, arsenal y red (100 comprobaciones)
+npm run pruebas    # lógica pura en node, sin navegador (8 suites, 86 comprobaciones)
+npm run humo       # navegador real: menú, ajustes/ayuda, pausa, campaña, arsenal y red (101 comprobaciones)
 npm run simular    # 450 partidas por misión: balance de las misiones 3, 4 y 5
 npm run captura    # captura sin pantalla → capturas/actual.png
+npm run preview    # sirve el build de producción (dist/) en localhost
 npm run armas      # regenera los GLB de las seis armas desde los modelos procedurales
-npm run build      # build de producción
+npm run build      # build de producción en dist/
+python Vatio       # lanzador opcional: sirve dist/ y abre el navegador (requiere Python 3)
 ```
+
+## Publicación 1.0.0
+
+La versión **1.0.0** está publicada en GitHub Releases con el tag `v1.0.0` y el paquete jugable
+[`iron-veil-1.0.0-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0), que
+contiene el build de producción (`dist/`), el lanzador `Vatio`, un `LEEME.txt` con instrucciones y los
+créditos. Para jugar sin instalar Node: descomprimir el ZIP y ejecutar `python Vatio` (Python 3), o servir
+`dist/` con cualquier servidor estático. Requisitos: navegador de escritorio con WebGL2; el multijugador
+local usa dos o más pestañas del mismo navegador.
+
+- **Manual de juego:** [docs/MANUAL.md](docs/MANUAL.md) — arranque, controles, estados, campaña, clases,
+  camuflajes, multijugador, ajustes, solución de problemas y créditos.
+- **Guía de defensa:** [docs/DEFENSA.md](docs/DEFENSA.md) — resumen ejecutivo, guion de demo de 8–10
+  minutos, arquitectura, decisiones, evidencia de calidad, preguntas frecuentes y postmortem.
+- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.0.0, 0.7.0 y resumen de sesiones 1–6.
+- **Verificación de la release:** `npm run pruebas` (8 suites puras, 86 comprobaciones), `npm run humo`
+  (101 comprobaciones en navegador real), `npm run build` y comprobación del build en `vite preview`.
+  La suite `tools/prueba-release.mjs` valida versión, scripts, documentación, recursos críticos, lanzador
+  y limpieza del árbol antes de publicar.
 
 ## Cómo se entra
 
@@ -593,7 +616,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - [x] **Sesión 5** — título con contexto, menú, crear/unirse a sala por código, vestíbulo y avatares que se mueven entre pestañas
 - [x] **Sesión 6** — multijugador II: partidas a 10 en red, host autoritativo, disparos validados, respawn, herencia de anfitrión, ranking local y adaptador Supabase + SQL con RLS. Incluye el **rediseño visual**: arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y blindaje subdérmico, arma VK-7 detallada en primera persona, sangre y despojos, balas visibles, música procedural, mira y gestos/bailes. **Ampliación:** perfil con XP/niveles, tres clases jugables, diez camuflajes desbloqueables y muerte animada por fases. **Ampliación 0.6.0:** rebrand **IRON VEIL** con portada animada y nueva historia; habilidades de clase con **E**; arsenal único por clase (seis armas con modelos procedurales), munición, recarga animada con **R** y cambio con **X**; posprocesado, entornos HDR, materiales PBR de Poly Haven, manos en primera persona y audio propio con voz
 - [x] **Sesión 7** — juego completo: pausa en campaña con reanudar/reiniciar/salir, ajustes de audio, controles, cámara, FOV y gráficos persistidos en caliente, ayuda con controles/movimiento/clases/modos, y briefings de expediente con dotación y consejo de campo. **Versión 0.7.0**
-- [ ] **Sesión 8** — release y defensa (1.0 publicada con documentación)
+- [x] **Sesión 8** — release y defensa: versión **1.0.0** en paquete, API y menú; documentación de publicación ([manual](docs/MANUAL.md), [defensa](docs/DEFENSA.md), [changelog](CHANGELOG.md)); suite `prueba-release`; build de producción verificado en `vite preview`; tag `v1.0.0` y release de GitHub con el paquete jugable
 
 ## Evidencia visual
 
@@ -623,6 +646,6 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - `capturas/sesion-05-*.png` — título, menú, multijugador, vestíbulo y arena de la sesión 5
 - `capturas/sesion-04-*.png` — campaña completa: prólogo, cuenta atrás, torneo, derrota, final y epílogo
 
-Las capturas `sesion-06-*` y las de `visual-emote.png` / `visual-mira.png` se regeneran al ejecutar
-`npm run humo`; el resto de `visual-*` se hicieron con `tools/captura.mjs` (algunas con `CAPTURA_EVAL`
-para colocar la cámara o congelar un fotograma).
+Las capturas `sesion-06-*`, `sesion-07-*` y las de `visual-emote.png` / `visual-mira.png` se regeneran al
+ejecutar `npm run humo`; el resto de `visual-*` se hicieron con `tools/captura.mjs` (algunas con
+`CAPTURA_EVAL` para colocar la cámara o congelar un fotograma).

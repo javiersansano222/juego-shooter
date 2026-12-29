@@ -1,0 +1,251 @@
+# IRON VEIL 1.0.0 — guía de publicación y defensa
+
+Documento de apoyo para presentar, evaluar y defender el proyecto. Resume qué se entrega, cómo se
+demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué límites mantiene la versión 1.0.0.
+
+- **Juego:** IRON VEIL (antes *Vatio*)
+- **Versión:** 1.0.0 · 29 de diciembre de 2026
+- **Release:** https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0
+- **Paquete publicado:** `iron-veil-1.0.0-web.zip` (build `dist/` + lanzador `Vatio` + `LEEME.txt` + créditos)
+- **Código:** https://github.com/javiersansano222/juego-shooter
+- **Manual de juego:** [MANUAL.md](MANUAL.md) · **Historial:** [../CHANGELOG.md](../CHANGELOG.md)
+
+---
+
+## 1. Resumen en 30 segundos
+
+IRON VEIL es un FPS 3D de arena con **wall-run, doble salto y slide** hecho con Three.js/WebGL2 y Vite,
+con lógica de juego en JavaScript puro. Incluye una **campaña de cinco misiones** con historia, prólogo y
+epílogo; **multijugador local** entre pestañas con sala por código, host autoritativo y ranking; **tres
+clases**, **diez camuflajes** y **seis armas**; y un acabado visual que evolucionó en cinco fases realistas
+(HDRI y texturas PBR 1K/2K, fachadas y props reales, vegetación con tarjetas alfa, armas GLB y operativos
+riggeados). Todo se valida con pruebas puras, simulación de balance, 101 comprobaciones de humo en
+navegador y rendimiento medido muy por encima de 60 fps a 1080p.
+
+## 2. Cómo preparar la demo
+
+**Requisitos del entorno**
+
+- Node 20+ y npm para desarrollo; Chrome o Edge actualizado con WebGL2 y GPU activa.
+- Resolución recomendada 1920×1080 o 1280×720. Altavoces o auriculares (el audio arranca al primer clic).
+- Red local no necesaria: el multijugador usa `BroadcastChannel` entre pestañas del mismo navegador.
+
+**Preparación recomendada (5 minutos antes)**
+
+```bash
+npm ci
+npm run pruebas      # 8 suites puras, 86 comprobaciones
+npm run build        # build de producción en dist/
+npm run preview      # sirve dist/ en http://localhost:4173
+```
+
+- Alternativa empaquetada: descomprimir `iron-veil-1.0.0-web.zip` y ejecutar `python Vatio`.
+- Abrir Chrome/Edge en la URL indicada, ventana maximizada y zoom 100 %.
+- Opcional: en la consola del navegador, borrar claves (`localStorage.clear()`) para enseñar la portada y
+  el perfil desde nivel 1; si se quiere enseñar una clase o camuflaje bloqueado, se puede jugar la misión 1
+  (sube a nivel 2 y desbloquea Ceniza) o preparar el perfil antes de la demo.
+- No dejar servidores de pruebas antiguos ocupando el puerto: `npm run preview` usa 4173 y `npm run dev`
+  usa 5173.
+
+## 3. Guion de demo (8–10 minutos)
+
+| Minuto | Qué hacer | Qué señalar |
+|---|---|---|
+| 0:00–0:45 | Abrir la URL. Dejar pasar la **portada** y pulsar **Jugar** (o esperar su cierre; lo hace 5,2 s después del primer fotograma). | Portada animada, versión 1.0.0 en el pie y en el menú, vitrina 3D con el operativo GLB, perfil con nivel/XP. |
+| 0:45–1:30 | En el menú, cambiar a **Pesada** y a **Bosque**; volver a **Asalto/Chispa**. | El operativo cambia en vivo: tinte sRGB del camuflaje, equipo de clase rígido sobre huesos, arma y anillo. El perfil persiste en `localStorage` (`vatio:perfil:v1`). |
+| 1:30–2:30 | Abrir **AJUSTES**: mover volumen, sensibilidad y FOV; activar *Invertir eje Y*; cambiar a **Baja** y luego **Media**; pulsar **Restablecer**. Volver y abrir **AYUDA**. | Ajustes en caliente y persistidos (`vatio:ajustes:v1`), calidad sincronizada con `vatio:graficos:v1`, manual de campo con controles, movimiento, modos y clases. |
+| 2:30–3:15 | **CAMPAÑA**: leer el **briefing del prólogo** y entrar en la ciudad; ver el **briefing de misión 1** (expediente). Pulsar **Empezar**, ver la entrada y el despliegue. | Estados claros: briefing → entrada cinematográfica → ceremonia de despliegue → cuenta atrás/control. Ficha con objetivo, lugar, modalidad, dotación y consejo. |
+| 3:15–4:30 | Moverse con `WASD`, hacer doble salto, wall-run contra una pared y slide con `Q`; recorrer la zona de recarga. Disparar/apuntar si se quiere enseñar el arma. | Movimiento como lógica pura, cámara con FOV/bob/desenfoque, HUD, arma GLB en primera persona, PBR 1K/2K. |
+| 4:30–5:15 | En mitad de una misión, pulsar `ESC`: se abre **PAUSA**. Señalar que el tiempo y los bots quedan congelados; abrir **Ajustes** y volver con `ESC`; reanudar con **REANUDAR**. | Estado de pausa completo, bloqueo de controles, regreso a la partida con HUD y control. |
+| 5:15–6:15 | Completar la misión 1 (o pulsar `juego.irAMision(3)` en consola para ir al torneo) y enseñar el **resultado** con barra de XP y desbloqueo de **Ceniza**. | Progresión, niveles, recompensas y pantalla final. |
+| 6:15–7:15 | En la misión 2, cambiar a la secundaria con `X`, disparar, recargar con `R` y eliminar al bot; o ir al torneo y anotar bajas. | Seis armas con recarga animada, cargador real, HUD de arma, combate con bots y retroalimentación visual. |
+| 7:15–8:45 | **MULTIJUGADOR**: crear sala en la pestaña A, copiar el código, abrir la pestaña B en la misma URL, unirse con el código, iniciar desde el anfitrión, intercambiar disparos y terminar la partida. | Salas por código, vestíbulo, host autoritativo, validación de disparos, ranking local, clasificación y revancha. Si sobra tiempo, cerrar la pestaña del anfitrión para ver la herencia. |
+| 8:45–9:30 | Cierre: pulsar `F3` durante una partida para enseñar fps, llamadas y triángulos; mencionar `npm run pruebas`, `npm run humo` y `npm run build`. | Evidencia reproducible: 8 suites puras (86 checks), 101 comprobaciones de humo y rendimiento medido. |
+
+**Atajos útiles para la demo (consola, API `window.juego`)**
+
+- `juego.irAMision(3)` / `juego.irAMision(4)`: salta directo al torneo o a la final.
+- `juego.saltarCuentaAtras()` y `juego.saltarEntrada()`: aceleran la demo.
+- `juego.anotarPuntos(10)` / `juego.anotarRival(10)`: fuerzan un final de torneo.
+- `juego.cambiarCalidad('baja'|'media'|'alta')`, `juego.aplicarAjuste('fov', 90)`.
+- `juego.pausar()`, `juego.reanudar()`, `juego.abrirAjustes()`, `juego.abrirAyuda()`.
+
+## 4. Arquitectura
+
+```
+src/
+  logic/      Lógica pura SIN three, SIN DOM y SIN red (testeable en node)
+              movimiento, habilidadesMovimiento, proyectiles, bots, mision,
+              arsenal, progresion, partidaRed, salas, ranking, ajustes
+  mundo/      Datos de mapa y campaña (arena1, ciudad, campana)
+  historia/   guion.js: misiones, textos, voces, controles y consejos
+  audio/      Web Audio procedural + tema y voces propios
+  render/     Three.js 0.187: escena, cámara, pixel (postproceso), personaje,
+              arma, armasModelos, combate, entorno, calidad, pbr, texturas,
+              ciudad, vegetación, propsGLB, primeraPersona
+  red/        salaLocal (BroadcastChannel), perfilLocal, rankingLocal,
+              rankingSupabase, ajustesLocal
+  ui/         DOM/CSS: menú, HUD, portada, entrada, despliegue, pausa,
+              ajustes, ayuda, indicador de habilidad, panel F3, estilo
+  version.js  Nombre, versión y edición de publicación
+tools/
+  prueba-*.mjs    8 suites puras (movimiento, combate, salas, progresión,
+                  arsenal, red, ajustes, release)
+  humo-navegador.mjs  101 comprobaciones en navegador real con Puppeteer
+  simular.mjs     450 partidas por misión para balance
+  captura.mjs     captura headless para revisión visual
+  exportar-armas.mjs  exportador de los seis GLB de armas
+public/       HDRI 2K, texturas 1K/2K, GLB de armas/personaje/props, audio,
+              créditos
+supabase/     ranking.sql con RLS
+docs/         MANUAL.md, DEFENSA.md
+```
+
+**Flujo principal:** `index.html` → `src/main.js` orquesta entrada, estados, bucle fijo de lógica
+(`1/120 s`), render interpolado/visual, combate, red, audio y UI. `crearEscena` construye la arena de
+campaña y el Distrito 09; `crearArma` y `crearPersonaje` cargan GLB con respaldo procedural; `crearMenu`,
+`crearHUD`, `crearPausa`, `crearAjustes` y `crearAyuda` son capas DOM sobre el canvas.
+
+## 5. Reglas y método de trabajo
+
+1. **Diseño en una página con filtro de alcance:** el guion y el alcance están en `diseno.md`; lo que
+   quedó fuera (gancho, más mapas, ramas de diálogo, etc.) sigue fuera.
+2. **Reglas como lógica pura:** movimiento, bots, proyectiles, misiones, arsenal, progresión, salas, red y
+   ajustes no importan Three.js ni el DOM. Se prueban sin navegador y el simulador de balance las reutiliza.
+3. **Herramientas para ver:** captura sin pantalla, panel F3, `window.juego` y las capturas que genera
+   `npm run humo` en `capturas/`.
+4. **Medir antes de tocar el balance:** `npm run simular` corre 450 partidas por misión. En la misión 4,
+   moverse y disparar gana el 99 % con marcador medio 10,0–6,2; quedarse quieto gana el 0 %.
+
+## 6. Decisiones de diseño y compromisos
+
+| Decisión | Alternativa descartada | Motivo |
+|---|---|---|
+| Three.js 0.187 + Vite 8 + DOM/CSS para la UI | Motor completo o framework de UI | Control total del render PBR y del HUD nítido sin peso extra; build ligero |
+| Lógica de juego en JS puro | Todo dentro de la escena 3D | Pruebas deterministas sin navegador, simulador de balance y red reutilizable |
+| Multijugador local por `BroadcastChannel` | Servidor dedicado o WebRTC | Entregable completo y verificable en dos pestañas; protocolo y host autoritativo listos para Supabase Realtime |
+| Supabase preparado sin conectar por defecto | Depender de credenciales externas | El juego funciona sin configuración; el adaptador y el SQL con RLS están probados |
+| Bots con steering y puntería errática | IA táctica con cobertura o navmesh | Encaja con arena/ciudad, da combate legible y es determinista |
+| Operativos con implantes → GLB riggeado | GLB humanos/robot low-poly o GLB de Poly Haven masivos | **Grab3D Sci-Fi Soldier** (CC0) se simplificó a ~43 k triángulos y 1K WebP; se conserva el procedural como respaldo |
+| Árboles por tarjetas alfa | Árboles GLB de Poly Haven | Los GLB pesaban 44–204 MB y 1,7–4,6 M de triángulos; las tarjetas con sombras recortadas son viables a 60 fps |
+| Texturas 1K por defecto y 2K en alta | 2K/4K siempre | Preset medio fluido en equipos modestos; 2K opcional para superficies, fachadas y armas |
+| Ajustes y pausa en UI DOM propia | Menú nativo o settings de navegador | Persistencia local, control visual y prueba automatizada en el humo |
+
+## 7. Calidad y evidencia
+
+**Pruebas automáticas**
+
+- `npm run pruebas`: **8 suites, 86 comprobaciones** en Node: movimiento y ruta de misión 1, combate y
+  bots, salas, progresión/clases/camuflajes, arsenal y recarga, partida en red, ajustes y publicación
+  (versión, scripts, documentación, recursos, lanzador y limpieza).
+- `npm run humo`: **101 comprobaciones** en navegador real con Puppeteer: portada, versión, menú, ajustes
+  aplicados/persistidos/restablecidos, ayuda, briefing de expediente, entrada cinematográfica, ceremonia
+  de despliegue, movimiento, slide, gestos, mira, pausa con tiempo congelado y ajustes/ayuda anidados,
+  reanudación, campaña completa de las cinco misiones, derrota, epílogo, multijugador entre dos pestañas,
+  ranking, herencia de anfitrión y ausencia de errores de consola.
+- `npm run build`: build de producción con Vite 8; comprobada en `vite preview` (servidor estático) con
+  `window.__listo`, recursos GLB/HDRI/texturas y navegación de menú sin errores ni peticiones fallidas.
+- `npm run simular`: 450 partidas por misión para balance; sin cambios de reglas desde las pruebas.
+
+**Rendimiento medido (GPU real AMD RX 6600, 1920×1080)**
+
+| Configuración | Resultado |
+|---|---|
+| Con vsync en los tres presets | 75 fps estables (límite del monitor de pruebas) |
+| Sin límite, con armas GLB y operativos GLB, 3 bots | ~297 fps en media/alta y ~340 fps en baja (fase 5) |
+| Sin límite, Distrito 09 (fases 3–4) | ~116–200 fps según preset y vegetación |
+| Presupuesto de malla | ~1.020–1.430 llamadas y ~375–511 k triángulos según escena/preset |
+
+**Compatibilidad y degradación**
+
+- Si falla un GLB (armas, operativo, props), se mantiene el modelo procedural equivalente.
+- Si falta un HDRI o textura 2K, se usa el entorno procedural o la textura 1K.
+- Si el postprocesado no está disponible, el render cae a directo.
+- Si Web Audio no existe, el audio es no-op y el juego sigue.
+- Si `localStorage` está bloqueado o corrupto, perfil, ranking y ajustes caen a valores por defecto.
+
+## 8. Red y seguridad
+
+- El **host** simula la partida y las balas; valida que el disparo venga de un jugador vivo, con cadencia,
+  origen y propiedad de arma (`armaId` contra la dotación de su clase). Un cliente no puede disparar desde
+  el otro extremo, saltarse el enfriamiento ni usar un arma de otra clase.
+- Los clientes envían input a 15 Hz e interpolan posiciones 100 ms en el pasado; el host publica snapshots
+  a 5 Hz. Al salir el anfitrión, el siguiente más antiguo hereda el último snapshot.
+- El ranking local solo lo escribe el host al final; el adaptador Supabase inserta por sesión y el SQL con
+  RLS impide escribir el `user_id` de otro.
+- `vatio:perfil:v1`, `vatio:ranking:v1`, `vatio:ajustes:v1` y `vatio:graficos:v1` son las únicas claves
+  persistentes; no se envía nada a la red.
+
+## 9. Defensa: preguntas frecuentes
+
+1. **¿Por qué Three.js y no un motor como Unity/Godot?** El objetivo era un juego web autocontenido,
+   con build ligero, carga directa y control del pipeline PBR. Three.js 0.187 permite PBR, HDRI PMREM,
+   animación esqueletal y postprocesado sin salir del navegador.
+2. **¿La lógica está separada de verdad?** Sí: `src/logic/*` no importa Three, DOM ni módulos de red. Las
+   ocho suites de `npm run pruebas` se ejecutan en Node y el simulador de balance reutiliza esas reglas.
+3. **¿Cómo se garantiza el multijugador sin servidor?** El protocolo está encapsulado en
+   `src/red/salaLocal.js` sobre `BroadcastChannel`; el host autoritativo vive en `src/logic/partidaRed.js`
+   y el adaptador Supabase está preparado sin credenciales. Cambiar el transporte no cambia las reglas.
+4. **¿Por qué no hay multijugador por Internet en 1.0?** El alcance de 1.0 prioriza un multijugador local
+   completo y verificable más ranking persistente y Supabase listo; publicar un backend habría exigido
+   cuentas, costes y mantenimiento fuera del filtro de alcance.
+5. **¿Cómo se evita que el juego sea injugable en equipos modestos?** Tres presets (baja/media/alta),
+   texturas 1K por defecto, 2K solo en alta, resolución 0,75× en baja, sin SMAA/bloom en baja, vegetación
+   reducida, instanciación de follaje y props, y presupuesto de ~43 k triángulos por operativo.
+6. **¿Por qué los árboles no son GLB?** Los modelos CC0 de Poly Haven medían 44–204 MB y 1,7–4,6 M de
+   triángulos; se optó por tarjetas alfa con atlas procedural y sombras recortadas, mucho más ligeras.
+7. **¿Cómo se añadió realismo sin romper la lógica?** En cinco fases aisladas de render: HDRI/texturas y
+   presets, fachadas y props PBR, vegetación, armas GLB/PBR y operativos GLB. Ninguna fase tocó las
+   reglas; todas mantienen respaldo procedural/degradación.
+8. **¿Cómo se animan los operativos si el GLB solo trae `walk` y `run`?** El `AnimationMixer` cubre
+   caminar/correr; reposo con fusil, apuntado, gestos, baile y muerte se resuelven con poses procedurales
+   sobre huesos en ejes del modelo. El fusil va anclado al torso con `attach`.
+9. **¿Cómo se evita el efecto de "personajes clonados"?** El camuflaje tiñe el blindaje en espacio sRGB
+   (los oscuros no se lavan), cada clase añade equipo rígido sobre huesos y el operativo se reconstruye en
+   caliente al cambiar clase/camuflaje.
+10. **¿Qué pasa si un recurso externo falla?** Cada recurso tiene degradación: GLB → procedural, 2K → 1K,
+    HDRI → entorno procedural, postproceso → render directo, Web Audio → silencio, almacenamiento → defaults.
+11. **¿Cómo se prueba la UI?** `tools/humo-navegador.mjs` usa Chrome real vía Puppeteer, interactúa con
+    selectores reales, comprueba estados de `window.juego`, capturas y errores de consola. Las pruebas
+    puras cubren reglas y publicación.
+12. **¿Qué queda fuera y por qué?** Gancho, más mapas, IA táctica, ramas de diálogo, voces grabadas,
+    controles táctiles y gamepad. El filtro de alcance estaba en `diseno.md` desde el día 1 y se respetó.
+
+## 10. Limitaciones conocidas y trabajo futuro
+
+- Multijugador local entre pestañas del mismo navegador; para Internet falta conectar Supabase Realtime o
+  un servidor WebSocket (el adaptador de ranking ya está).
+- Operativos con texturas 1K embebidas; 2K/4K para personajes requeriría más VRAM y otra vuelta de
+  rendimiento.
+- Sin gamepad ni controles táctiles; la accesibilidad cubre `prefers-reduced-motion` en la portada y el
+  ajuste de sacudida de cámara.
+- La campaña usa una única arena vertical con variantes de reglas; más mapas serían contenido futuro.
+- El ranking online requiere configurar `juego.configurarSupabase(...)`.
+- Se podría explorar KTX2/Basis, oclusión ambiental horneada y más variedad de bots.
+
+## 11. Postmortem breve
+
+**Qué funcionó:** separar lógica pura desde la sesión 1 permitió probar y simular reglas sin navegador;
+el panel F3 y las capturas headless convirtieron cada cambio visual en evidencia revisable; las fases de
+realismo se aislaron del gameplay y cada una mantuvo respaldos; el protocolo de red se diseñó antes de
+tener salas y el host autoritativo se pudo validar en dos pestañas.
+
+**Qué costó:** el primer arranque en frío de shaders puede superar 5 s en equipos lentos, lo que obligó a
+que la portada espere al primer fotograma y a montar los GLB de personajes después; la vegetación GLB de
+terceros era inviable y hubo que construir tarjetas alfa; el rig del operativo tenía escala 0.01 en el
+Armature y ejes Mixamo poco intuitivos, resuelto con poses en ejes del modelo y anclaje por `attach`.
+
+**Si se empezara otra vez:** mantener la lógica pura y las herramientas de captura desde el primer día,
+definir antes el contrato de estados (incluida la pausa) y presupuestar desde el inicio el peso de los
+assets 3D en lugar de descubrirlo al integrarlos.
+
+---
+
+## 12. Enlaces
+
+- Release 1.0.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0
+- Código: https://github.com/javiersansano222/juego-shooter
+- Manual: [MANUAL.md](MANUAL.md)
+- Diseño y alcance: [../diseno.md](../diseno.md)
+- Créditos: [../public/materiales/CREDITOS.txt](../public/materiales/CREDITOS.txt),
+  [../public/audio/CREDITOS.txt](../public/audio/CREDITOS.txt)

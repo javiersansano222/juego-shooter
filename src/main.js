@@ -1,4 +1,5 @@
 import { iniciarPantallaTitulo } from './ui/pantallaTitulo.js';
+import { VERSION } from './version.js';
 import { crearIndicadorHabilidad } from './ui/indicadorHabilidad.js';
 import * as THREE from 'three';
 import { crearEscena } from './render/escena.js';
@@ -2659,6 +2660,7 @@ requestAnimationFrame(bucle);
 
 // --- API de depuración (la usan tools/captura.mjs y tools/humo-navegador.mjs) ---
 window.juego = {
+  get version() { return VERSION; },
   get estado() { return estado; },
   get mision() { return mision; },
   get bots() { return bots; },

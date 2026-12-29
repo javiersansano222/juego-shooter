@@ -13,6 +13,7 @@ import {
 import { fondoCamuflaje, inyectarTokens } from './estilo.js';
 import { armasDeClase } from '../logic/arsenal.js';
 import { CALIDADES } from '../render/calidad.js';
+import { VERSION } from '../version.js';
 
 const RASGO_CLASE = {
   asalto: 'EQUILIBRIO',
@@ -173,6 +174,7 @@ export function crearMenu(acciones = {}) {
                            background: linear-gradient(160deg, rgba(58, 42, 22, 0.88), rgba(18, 12, 28, 0.92));
                            box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.24), 0 0 18px rgba(255, 209, 102, 0.14); }
     .menu-graficos-nota { margin-top: 7px; color: #8199c1; font-size: 9px; line-height: 1.5; letter-spacing: 0.04em; }
+    .menu-version { margin-top: 10px; color: #5b7096; font-size: 9px; letter-spacing: 0.18em; }
 
     /* --- Panel de perfil ------------------------------------------------- */
     .menu-perfil { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px;
@@ -376,7 +378,7 @@ export function crearMenu(acciones = {}) {
       <div class="menu-botones">
         <button type="button" class="menu-boton principal menu-jugar">Jugar</button>
       </div>
-      <div class="menu-pie">IRON VEIL · PROYECTO</div>
+      <div class="menu-pie">IRON VEIL · v${VERSION}</div>
     </section>
 
     <section class="menu-capa" data-pantalla="principal">
@@ -411,6 +413,7 @@ export function crearMenu(acciones = {}) {
           </div>
           <div class="menu-graficos-nota"></div>
         </div>
+        <div class="menu-version">IRON VEIL v${VERSION} · EDICIÓN 1.0</div>
       </div>
 
       <div class="menu-perfil">

@@ -4,6 +4,10 @@
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 
+const versionPaquete = JSON.parse(
+  fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')
+).version;
+
 const CANDIDATOS = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
@@ -57,17 +61,27 @@ try {
   await pagina.screenshot({ path: 'capturas/sesion-06-portada.png' });
   await pagina.evaluate(`document.querySelector('#portada-iron-veil button').click()`);
   await pagina.waitForFunction("!document.getElementById('portada-iron-veil')", { timeout: 3000, polling: 50 });
+  // Deja que el operativo GLB se monte detrás del menú antes de la captura.
+  await esperar(1100);
 
   const titulo = await pagina.evaluate(`({
     pantalla: juego.pantalla,
     visible: !document.querySelector('.menu').classList.contains('oculto'),
     logo: document.querySelector('.menu-logo').textContent,
     boton: document.querySelector('.menu-jugar').textContent,
+    version: juego.version,
+    pie: document.querySelector('.menu-pie').textContent,
+    versionMenu: document.querySelector('.menu-version')?.textContent ?? '',
   })`);
   afirmar(
     (titulo.pantalla === 'menu' || titulo.pantalla === 'titulo') && titulo.visible &&
       titulo.logo === 'IRON VEIL' && titulo.boton === 'Jugar',
     'la portada da paso al menú principal de IRON VEIL con el botón Jugar'
+  );
+  afirmar(
+    titulo.version === versionPaquete && versionPaquete === '1.0.0' &&
+      titulo.pie.includes('v1.0.0') && titulo.versionMenu.includes('v1.0.0'),
+    `la versión de publicación coincide en paquete, API y menú (v${titulo.version})`
   );
   await pagina.screenshot({ path: 'capturas/sesion-06-titulo.png' });
 
