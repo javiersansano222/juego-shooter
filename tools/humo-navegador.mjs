@@ -79,8 +79,8 @@ try {
     'la portada da paso al menú principal de IRON VEIL con el botón Jugar'
   );
   afirmar(
-    titulo.version === versionPaquete && versionPaquete === '1.2.0' &&
-      titulo.pie.includes('v1.2.0') && titulo.versionMenu.includes('v1.2.0'),
+    titulo.version === versionPaquete && versionPaquete === '1.3.0' &&
+      titulo.pie.includes('v1.3.0') && titulo.versionMenu.includes('v1.3.0'),
     `la versión de publicación coincide en paquete, API y menú (v${titulo.version})`
   );
   await pagina.screenshot({ path: 'capturas/sesion-06-titulo.png' });

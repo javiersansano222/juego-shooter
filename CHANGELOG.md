@@ -4,6 +4,57 @@ Todas las versiones relevantes del proyecto. El detalle de sesiones y fases vive
 [README.md](README.md) y [diseno.md](diseno.md); el manual de juego está en
 [docs/MANUAL.md](docs/MANUAL.md) y la guía de exposición en [docs/DEFENSA.md](docs/DEFENSA.md).
 
+## [1.3.0] — 2026-12-30 — «Operativos y gore realista»
+
+Los personajes ganan equipo táctico detallado y el sistema de gore se reescribe para resultar mucho más
+orgánico, húmedo y variado según la zona del impacto.
+
+### Personajes y equipo
+
+- **Equipo táctico procedural (`src/render/personaje.js`):** `crearEquipoDetallado(clase, mat, opciones)`
+  construye en coordenadas del modelo decenas de piezas por operativo —casco con carriles, NVG plegable,
+  auriculares, boom mic y batería; portaplacas con MOLLE, cargadores, panel administrativo, radio con antena,
+  torniquete, vaina, mochila con esterilla y tubo de hidratación; hombreras, codos, brazales, ordenador de
+  muñeca, refuerzo mecánico, cinturón con bolsillos, cantimplora, granadas y funda; pistolera con pistola y
+  cargadores en el muslo; rodilleras, espinilleras y botas blindadas; parches de clase— y las ata a los huesos
+  del GLB (`Head`, `Spine01`, `Hips`, brazos, antebrazos, piernas y pies).
+- **Variantes por clase:** **Pesada** añade placa pectoral gruesa, visor balístico, mandíbula con filtros,
+  collarín, hombreras y rodilleras reforzadas, canana de cartuchos, falda inguinal y mochila de energía con
+  baterías y cables; **Explorador** lleva monocular, capucha/pañoleta, visor rangefinder, pañoleta colgante,
+  mochila ligera y cuerda enrollada; **Asalto** usa el equipo estándar con braga táctica.
+- **Fusión y rendimiento:** las piezas se agrupan con `fusionarPorMaterial` para mantener pocas llamadas de
+  dibujo por operativo, conservando el GLB base de una malla.
+- **Materiales y desgaste:** `procesarMapaOperativo` añade barro, polvo, rozaduras y arañazos al mapa base;
+  el tinte de camuflaje se mezcla con una base táctica más apagada; nuevos materiales tácticos (`telaTactica`,
+  `lenteOptico`, `laton`, `naranja`), normal map reforzado y parches pintados por canvas.
+- **Arma en tercera persona:** el fusil de los operativos se reconstruye con culata, receptor, guardamanos,
+  cargador curvo, óptica con lentes, linterna y freno de boca.
+
+### Gore realista
+
+- **Sangre:** texturas procedurales de gotas (gruesa, estela y fina), niebla, tres charcos y tres salpicaduras
+  radiales; pool de hasta 340 gotas con gravedad, estelas y micro-salpicaduras al impactar; 110 puffs de niebla
+  que derivan y se disipan; 26 charcos húmedos con `clearcoat` y reflejos que crecen con retardo; 96
+  salpicaduras persistentes con patrones de cast-off.
+- **Muerte por fases y zonas:** impacto inicial con chorro direccional, chorros arteriales programados
+  (0,07 s, 0,21 s, 0,38 s), sacudida y derrumbe con salpicaduras y primeros despojos, y golpe final con
+  charcos grandes, salpicaduras radiales y lluvia de restos. `muerteBot` recibe `golpeX/Y/Z` y distingue
+  **cabeza** (cráneo, sesos, huesos, carne e implante), **torso** (órganos, intestinos, costillas, carne, grasa
+  e implantes) y **pierna** (carne, huesos, grasa e implante).
+- **Despojos orgánicos e implante:** geometrías irregulares generadas por desplazamiento de vértices (músculo,
+  órganos, sesos, grasa), intestinos en arco, huesos con estrangulamiento, costillas curvas, fragmentos de
+  cráneo y placas/módulos del implante; física con gravedad, rebote, rozamiento y rotación, sangrado en vuelo,
+  chispas del implante y mancha/salpicadura al caer.
+- **Contratos intactos:** se mantienen las firmas de `actualizar`, `impacto`, `disparo`, `sangre` y
+  `muerteBot` en `src/render/combate.js`; `src/main.js` solo añade las coordenadas del impacto.
+
+### Pruebas y publicación
+
+- `npm run pruebas` (8 suites, 93 comprobaciones) y `npm run humo` (110 comprobaciones) en verde; capturas
+  nuevas `capturas/sesion-11-personajes.png` y `capturas/sesion-11-gore.png`.
+- Versión **1.3.0** en paquete, lockfile, `src/version.js`, HTML, `Vatio`, API y menú; documentación y
+  `prueba-release` actualizadas; tag `v1.3.0` y release de GitHub con `iron-veil-1.3.0-web.zip`.
+
 ## [1.2.0] — 2026-12-30 — «Arsenal realista»
 
 Reconstrucción visual de las seis armas para abandonar el aspecto de bloque/juguete y acercarlas a

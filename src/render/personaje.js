@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as clonarEsqueleto } from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { texturaEtiqueta } from './texturas.js';
 import { cajaRedondeada, cilindroSuave, esferaSuave, capsulaSuave, toroSuave } from './geometria.js';
 import { tejidoPBR } from './pbr.js';
@@ -133,12 +134,13 @@ function crearMateriales(color, acento, piel, pelo, extra = {}) {
   const tonoPiel = new THREE.Color(piel);
   const textura = texturaCamuflaje(color, extra.secundario, acento, extra.patron, extra.semilla);
   const conTextura = !!textura;
-  const chalecoColor =
-    extra.secundario != null ? new THREE.Color(extra.secundario).multiplyScalar(0.58) : new THREE.Color(0x22262e);
+  // Correas, chaleco y placas en tonos tácticos oscuros derivados del camuflaje
+  // (evitan paneles claros que parezcan plástico brillante).
+  const chalecoColor = new THREE.Color(color).multiplyScalar(0.3).lerp(new THREE.Color(0x1b2023), 0.52);
   const chalecoDetalleColor =
     extra.secundario != null
-      ? new THREE.Color(extra.secundario).lerp(new THREE.Color(0xffffff), 0.18)
-      : new THREE.Color(0x343a45);
+      ? new THREE.Color(extra.secundario).multiplyScalar(0.42).lerp(new THREE.Color(0x394247), 0.45)
+      : new THREE.Color(0x343d44);
   const trama = tejidoPBR('#8a8a8a', { repeticiones: [3, 3], semilla: 9 });
   const normalTela = trama.normalMap;
   return {
@@ -261,11 +263,45 @@ function crearMateriales(color, acento, piel, pelo, extra = {}) {
     acento: new THREE.MeshStandardMaterial({
       color: acento,
       emissive: acento,
-      emissiveIntensity: 1.45,
-      roughness: 0.25,
-      metalness: 0.2,
+      emissiveIntensity: 0.85,
+      roughness: 0.32,
+      metalness: 0.25,
     }),
     luz: new THREE.MeshBasicMaterial({ color: acento, toneMapped: false }),
+    telaTactica: new THREE.MeshPhysicalMaterial({
+      color: 0x242a2b,
+      normalMap: normalTela,
+      normalScale: new THREE.Vector2(0.6, 0.6),
+      roughness: 0.92,
+      metalness: 0.02,
+      sheen: 0.25,
+      sheenRoughness: 0.9,
+      sheenColor: new THREE.Color(0x4b5452),
+    }),
+    lenteOptico: new THREE.MeshPhysicalMaterial({
+      color: 0x07131a,
+      roughness: 0.05,
+      metalness: 0.55,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.04,
+      envMapIntensity: 1.5,
+      emissive: 0x05121a,
+      emissiveIntensity: 0.22,
+    }),
+    laton: new THREE.MeshPhysicalMaterial({
+      color: 0xb38a3c,
+      roughness: 0.34,
+      metalness: 0.92,
+      clearcoat: 0.2,
+      clearcoatRoughness: 0.3,
+    }),
+    naranja: new THREE.MeshPhysicalMaterial({
+      color: 0xd45f24,
+      roughness: 0.55,
+      metalness: 0.05,
+      clearcoat: 0.15,
+      clearcoatRoughness: 0.5,
+    }),
     ojo: new THREE.MeshPhysicalMaterial({
       color: 0xf3efe6,
       roughness: 0.25,
@@ -485,42 +521,788 @@ function restaurarHuesos(glb) {
   for (const [hueso, base] of glb.rest) hueso.quaternion.copy(base);
 }
 
-function crearEquipoClase(clase, mat) {
-  const eq = new THREE.Group();
-  const cajaE = (w, h, d, m, p, x, y, z) => {
-    const piezaMesh = caja(w, h, d, m, p, x, y, z);
-    piezaMesh.receiveShadow = true;
-    return piezaMesh;
-  };
-  if (clase === 'pesada') {
-    cajaE(0.3, 0.2, 0.06, mat.chaleco, eq, 0, 1.31, 0.145);
-    cajaE(0.18, 0.028, 0.02, mat.acento, eq, 0, 1.365, 0.178);
-    cajaE(0.3, 0.28, 0.12, mat.chaleco, eq, 0, 1.34, -0.19);
-    const izq = new THREE.Group();
-    const der = new THREE.Group();
-    cajaE(0.2, 0.1, 0.22, mat.chaleco, izq, 0.23, 1.49, 0);
-    cajaE(0.17, 0.03, 0.13, mat.acento, izq, 0.235, 1.548, 0);
-    cajaE(0.2, 0.1, 0.22, mat.chaleco, der, -0.23, 1.49, 0);
-    cajaE(0.17, 0.03, 0.13, mat.acento, der, -0.235, 1.548, 0);
-    eq.userData.brazos = [
-      [izq, 'LeftArm'],
-      [der, 'RightArm'],
-    ];
-  } else if (clase === 'explorador') {
-    cajaE(0.24, 0.26, 0.11, mat.chaleco, eq, 0, 1.36, -0.17);
-    cajaE(0.17, 0.03, 0.02, mat.acento, eq, 0, 1.43, -0.232);
-    cajaE(0.014, 0.32, 0.014, mat.metal, eq, 0.1, 1.62, -0.19);
-    cajaE(0.03, 0.03, 0.03, mat.acento, eq, 0.1, 1.79, -0.19);
-    const brazalete = new THREE.Group();
-    cajaE(0.085, 0.04, 0.085, mat.chaleco, brazalete, 0.265, 1.325, -0.045);
-    cajaE(0.03, 0.1, 0.05, mat.acento, brazalete, 0.3, 1.33, -0.045);
-    eq.userData.brazos = [[brazalete, 'LeftForeArm']];
-  } else {
-    cajaE(0.22, 0.13, 0.07, mat.chaleco, eq, -0.1, 1.24, 0.16);
-    cajaE(0.07, 0.055, 0.075, mat.acento, eq, -0.11, 1.25, 0.165);
-    cajaE(0.14, 0.025, 0.035, mat.acento, eq, 0.13, 1.35, 0.16);
+// --- Equipo táctico procedural de alta fidelidad ----------------------------
+// Se construye en coordenadas del modelo (metros) y se fusiona por material en
+// pocas mallas antes de colgarlo de los huesos del esqueleto GLB.
+function fusionarPorMaterial(grupo, nombre = 'equipo') {
+  grupo.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(grupo.matrixWorld).invert();
+  const porMaterial = new Map();
+  const piezas = [];
+  grupo.traverse((o) => {
+    if (o.isMesh && o.geometry) piezas.push(o);
+  });
+  for (const o of piezas) {
+    const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+    if (!mat) continue;
+    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    if (!g.getAttribute('normal')) g.computeVertexNormals();
+    if (!g.getAttribute('uv')) {
+      const n = g.getAttribute('position').count;
+      g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    }
+    for (const attr of Object.keys(g.attributes)) {
+      if (!['position', 'normal', 'uv'].includes(attr)) g.deleteAttribute(attr);
+    }
+    g.morphAttributes = {};
+    g.clearGroups();
+    const rel = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
+    g.applyMatrix4(rel);
+    let lista = porMaterial.get(mat);
+    if (!lista) {
+      lista = [];
+      porMaterial.set(mat, lista);
+    }
+    lista.push(g);
   }
-  return eq;
+  const salida = new THREE.Group();
+  salida.name = nombre;
+  for (const [mat, geos] of porMaterial) {
+    let geo = geos.length === 1 ? geos[0] : null;
+    if (!geo) {
+      try {
+        geo = mergeGeometries(geos, false);
+      } catch (e) {
+        geo = null;
+      }
+    }
+    if (!geo) {
+      for (const g of geos) {
+        const m = new THREE.Mesh(g, mat);
+        m.castShadow = true;
+        m.receiveShadow = true;
+        salida.add(m);
+      }
+      continue;
+    }
+    geo.computeBoundingSphere();
+    const malla = new THREE.Mesh(geo, mat);
+    malla.castShadow = true;
+    malla.receiveShadow = true;
+    salida.add(malla);
+  }
+  return salida;
+}
+
+// Parche de unidad/clase pintado sobre tela (se usa en hombro y espalda).
+function texturaParche(clase, acento, color) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const acc = '#' + new THREE.Color(acento ?? 0x8ffcff).getHexString();
+  const camo = '#' + new THREE.Color(color ?? 0x2ec4d6).multiplyScalar(0.45).getHexString();
+  ctx.fillStyle = '#171b1c';
+  ctx.fillRect(0, 0, 128, 128);
+  // Trama de tejido.
+  ctx.globalAlpha = 0.25;
+  ctx.strokeStyle = '#3a4140';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 128; i += 5) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i, 128);
+    ctx.moveTo(0, i);
+    ctx.lineTo(128, i);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = acc;
+  ctx.lineWidth = 5;
+  ctx.strokeRect(11, 11, 106, 106);
+  ctx.fillStyle = camo;
+  ctx.beginPath();
+  if (clase === 'pesada') {
+    // Escudo.
+    ctx.moveTo(64, 24);
+    ctx.lineTo(98, 38);
+    ctx.lineTo(94, 78);
+    ctx.lineTo(64, 104);
+    ctx.lineTo(34, 78);
+    ctx.lineTo(30, 38);
+    ctx.closePath();
+  } else if (clase === 'explorador') {
+    // Rombo con mira.
+    ctx.moveTo(64, 22);
+    ctx.lineTo(104, 64);
+    ctx.lineTo(64, 106);
+    ctx.lineTo(24, 64);
+    ctx.closePath();
+  } else {
+    // Galón de asalto.
+    ctx.moveTo(64, 22);
+    ctx.lineTo(102, 64);
+    ctx.lineTo(88, 64);
+    ctx.lineTo(64, 39);
+    ctx.lineTo(40, 64);
+    ctx.lineTo(26, 64);
+    ctx.closePath();
+  }
+  ctx.fill();
+  ctx.strokeStyle = '#0d1010';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = acc;
+  ctx.font = '900 38px Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(clase === 'explorador' ? '09' : clase === 'pesada' ? 'XII' : 'IV', 64, 68);
+  // Desgaste del parche.
+  const rnd = prngLocal(91 + (clase?.length ?? 0) * 17);
+  for (let i = 0; i < 24; i++) {
+    ctx.fillStyle = rnd() > 0.5 ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.06)';
+    ctx.fillRect(rnd() * 128, rnd() * 128, 1 + rnd() * 4, 1 + rnd() * 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  t.flipY = false;
+  return t;
+}
+
+function prngLocal(semilla) {
+  let s = (semilla >>> 0) || 1;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+// Construye el equipo de combate de cada clase en coordenadas del modelo. Cada
+// grupo se fusiona y se ata a un hueso en `montarOperadorGLB`.
+function crearEquipoDetallado(clase, mat, opciones = {}) {
+  const esPesada = clase === 'pesada';
+  const esExplorador = clase === 'explorador';
+  const P = {};
+  for (const n of [
+    'cabeza', 'torso', 'cintura',
+    'brazoIzq', 'brazoDer', 'anteIzq', 'anteDer',
+    'piernaIzq', 'piernaDer', 'espinillaIzq', 'espinillaDer',
+    'pieIzq', 'pieDer',
+  ]) {
+    P[n] = new THREE.Group();
+  }
+  const {
+    chaleco, chalecoDetalle, metal, metalOscuro, goma, acento, luz,
+    lenteOptico, telaTactica, naranja, armaMetal, armaPolimero, laton,
+  } = mat;
+
+  // --- Utilidades locales de modelado --------------------------------------
+  const cajaE = (p, m, w, h, d, x, y, z, rayos = 0.015, rx = 0, ry = 0, rz = 0) => {
+    const me = pieza(cajaRedondeada(w, h, d, Math.min(rayos, Math.min(w, h, d) * 0.42), 2), m, p, x, y, z);
+    me.rotation.set(rx, ry, rz);
+    return me;
+  };
+  const cilE = (p, m, r, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 10) => {
+    const me = pieza(cilindroSuave(r, r, h, seg), m, p, x, y, z);
+    me.rotation.set(rx, ry, rz);
+    return me;
+  };
+  const esfE = (p, m, r, x, y, z, sx = 1, sy = 1, sz = 1, wx = 12, wy = 8) => {
+    const me = pieza(esferaSuave(r, wx, wy), m, p, x, y, z);
+    me.scale.set(sx, sy, sz);
+    return me;
+  };
+  const barra = (p, m, r, a, b, seg = 7) => {
+    const va = new THREE.Vector3(a[0], a[1], a[2]);
+    const vb = new THREE.Vector3(b[0], b[1], b[2]);
+    const d = vb.clone().sub(va);
+    const len = d.length() || 0.001;
+    const me = pieza(new THREE.CylinderGeometry(r, r, len, seg, 1), m, p,
+      (va.x + vb.x) / 2, (va.y + vb.y) / 2, (va.z + vb.z) / 2);
+    me.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    return me;
+  };
+  const aroE = (p, m, radio, tubo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+    const me = pieza(new THREE.TorusGeometry(radio, tubo, 6, 16), m, p, x, y, z);
+    me.rotation.set(rx, ry, rz);
+    me.scale.set(sx, sy, sz);
+    return me;
+  };
+  const tornE = (p, x, y, z, r = 0.008, h = 0.012, rx = Math.PI / 2, m = metal) =>
+    cilE(p, m, r, h, x, y, z, rx, 0, 0, 6);
+  const banda = (p, m, r, x1, y1, z1, x2, y2, z2) => barra(p, m, r, [x1, y1, z1], [x2, y2, z2], 10);
+
+  // Parche de clase (material propio con textura).
+  const matParche = new THREE.MeshStandardMaterial({
+    map: texturaParche(clase, opciones.acento, opciones.color),
+    roughness: 0.86,
+    metalness: 0.0,
+  });
+  const parche = (p, w, h, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const me = pieza(new THREE.PlaneGeometry(w, h), matParche, p, x, y, z);
+    me.rotation.set(rx, ry, rz);
+    me.castShadow = false;
+    return me;
+  };
+
+  // =========================================================================
+  // CABEZA: casco táctico, NVG plegado, comunicaciones y protección facial
+  // =========================================================================
+  {
+    const p = P.cabeza;
+    // Banda de forro y carriles laterales del casco.
+    cajaE(p, telaTactica, 0.222, 0.036, 0.236, 0, 1.772, 0.006, 0.06);
+    for (const sx of [-1, 1]) {
+      cajaE(p, metalOscuro, 0.02, 0.034, 0.118, sx * 0.113, 1.735, 0.012, 0.006);
+      cajaE(p, chalecoDetalle, 0.028, 0.015, 0.086, sx * 0.118, 1.735, 0.012, 0.004);
+      tornE(p, sx * 0.127, 1.735, 0.012, 0.006, 0.018, 0, metalOscuro);
+      // Auricular táctico con almohadilla y luz tenue.
+      cilE(p, goma, 0.044, 0.032, sx * 0.128, 1.705, 0.0, 0, 0, Math.PI / 2, 14);
+      cilE(p, metalOscuro, 0.034, 0.036, sx * 0.128, 1.705, 0.0, 0, 0, Math.PI / 2, 12);
+      cilE(p, acento, 0.007, 0.008, sx * 0.148, 1.705, 0.0, 0, 0, Math.PI / 2, 8);
+      // Soporte del auricular y cable.
+      barra(p, goma, 0.006, [sx * 0.128, 1.735, -0.02], [sx * 0.102, 1.80, -0.07], 5);
+    }
+    // Micrófono de boom.
+    barra(p, metalOscuro, 0.0055, [0.122, 1.688, 0.03], [0.068, 1.645, 0.112], 6);
+    barra(p, metalOscuro, 0.005, [0.068, 1.645, 0.112], [0.026, 1.634, 0.142], 6);
+    cajaE(p, goma, 0.03, 0.022, 0.03, 0.02, 1.63, 0.146, 0.009);
+    // Arnés del casco.
+    barra(p, goma, 0.007, [0.128, 1.72, -0.02], [0.035, 1.845, -0.085], 5);
+    barra(p, goma, 0.007, [-0.128, 1.72, -0.02], [-0.035, 1.845, -0.085], 5);
+    // Shroud frontal y brazo plegado del visor nocturno.
+    cajaE(p, metalOscuro, 0.06, 0.044, 0.03, 0, 1.80, 0.118, 0.008);
+    tornE(p, 0.019, 1.80, 0.135, 0.0055, 0.012, Math.PI / 2, metal);
+    tornE(p, -0.019, 1.80, 0.135, 0.0055, 0.012, Math.PI / 2, metal);
+    cajaE(p, metalOscuro, 0.024, 0.02, 0.07, 0, 1.836, 0.158, 0.006, -0.55);
+    if (esExplorador) {
+      // Monocular ligero plegado.
+      cajaE(p, metalOscuro, 0.045, 0.036, 0.05, 0, 1.866, 0.192, 0.01, -0.55);
+      barra(p, metalOscuro, 0.023, [0, 1.846, 0.168], [0, 1.898, 0.24], 12);
+      iluminarLente(p, 0, 1.902, 0.244, 0.019, -0.55);
+    } else {
+      // Visor nocturno binocular plegado (dos tubos y puente).
+      cajaE(p, metalOscuro, 0.10, 0.034, 0.038, 0, 1.866, 0.19, 0.01, -0.55);
+      for (const sx of [-1, 1]) {
+        barra(p, goma, 0.024, [sx * 0.032, 1.848, 0.166], [sx * 0.032, 1.902, 0.238], 12);
+        barra(p, metalOscuro, 0.026, [sx * 0.032, 1.846, 0.162], [sx * 0.032, 1.862, 0.185], 12);
+        iluminarLente(p, sx * 0.032, 1.905, 0.242, 0.019, -0.55);
+        tornE(p, sx * 0.055, 1.868, 0.19, 0.005, 0.02, 0, metal);
+      }
+    }
+    // Batería trasera del casco con cable al auricular.
+    cajaE(p, chaleco, 0.095, 0.075, 0.045, 0, 1.745, -0.132, 0.016);
+    cajaE(p, chalecoDetalle, 0.075, 0.02, 0.02, 0, 1.775, -0.152, 0.006);
+    cajaE(p, acento, 0.024, 0.008, 0.006, 0.02, 1.738, -0.157, 0.002);
+    barra(p, goma, 0.006, [0.03, 1.735, -0.15], [0.10, 1.705, -0.10], 5);
+
+    if (esPesada) {
+      // Casco pesado: visor balístico, placas mandibulares y collarín.
+      cajaE(p, chalecoDetalle, 0.20, 0.034, 0.04, 0, 1.806, 0.118, 0.012, -0.15);
+      tornE(p, -0.075, 1.81, 0.135, 0.006, 0.014, Math.PI / 2, metal);
+      tornE(p, 0.075, 1.81, 0.135, 0.006, 0.014, Math.PI / 2, metal);
+      for (const sx of [-1, 1]) {
+        cajaE(p, chalecoDetalle, 0.058, 0.092, 0.095, sx * 0.068, 1.652, 0.062, 0.018, 0.08, sx * 0.28, 0);
+        torneE2(p, sx * 0.086, 1.672, 0.098, 0.008);
+        // Filtro/respirador lateral.
+        cilE(p, metalOscuro, 0.023, 0.04, sx * 0.095, 1.628, 0.085, 0, 0, Math.PI / 2, 10);
+        cilE(p, goma, 0.018, 0.044, sx * 0.097, 1.628, 0.085, 0, 0, Math.PI / 2, 10);
+      }
+      cajaE(p, chalecoDetalle, 0.12, 0.062, 0.075, 0, 1.612, 0.112, 0.022);
+      for (const x of [-0.032, 0, 0.032]) {
+        cajaE(p, metalOscuro, 0.016, 0.03, 0.01, x, 1.604, 0.151, 0.004);
+      }
+      // Collarín blindado trasero y lateral.
+      for (const sx of [-1, 0, 1]) {
+        cajaE(p, chaleco, sx === 0 ? 0.18 : 0.06, 0.075, 0.05, sx * 0.09, 1.555, -0.075 + (sx === 0 ? -0.02 : 0.02), 0.02, 0.12, sx * 0.35, 0);
+      }
+      cajaE(p, metalOscuro, 0.09, 0.02, 0.02, 0, 1.59, -0.108, 0.006);
+    } else if (esExplorador) {
+      // Capucha/pañoleta de explorador alrededor del casco y cuello.
+      aroE(p, telaTactica, 0.122, 0.022, 0, 1.752, -0.01, Math.PI / 2, 0, 0, 1, 1.05, 1.05);
+      cajaE(p, telaTactica, 0.20, 0.028, 0.05, 0, 1.79, -0.005, 0.012, -0.1);
+    } else {
+      // Braga táctica en el cuello.
+      aroE(p, telaTactica, 0.105, 0.026, 0, 1.55, 0.005, Math.PI / 2, 0, 0, 1, 1.12, 0.9);
+      cajaE(p, telaTactica, 0.11, 0.09, 0.035, 0, 1.50, 0.115, 0.02, 0.18);
+    }
+  }
+
+  function iluminarLente(p, x, y, z, r, rx) {
+    const l = pieza(esferaSuave(r, 12, 8), lenteOptico, p, x, y, z);
+    l.scale.set(1, 0.9, 0.42);
+    l.rotation.x = rx + Math.PI / 2;
+    const aroL = aroE(p, metal, r * 0.95, 0.0032, x, y, z - 0.018, rx + Math.PI / 2, 0, 0);
+    return l;
+  }
+  function torneE2(p, x, y, z, r) {
+    return cilE(p, metal, r, 0.012, x, y, z, Math.PI / 2, 0, 0, 6);
+  }
+
+  // =========================================================================
+  // TORSO: chaleco portaplacas, MOLLE, cargadores, radio, mochila y correas
+  // =========================================================================
+  {
+    const p = P.torso;
+    const anchoPack = esExplorador ? 0.24 : esPesada ? 0.36 : 0.28;
+    const altoPack = esExplorador ? 0.24 : esPesada ? 0.36 : 0.30;
+    const fondoPack = esExplorador ? 0.10 : esPesada ? 0.17 : 0.12;
+
+    // Chaleco portaplacas con paneles acolchados y placas.
+    cajaE(p, chaleco, 0.335, 0.31, 0.062, 0, 1.335, 0.165, 0.032);
+    cajaE(p, chalecoDetalle, 0.27, 0.105, 0.042, 0, 1.445, 0.188, 0.02);
+    if (esPesada) {
+      cajaE(p, chalecoDetalle, 0.30, 0.24, 0.03, 0, 1.33, 0.204, 0.03);
+      cajaE(p, metalOscuro, 0.26, 0.055, 0.024, 0, 1.375, 0.22, 0.012);
+      for (const x of [-0.10, 0, 0.10]) {
+        tornE(p, x, 1.46, 0.21, 0.007, 0.016, Math.PI / 2, metal);
+      }
+    } else if (esExplorador) {
+      cajaE(p, telaTactica, 0.25, 0.05, 0.03, 0, 1.325, 0.202, 0.014);
+    }
+    // Paneles laterales (cummerbund) con placas y correas.
+    for (const sx of [-1, 1]) {
+      cajaE(p, chaleco, 0.07, 0.17, 0.21, sx * 0.205, 1.305, 0.012, 0.022);
+      cajaE(p, chalecoDetalle, 0.026, 0.11, 0.14, sx * 0.238, 1.305, 0.012, 0.012);
+      for (const y of [1.265, 1.335]) {
+        cajaE(p, goma, 0.03, 0.016, 0.1, sx * 0.242, y, 0.012, 0.006);
+        tornE(p, sx * 0.246, y, 0.045, 0.0055, 0.012, 0, metal);
+      }
+      // Tirantes acolchados sobre los hombros.
+      cajaE(p, chaleco, 0.072, 0.03, 0.20, sx * 0.118, 1.505, 0.02, 0.016, -0.1);
+      cajaE(p, chalecoDetalle, 0.05, 0.022, 0.06, sx * 0.118, 1.52, 0.10, 0.01, -0.35);
+      tornE(p, sx * 0.118, 1.51, 0.128, 0.007, 0.012, Math.PI / 2, metal);
+    }
+    // Cintas MOLLE horizontales y verticales del pecho.
+    for (const y of [1.372, 1.398, 1.424]) {
+      cajaE(p, telaTactica, 0.29, 0.011, 0.012, 0, y, 0.2, 0.003);
+    }
+    for (let i = -4; i <= 4; i++) {
+      cajaE(p, telaTactica, 0.012, 0.095, 0.011, i * 0.034, 1.398, 0.2, 0.0025);
+    }
+    // Cargadores de fusil en el pecho.
+    const numCargadores = esExplorador ? 2 : 3;
+    const xsCarg = numCargadores === 2 ? [-0.055, 0.055] : [-0.098, 0, 0.098];
+    for (const x of xsCarg) {
+      cajaE(p, chaleco, 0.078, 0.115, 0.052, x, 1.238, 0.207, 0.018);
+      cajaE(p, chalecoDetalle, 0.082, 0.034, 0.058, x, 1.296, 0.211, 0.012);
+      tornE(p, x, 1.284, 0.242, 0.0065, 0.01, Math.PI / 2, metal);
+      // Cargador asomando con lengüeta.
+      cajaE(p, armaPolimero, 0.05, 0.058, 0.03, x, 1.322, 0.205, 0.008);
+      cajaE(p, goma, 0.026, 0.028, 0.014, x, 1.352, 0.208, 0.006);
+      cajaE(p, goma, 0.024, 0.012, 0.012, x, 1.248, 0.236, 0.004);
+    }
+    // Panel administrativo con cremallera y parche en el pecho.
+    if (!esExplorador) {
+      cajaE(p, chaleco, 0.10, 0.072, 0.036, 0.10, 1.412, 0.205, 0.014);
+      cajaE(p, goma, 0.086, 0.008, 0.014, 0.10, 1.43, 0.222, 0.004);
+      parche(p, 0.06, 0.06, 0.10, 1.398, 0.225, 0, 0, 0);
+    }
+    // Radio de hombro con antena, botones y cable al auricular.
+    cajaE(p, armaPolimero, 0.06, 0.118, 0.042, -0.142, 1.455, 0.152, 0.012, 0, -0.12, 0);
+    cajaE(p, metalOscuro, 0.048, 0.036, 0.012, -0.143, 1.482, 0.176, 0.005, 0, -0.12, 0);
+    cajaE(p, acento, 0.014, 0.008, 0.008, -0.157, 1.494, 0.181, 0.003);
+    cilE(p, goma, 0.01, 0.022, -0.158, 1.522, 0.15, 0, 0, 0, 8);
+    barra(p, goma, 0.0055, [-0.158, 1.53, 0.148], [-0.178, 1.70, 0.09], 6);
+    barra(p, goma, 0.005, [-0.135, 1.40, 0.17], [-0.11, 1.52, 0.145], 5);
+    // Porta-torniquete con banda naranja en el tirante izquierdo.
+    cilE(p, telaTactica, 0.018, 0.05, 0.128, 1.49, 0.095, Math.PI / 2, 0, 0, 8);
+    cilE(p, naranja, 0.019, 0.02, 0.128, 1.49, 0.105, Math.PI / 2, 0, 0, 8);
+    // Vaina multiusos en el costado izquierdo.
+    cajaE(p, chaleco, 0.055, 0.04, 0.14, 0.132, 1.265, 0.155, 0.012, 0.15, 0.35, 0);
+    cilE(p, armaPolimero, 0.015, 0.06, 0.10, 1.285, 0.215, 0, 0, 0.5, 8);
+    // ------------------------------------------------ Espalda / mochila
+    cajaE(p, chaleco, anchoPack, altoPack, fondoPack, 0, 1.35, -0.205, 0.032);
+    cajaE(p, chalecoDetalle, anchoPack * 0.72, altoPack * 0.55, 0.03, 0, 1.37, -0.205 - fondoPack / 2, 0.02);
+    for (const y of [1.26, 1.30, 1.34, 1.38]) {
+      cajaE(p, telaTactica, anchoPack * 0.8, 0.012, 0.012, 0, y, -0.205 - fondoPack / 2 - 0.014, 0.003);
+    }
+    for (const sx of [-1, 1]) {
+      cajaE(p, goma, 0.022, altoPack * 0.86, 0.02, sx * anchoPack * 0.3, 1.35, -0.205 - fondoPack / 2 - 0.022, 0.006);
+      tornE(p, sx * anchoPack * 0.3, 1.44, -0.205 - fondoPack / 2 - 0.034, 0.007, 0.014, Math.PI / 2, metal);
+      // Bolsillos laterales.
+      cajaE(p, chalecoDetalle, 0.055, 0.13, 0.085, sx * (anchoPack / 2 + 0.018), 1.31, -0.205, 0.018);
+    }
+    // Esterilla enrollada y correas en la parte superior.
+    cilE(p, telaTactica, 0.045, anchoPack * 0.9, 0, 1.35 + altoPack / 2 + 0.022, -0.215, 0, 0, Math.PI / 2, 12);
+    for (const sx of [-1, 1]) {
+      aroE(p, goma, 0.048, 0.008, sx * anchoPack * 0.28, 1.35 + altoPack / 2 + 0.022, -0.215, 0, Math.PI / 2, 0);
+    }
+    // Antena de la mochila.
+    barra(p, goma, 0.006, [0.1, 1.35 + altoPack / 2, -0.24], [0.13, 1.75, -0.31], 6);
+    esfE(p, acento, 0.012, 0.13, 1.76, -0.31);
+    // Tubo de hidratación sobre el hombro derecho.
+    if (!esPesada) {
+      barra(p, goma, 0.006, [-0.115, 1.5, -0.12], [-0.13, 1.53, 0.05], 6);
+      barra(p, goma, 0.006, [-0.13, 1.53, 0.05], [-0.108, 1.42, 0.172], 6);
+      cilE(p, goma, 0.009, 0.022, -0.108, 1.418, 0.176, 0, 0, 0, 8);
+    }
+    // Parche grande en la espalda.
+    parche(p, 0.10, 0.10, 0, 1.40, -0.205 - fondoPack / 2 - 0.018, 0, Math.PI, 0);
+
+    if (esPesada) {
+      // Módulo de energía, baterías, cables gemelos y canana de cartuchos.
+      cajaE(p, metalOscuro, 0.20, 0.16, 0.045, 0, 1.35, -0.205 - fondoPack / 2 - 0.02, 0.02);
+      for (const y of [1.31, 1.34, 1.37]) {
+        cajaE(p, goma, 0.15, 0.012, 0.016, 0, y, -0.205 - fondoPack / 2 - 0.046, 0.004);
+      }
+      cajaE(p, acento, 0.06, 0.012, 0.01, 0, 1.405, -0.205 - fondoPack / 2 - 0.048, 0.003);
+      for (const sx of [-1, 1]) {
+        cilE(p, metalOscuro, 0.032, 0.2, sx * 0.155, 1.33, -0.22, 0, 0, 0, 10);
+        cilE(p, metal, 0.035, 0.03, sx * 0.155, 1.43, -0.22, 0, 0, 0, 10);
+        barra(p, goma, 0.012, [sx * 0.12, 1.50, -0.22], [sx * 0.08, 1.56, -0.09], 7);
+        barra(p, goma, 0.012, [sx * 0.08, 1.56, -0.09], [sx * 0.06, 1.52, 0.08], 7);
+      }
+      // Canana diagonal con cartuchos de latón.
+      barra(p, telaTactica, 0.014, [-0.18, 1.47, 0.155], [0.15, 1.15, 0.19], 5);
+      for (let i = 0; i < 7; i++) {
+        const k = i / 6;
+        const x = -0.155 + k * 0.27;
+        const y = 1.445 - k * 0.25;
+        const z = 0.19 + k * 0.012;
+        cilE(p, laton, 0.011, 0.045, x, y, z, 0.3, 0, 0.55, 8);
+        cilE(p, metal, 0.012, 0.012, x, y + 0.02, z - 0.012, 0.3, 0, 0.55, 8);
+      }
+      // Falda de protección inguinal.
+      cajaE(p, chalecoDetalle, 0.17, 0.13, 0.036, 0, 1.13, 0.142, 0.02, 0.22);
+      cajaE(p, goma, 0.12, 0.016, 0.02, 0, 1.16, 0.165, 0.006, 0.22);
+    } else if (esExplorador) {
+      // Visor-range finder en el pecho con lentes y luz de estado.
+      cajaE(p, armaPolimero, 0.096, 0.062, 0.05, 0.095, 1.425, 0.218, 0.014);
+      for (const sx of [-1, 1]) {
+        const x = 0.095 + sx * 0.026;
+        cilE(p, metalOscuro, 0.02, 0.016, x, 1.425, 0.248, Math.PI / 2, 0, 0, 14);
+        const l = esfE(p, lenteOptico, 0.016, x, 1.425, 0.252, 1, 1, 0.4);
+      }
+      cajaE(p, acento, 0.02, 0.008, 0.008, 0.132, 1.445, 0.243, 0.003);
+      // Pañoleta colgante al pecho.
+      cajaE(p, telaTactica, 0.14, 0.13, 0.03, -0.06, 1.40, 0.205, 0.02, -0.12, 0.1, 0.12);
+      cajaE(p, telaTactica, 0.09, 0.11, 0.026, -0.11, 1.34, 0.2, 0.018, 0.1, 0.25, -0.22);
+    }
+  }
+
+  // =========================================================================
+  // CINTURA: cinturón, bolsillos, cantimplora, granadas y funda de cuchillo
+  // =========================================================================
+  {
+    const p = P.cintura;
+    cajaE(p, chaleco, 0.335, 0.06, 0.24, 0, 1.045, 0, 0.05);
+    cajaE(p, goma, 0.34, 0.018, 0.245, 0, 1.045, 0, 0.008);
+    cajaE(p, metal, 0.055, 0.05, 0.022, 0, 1.045, 0.128, 0.01);
+    cajaE(p, metalOscuro, 0.035, 0.03, 0.016, 0, 1.045, 0.14, 0.006);
+    // Bolsillos frontales y traseros.
+    for (const sx of [-1, 1]) {
+      cajaE(p, chaleco, 0.08, 0.105, 0.055, sx * 0.125, 0.985, 0.115, 0.018);
+      cajaE(p, chalecoDetalle, 0.083, 0.03, 0.06, sx * 0.125, 1.03, 0.118, 0.01);
+      tornE(p, sx * 0.125, 1.015, 0.148, 0.006, 0.01, Math.PI / 2, metal);
+      cajaE(p, chalecoDetalle, 0.06, 0.10, 0.07, sx * 0.155, 0.99, -0.10, 0.02);
+    }
+    // Bolsa de descarte trasera izquierda.
+    cajaE(p, telaTactica, 0.115, 0.11, 0.065, 0.075, 0.975, -0.145, 0.022);
+    cajaE(p, goma, 0.118, 0.018, 0.068, 0.075, 1.025, -0.148, 0.008);
+    // Cantimplora en el costado derecho.
+    cilE(p, telaTactica, 0.042, 0.125, -0.185, 0.985, -0.02, 0, 0, 0.06, 14);
+    cilE(p, metalOscuro, 0.035, 0.02, -0.187, 1.055, -0.02, 0, 0, 0.06, 12);
+    cilE(p, metal, 0.016, 0.028, -0.188, 1.075, -0.02, 0, 0, 0.06, 10);
+    aroE(p, goma, 0.044, 0.008, -0.185, 1.02, -0.02, 0, 0, 0.06);
+    // Granadas de humo en el costado izquierdo.
+    for (const z of [0.055, 0.105]) {
+      cilE(p, armaPolimero, 0.022, 0.095, 0.17, 1.0, z, 0, 0, 0, 12);
+      cilE(p, metalOscuro, 0.016, 0.025, 0.17, 1.058, z, 0, 0, 0, 10);
+      aroE(p, metal, 0.015, 0.0035, 0.17, 1.075, z, Math.PI / 2, 0, 0);
+      cilE(p, naranja, 0.023, 0.012, 0.17, 0.985, z, 0, 0, 0, 12);
+    }
+    // Mosquetón y funda de cuchillo trasera.
+    aroE(p, metal, 0.018, 0.004, -0.13, 1.02, 0.125, Math.PI / 2, 0.4, 0);
+    cajaE(p, telaTactica, 0.05, 0.17, 0.035, -0.09, 0.965, -0.135, 0.014, 0.15, 0.25, 0.2);
+    cilE(p, armaPolimero, 0.014, 0.075, -0.07, 1.05, -0.145, 0.15, 0, 0.2, 8);
+    if (esExplorador) {
+      // Cuerda enrollada en el costado izquierdo.
+      aroE(p, chaleco, 0.068, 0.022, 0.18, 0.975, -0.075, 0.25, 0.3, Math.PI / 2);
+      aroE(p, chaleco, 0.06, 0.02, 0.185, 0.975, -0.075, 0.25, 0.3, Math.PI / 2);
+      aroE(p, goma, 0.074, 0.008, 0.18, 0.975, -0.075, 0.25, 0.3, Math.PI / 2);
+    }
+    if (esPesada) {
+      for (const sx of [-1, 1]) {
+        cajaE(p, chalecoDetalle, 0.035, 0.13, 0.15, sx * 0.225, 0.99, 0, 0.016, 0, 0, sx * -0.08);
+      }
+      cajaE(p, chalecoDetalle, 0.15, 0.09, 0.03, 0.01, 0.985, -0.13, 0.02);
+    }
+  }
+
+  // =========================================================================
+  // BRAZOS: hombreras, bandas, codos, brazales y ordenador de muñeca
+  // =========================================================================
+  function construirBrazo(lado) {
+    // lado = +1 izquierdo (x positivo), -1 derecho (x negativo).
+    const sup = lado > 0 ? P.brazoIzq : P.brazoDer;
+    const ant = lado > 0 ? P.anteIzq : P.anteDer;
+    const sx = lado;
+    // Hombrera principal y láminas.
+    cajaE(sup, chalecoDetalle, 0.155, 0.085, 0.19, sx * 0.192, 1.535, -0.015, 0.03, 0, 0, sx * -0.3);
+    cajaE(sup, chaleco, 0.14, 0.06, 0.175, sx * 0.22, 1.475, -0.012, 0.026, 0, 0, sx * -0.42);
+    cajaE(sup, metalOscuro, 0.026, 0.022, 0.07, sx * 0.252, 1.51, -0.01, 0.008, 0, 0, sx * -0.35);
+    tornE(sup, sx * 0.248, 1.545, 0.045, 0.007, 0.014, 0, metal);
+    tornE(sup, sx * 0.248, 1.545, -0.055, 0.007, 0.014, 0, metal);
+    if (esPesada) {
+      cajaE(sup, chalecoDetalle, 0.15, 0.07, 0.18, sx * 0.242, 1.425, -0.01, 0.028, 0, 0, sx * -0.5);
+      cajaE(sup, metalOscuro, 0.07, 0.025, 0.10, sx * 0.225, 1.555, -0.012, 0.012, 0, 0, sx * -0.25);
+    } else if (esExplorador) {
+      cajaE(sup, telaTactica, 0.12, 0.04, 0.15, sx * 0.215, 1.47, -0.01, 0.02, 0, 0, sx * -0.4);
+    }
+    // Banda de brazo y pequeño bolsillo/parche.
+    banda(sup, goma, 0.062, sx * 0.196, 1.43, -0.035, sx * 0.238, 1.365, -0.038);
+    cajaE(sup, chaleco, 0.045, 0.07, 0.06, sx * 0.235, 1.40, 0.02, 0.014, 0, 0, sx * -0.5);
+    if (lado > 0) parche(sup, 0.055, 0.055, sx * 0.272, 1.538, -0.012, 0, Math.PI / 2, 0);
+    else parche(sup, 0.05, 0.05, sx * 0.268, 1.538, -0.012, 0, -Math.PI / 2, 0);
+
+    // Codo: coderas y correas.
+    cajaE(ant, chalecoDetalle, 0.095, 0.105, 0.105, sx * 0.30, 1.252, 0.002, 0.028, 0, 0, sx * 0.2);
+    cajaE(ant, armaPolimero, 0.07, 0.07, 0.03, sx * 0.31, 1.25, 0.055, 0.014, 0, 0, sx * 0.2);
+    banda(ant, goma, 0.062, sx * 0.285, 1.285, -0.04, sx * 0.32, 1.22, -0.04);
+    // Brazal y correas.
+    cajaE(ant, chalecoDetalle, 0.092, 0.185, 0.11, sx * 0.375, 1.125, -0.018, 0.026, 0.1, 0, sx * 0.55);
+    cajaE(ant, metalOscuro, 0.06, 0.03, 0.07, sx * 0.395, 1.13, 0.035, 0.01, 0, 0, sx * 0.55);
+    banda(ant, goma, 0.058, sx * 0.342, 1.19, -0.03, sx * 0.358, 1.16, -0.03);
+    banda(ant, goma, 0.052, sx * 0.405, 1.075, 0.0, sx * 0.418, 1.045, 0.0);
+    return { sup, ant };
+  }
+  construirBrazo(1);
+  construirBrazo(-1);
+  // Ordenador de muñeca en el antebrazo izquierdo.
+  cajaE(P.anteIzq, armaPolimero, 0.07, 0.05, 0.03, 0.425, 1.075, -0.062, 0.012, 0.1, 0, 0.55);
+  cajaE(P.anteIzq, lenteOptico, 0.05, 0.032, 0.008, 0.42, 1.08, -0.079, 0.004, 0.1, 0, 0.55);
+  cajaE(P.anteIzq, acento, 0.022, 0.006, 0.006, 0.432, 1.068, -0.083, 0.002, 0.1, 0, 0.55);
+  // Refuerzo mecánico y pistón en el antebrazo derecho.
+  cajaE(P.anteDer, metalOscuro, 0.078, 0.15, 0.075, -0.375, 1.128, -0.02, 0.018, 0.1, 0, -0.55);
+  barra(P.anteDer, metal, 0.011, [-0.33, 1.215, -0.075], [-0.415, 1.075, -0.06], 7);
+  barra(P.anteDer, goma, 0.007, [-0.35, 1.19, -0.06], [-0.40, 1.10, -0.005], 5);
+
+  // =========================================================================
+  // PIERNAS: pistolera, fundas de cargador, rodilleras, espinilleras y botas
+  // =========================================================================
+  // Muslo derecho (x negativo): plataforma y pistolera.
+  {
+    const p = P.piernaDer;
+    cajaE(p, chaleco, 0.085, 0.17, 0.13, -0.19, 0.855, 0.015, 0.024);
+    banda(p, goma, 0.088, -0.15, 0.925, 0.0, -0.152, 0.955, 0.0);
+    banda(p, goma, 0.08, -0.175, 0.79, -0.01, -0.178, 0.82, -0.01);
+    cajaE(p, armaPolimero, 0.068, 0.145, 0.095, -0.222, 0.855, 0.035, 0.018, 0.05, 0, -0.08);
+    // Pistola enfundada: corredera, empuñadura y base del cargador.
+    cajaE(p, armaMetal, 0.045, 0.07, 0.10, -0.222, 0.92, 0.035, 0.01);
+    cajaE(p, armaPolimero, 0.04, 0.08, 0.05, -0.232, 0.865, 0.075, 0.012, 0.2, 0, 0.12);
+    cajaE(p, metal, 0.042, 0.016, 0.056, -0.232, 0.82, 0.075, 0.006, 0.2, 0, 0.12);
+    cajaE(p, acento, 0.012, 0.008, 0.008, -0.238, 0.9, 0.09, 0.003);
+    // Funda de cargador junto a la pistolera.
+    cajaE(p, chalecoDetalle, 0.045, 0.09, 0.05, -0.258, 0.9, -0.02, 0.012);
+    cajaE(p, armaMetal, 0.032, 0.07, 0.036, -0.258, 0.945, -0.02, 0.008);
+  }
+  // Muslo izquierdo (x positivo): bolsillo y cargadores; placa extra si pesada.
+  {
+    const p = P.piernaIzq;
+    cajaE(p, chaleco, 0.085, 0.14, 0.11, 0.185, 0.87, 0.02, 0.022);
+    cajaE(p, chalecoDetalle, 0.088, 0.035, 0.115, 0.185, 0.92, 0.022, 0.012);
+    banda(p, goma, 0.088, 0.15, 0.925, 0.0, 0.152, 0.955, 0.0);
+    banda(p, goma, 0.08, 0.175, 0.79, -0.01, 0.178, 0.82, -0.01);
+    for (const z of [-0.02, 0.022]) {
+      cajaE(p, armaMetal, 0.035, 0.085, 0.036, 0.232, 0.925, z, 0.006);
+    }
+    if (esPesada) {
+      cajaE(p, chalecoDetalle, 0.08, 0.16, 0.05, 0.215, 0.85, 0.085, 0.022, 0, 0, 0.08);
+      cajaE(p, chalecoDetalle, 0.08, 0.16, 0.05, -0.215, 0.85, 0.085, 0.022, 0, 0, -0.08);
+    }
+  }
+  // Rodilleras, espinilleras y botas.
+  for (const lado of [-1, 1]) {
+    const ant = lado > 0 ? P.espinillaIzq : P.espinillaDer;
+    const sx = lado;
+    // Rodillera: carcasa acolchada, placa rígida, correas y tornillos.
+    cajaE(ant, chaleco, 0.12, 0.135, 0.085, sx * 0.152, 0.59, 0.075, 0.032);
+    cajaE(ant, chalecoDetalle, 0.092, 0.095, 0.045, sx * 0.152, 0.592, 0.118, 0.026);
+    cajaE(ant, armaPolimero, 0.064, 0.065, 0.024, sx * 0.152, 0.592, 0.142, 0.014);
+    tornE(ant, sx * 0.152, 0.64, 0.14, 0.007, 0.014, Math.PI / 2, metal);
+    tornE(ant, sx * 0.152, 0.545, 0.13, 0.007, 0.014, Math.PI / 2, metal);
+    banda(ant, goma, 0.088, sx * 0.152, 0.652, -0.01, sx * 0.156, 0.685, -0.01);
+    banda(ant, goma, 0.078, sx * 0.154, 0.52, -0.005, sx * 0.158, 0.553, -0.005);
+    if (esPesada) {
+      cajaE(ant, chalecoDetalle, 0.135, 0.06, 0.09, sx * 0.155, 0.66, 0.06, 0.022);
+    }
+    // Espinillera.
+    cajaE(ant, chalecoDetalle, 0.095, 0.20, 0.055, sx * 0.168, 0.32, 0.075, 0.022, 0.12);
+    cajaE(ant, metalOscuro, 0.06, 0.035, 0.03, sx * 0.17, 0.39, 0.108, 0.01, 0.12);
+    banda(ant, goma, 0.074, sx * 0.166, 0.415, 0.0, sx * 0.17, 0.445, 0.0);
+    banda(ant, goma, 0.064, sx * 0.182, 0.25, 0.0, sx * 0.186, 0.28, 0.0);
+    // Botas: refuerzos de puntera, talón y tobillo.
+    const pie = lado > 0 ? P.pieIzq : P.pieDer;
+    cajaE(pie, chalecoDetalle, 0.13, 0.075, 0.12, sx * 0.202, 0.065, 0.085, 0.024);
+    cajaE(pie, goma, 0.135, 0.03, 0.13, sx * 0.202, 0.028, 0.085, 0.01);
+    cajaE(pie, armaPolimero, 0.115, 0.10, 0.07, sx * 0.20, 0.115, -0.10, 0.024);
+    cajaE(pie, metalOscuro, 0.125, 0.032, 0.04, sx * 0.202, 0.085, -0.115, 0.01);
+    cajaE(pie, goma, 0.125, 0.05, 0.045, sx * 0.20, 0.17, -0.035, 0.016);
+    tornE(pie, sx * 0.202, 0.105, 0.148, 0.008, 0.02, Math.PI / 2, metal);
+  }
+
+  // =========================================================================
+  // Arma en tercera persona: carabina VK-7 simplificada pero detallada
+  // =========================================================================
+  const crearFusilTP = () => {
+    const f = new THREE.Group();
+    const cajaF = (m, w, h, d, x, y, z, r = 0.008, rx = 0, ry = 0, rz = 0) => {
+      const me = pieza(cajaRedondeada(w, h, d, Math.min(r, Math.min(w, h, d) * 0.4), 2), m, f, x, y, z);
+      me.rotation.set(rx, ry, rz);
+      return me;
+    };
+    const cilF = (m, r, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 10) => {
+      const me = pieza(cilindroSuave(r, r, h, seg), m, f, x, y, z);
+      me.rotation.set(rx, ry, rz);
+      return me;
+    };
+    // Culata regulable y tubo de buffers.
+    cajaF(armaPolimero, 0.07, 0.115, 0.23, 0, -0.005, -0.34, 0.02);
+    cajaF(goma, 0.078, 0.135, 0.028, 0, -0.008, -0.47, 0.012);
+    cajaF(armaPolimero, 0.055, 0.03, 0.17, 0, 0.095, -0.33, 0.012);
+    cilF(armaMetal, 0.021, 0.19, 0, 0.036, -0.20, Math.PI / 2, 0, 0, 12);
+    cajaF(armaPolimero, 0.02, 0.05, 0.05, 0.045, -0.025, -0.36, 0.008);
+    // Receptor superior e inferior perfilados.
+    cajaF(armaMetal, 0.082, 0.075, 0.34, 0, 0.042, -0.02, 0.014);
+    cajaF(armaMetal, 0.072, 0.08, 0.17, 0, -0.028, 0.045, 0.014);
+    cajaF(armaPolimero, 0.078, 0.06, 0.07, 0, -0.085, -0.04, 0.012, 0.12);
+    // Raíl superior con dientes.
+    cajaF(armaMetal, 0.022, 0.014, 0.52, 0, 0.088, -0.08, 0.004);
+    for (let i = 0; i < 17; i++) {
+      cajaF(armaMetal, 0.024, 0.007, 0.012, 0, 0.099, -0.32 + i * 0.03, 0.002);
+    }
+    // Guardamanos con ranuras y raíl inferior.
+    cajaF(armaPolimero, 0.074, 0.072, 0.33, 0, 0.038, -0.37, 0.018);
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 5; i++) {
+        cajaF(goma, 0.009, 0.022, 0.04, sx * 0.036, 0.04, -0.26 - i * 0.055, 0.003);
+      }
+    }
+    for (let i = 0; i < 5; i++) {
+      cajaF(armaMetal, 0.03, 0.009, 0.022, 0, 0.079, -0.25 - i * 0.05, 0.003);
+    }
+    // Cañón, bloque de gas, freno de boca y boca.
+    cilF(armaMetal, 0.013, 0.36, 0, 0.042, 0.70, Math.PI / 2, 0, 0, 12);
+    cajaF(armaMetal, 0.036, 0.045, 0.05, 0, 0.062, 0.54, 0.008);
+    cilF(armaMetal, 0.023, 0.12, 0, 0.042, 0.88, Math.PI / 2, 0, 0, 12);
+    for (let i = 0; i < 3; i++) {
+      cajaF(goma, 0.05, 0.009, 0.016, 0, 0.042, 0.855 + i * 0.026, 0.003);
+    }
+    cilF(luz, 0.012, 0.006, 0, 0.042, 0.942, Math.PI / 2, 0, 0, 10);
+    // Cargador curvo.
+    for (let i = 0; i < 3; i++) {
+      cajaF(armaPolimero, 0.05, 0.075, 0.075, 0, -0.115 - i * 0.062, -0.075 + i * 0.016, 0.01, 0.14 * i);
+    }
+    cajaF(armaMetal, 0.056, 0.018, 0.084, 0, -0.29, -0.028, 0.006, 0.28);
+    // Empuñadura y guardamonte.
+    cajaF(armaPolimero, 0.046, 0.14, 0.062, 0, -0.12, -0.105, 0.016, 0.3);
+    cajaF(armaMetal, 0.016, 0.014, 0.095, 0, -0.095, -0.025, 0.004);
+    cajaF(armaMetal, 0.016, 0.05, 0.014, 0, -0.068, 0.025, 0.004);
+    // Óptica holográfica con ventana y lente.
+    cajaF(armaMetal, 0.046, 0.02, 0.08, 0, 0.118, -0.04, 0.008);
+    for (const sx of [-1, 1]) {
+      cajaF(armaMetal, 0.008, 0.055, 0.045, sx * 0.026, 0.158, -0.06, 0.004);
+    }
+    cajaF(armaMetal, 0.06, 0.01, 0.045, 0, 0.188, -0.06, 0.004);
+    pieza(new THREE.PlaneGeometry(0.042, 0.044), lenteOptico, f, 0, 0.158, -0.036);
+    pieza(new THREE.PlaneGeometry(0.042, 0.044), lenteOptico, f, 0, 0.158, -0.084);
+    // Linterna táctica, asa de carga, tornillos y anillas.
+    cilF(armaMetal, 0.02, 0.13, -0.053, 0.036, 0.48, Math.PI / 2, 0, 0, 12);
+    cilF(luz, 0.017, 0.006, -0.053, 0.036, 0.548, Math.PI / 2, 0, 0, 12);
+    cajaF(armaMetal, 0.03, 0.022, 0.02, -0.048, 0.036, 0.42, 0.006);
+    cajaF(armaMetal, 0.05, 0.018, 0.03, 0, 0.075, 0.075, 0.006);
+    for (const sx of [-1, 1]) {
+      cajaF(armaMetal, 0.014, 0.02, 0.025, sx * 0.046, 0.074, 0.075, 0.004);
+      tornE(f, sx * 0.042, 0.02, -0.13, 0.006, 0.008, 0, armaMetal);
+      tornE(f, sx * 0.042, 0.02, 0.09, 0.006, 0.008, 0, armaMetal);
+    }
+    aroE(f, armaMetal, 0.02, 0.004, -0.048, 0.035, -0.245, 0, Math.PI / 2, 0);
+    return f;
+  };
+  const fusil = fusionarPorMaterial(crearFusilTP(), 'fusil_tp');
+
+  return {
+    partes: [
+      { grupo: fusionarPorMaterial(P.cabeza, 'eq_cabeza'), hueso: 'Head' },
+      { grupo: fusionarPorMaterial(P.torso, 'eq_torso'), hueso: 'Spine01' },
+      { grupo: fusionarPorMaterial(P.cintura, 'eq_cintura'), hueso: 'Hips' },
+      { grupo: fusionarPorMaterial(P.brazoIzq, 'eq_brazo_i'), hueso: 'LeftArm' },
+      { grupo: fusionarPorMaterial(P.brazoDer, 'eq_brazo_d'), hueso: 'RightArm' },
+      { grupo: fusionarPorMaterial(P.anteIzq, 'eq_ante_i'), hueso: 'LeftForeArm' },
+      { grupo: fusionarPorMaterial(P.anteDer, 'eq_ante_d'), hueso: 'RightForeArm' },
+      { grupo: fusionarPorMaterial(P.piernaIzq, 'eq_pierna_i'), hueso: 'LeftUpLeg' },
+      { grupo: fusionarPorMaterial(P.piernaDer, 'eq_pierna_d'), hueso: 'RightUpLeg' },
+      { grupo: fusionarPorMaterial(P.espinillaIzq, 'eq_espinilla_i'), hueso: 'LeftLeg' },
+      { grupo: fusionarPorMaterial(P.espinillaDer, 'eq_espinilla_d'), hueso: 'RightLeg' },
+      { grupo: fusionarPorMaterial(P.pieIzq, 'eq_pie_i'), hueso: 'LeftFoot' },
+      { grupo: fusionarPorMaterial(P.pieDer, 'eq_pie_d'), hueso: 'RightFoot' },
+    ],
+    fusil,
+  };
+}
+
+// Textura base del operativo con desgaste real: suciedad, polvo, rozaduras y
+// arañazos superpuestos sobre el mapa de camuflaje del GLB (se procesa una vez
+// y se comparte entre todos los clones).
+function procesarMapaOperativo(tex) {
+  if (!tex || !tex.image || typeof document === 'undefined') return tex;
+  try {
+    const tam = 1024;
+    const c = document.createElement('canvas');
+    c.width = c.height = tam;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(tex.image, 0, 0, tam, tam);
+    const rnd = prngLocal(20261230);
+    // Manchas de barro/polvo multiplicadas sobre el color base.
+    ctx.globalCompositeOperation = 'multiply';
+    for (let i = 0; i < 150; i++) {
+      const x = rnd() * tam;
+      const y = rnd() * tam;
+      const r = 24 + rnd() * 110;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      const tono = 84 + Math.floor(rnd() * 46);
+      g.addColorStop(0, `rgba(${tono + 12},${tono + 6},${tono - 6},${0.12 + rnd() * 0.22})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(x, y, r, r * (0.5 + rnd() * 0.6), rnd() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Oscurecido general y suciedad en zonas bajas.
+    const grad = ctx.createLinearGradient(0, 0, 0, tam);
+    grad.addColorStop(0, 'rgba(192,192,186,1)');
+    grad.addColorStop(0.72, 'rgba(162,158,150,1)');
+    grad.addColorStop(1, 'rgba(120,114,106,1)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, tam, tam);
+    ctx.globalCompositeOperation = 'source-over';
+    // Rozaduras y arañazos claros en aristas.
+    for (let i = 0; i < 190; i++) {
+      const x = rnd() * tam;
+      const y = rnd() * tam;
+      const largo = 4 + rnd() * 34;
+      const ang = (rnd() - 0.5) * 1.4 + (rnd() > 0.5 ? 0 : Math.PI / 2);
+      ctx.strokeStyle = rnd() > 0.62
+        ? `rgba(225,222,212,${0.10 + rnd() * 0.22})`
+        : `rgba(12,14,14,${0.16 + rnd() * 0.28})`;
+      ctx.lineWidth = 0.5 + rnd() * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ang) * largo, y + Math.sin(ang) * largo);
+      ctx.stroke();
+    }
+    // Motas de barro seco.
+    for (let i = 0; i < 420; i++) {
+      ctx.fillStyle = `rgba(${60 + rnd() * 40 | 0},${54 + rnd() * 36 | 0},${44 + rnd() * 30 | 0},${0.08 + rnd() * 0.2})`;
+      ctx.beginPath();
+      ctx.arc(rnd() * tam, rnd() * tam, 0.6 + rnd() * 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.flipY = tex.flipY;
+    t.wrapS = tex.wrapS;
+    t.wrapT = tex.wrapT;
+    t.repeat.copy(tex.repeat);
+    t.offset.copy(tex.offset);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    t.needsUpdate = true;
+    return t;
+  } catch (e) {
+    return tex;
+  }
 }
 
 function montarOperadorGLB(grupo, proto, opciones) {
@@ -530,8 +1312,20 @@ function montarOperadorGLB(grupo, proto, opciones) {
   const modelo = clonarEsqueleto(proto.escena);
   modelo.name = 'operativo_glb';
 
+  if (!operativoGLB.mapaBase) {
+    let mapaOrigen = null;
+    proto.escena.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = Array.isArray(o.material) ? o.material[0] : o.material;
+      if (m?.map && !mapaOrigen) mapaOrigen = m.map;
+    });
+    operativoGLB.mapaBase = procesarMapaOperativo(mapaOrigen);
+  }
+
   // El tinte se mezcla en sRGB (no en lineal): así los camuflajes oscuros
-  // siguen siendo oscuros y los colores no se lavan hacia el blanco.
+  // siguen siendo oscuros y los colores no se lavan hacia el blanco. Se lleva
+  // parte del tinte hacia una base táctica apagada para evitar el aspecto de
+  // plástico de neón.
   const tinte = new THREE.Color(opciones.color ?? 0x2ec4d6).getRGB({}, THREE.SRGBColorSpace);
   if (opciones.patron && opciones.patron !== 'liso' && opciones.secundario != null) {
     const sec = new THREE.Color(opciones.secundario).getRGB({}, THREE.SRGBColorSpace);
@@ -539,9 +1333,10 @@ function montarOperadorGLB(grupo, proto, opciones) {
     tinte.g += (sec.g - tinte.g) * 0.3;
     tinte.b += (sec.b - tinte.b) * 0.3;
   }
-  tinte.r += (1 - tinte.r) * 0.12;
-  tinte.g += (1 - tinte.g) * 0.12;
-  tinte.b += (1 - tinte.b) * 0.12;
+  const baseTactica = new THREE.Color(0x2b3135).getRGB({}, THREE.SRGBColorSpace);
+  tinte.r = (tinte.r * 0.55 + baseTactica.r * 0.45) * 0.9;
+  tinte.g = (tinte.g * 0.55 + baseTactica.g * 0.45) * 0.9;
+  tinte.b = (tinte.b * 0.55 + baseTactica.b * 0.45) * 0.9;
   const colorTinte = new THREE.Color().setRGB(tinte.r, tinte.g, tinte.b, THREE.SRGBColorSpace);
 
   modelo.traverse((obj) => {
@@ -555,8 +1350,12 @@ function montarOperadorGLB(grupo, proto, opciones) {
     const base = Array.isArray(obj.material) ? obj.material[0] : obj.material;
     if (!base) return;
     const material = base.clone();
+    if (operativoGLB.mapaBase) material.map = operativoGLB.mapaBase;
     material.color.copy(colorTinte);
-    material.envMapIntensity = 1.05;
+    material.envMapIntensity = 0.95;
+    material.roughness = 1.0;
+    if (material.normalScale) material.normalScale.set(1.35, 1.35);
+    else material.normalScale = new THREE.Vector2(1.35, 1.35);
     material.needsUpdate = true;
     obj.material = material;
   });
@@ -587,11 +1386,20 @@ function montarOperadorGLB(grupo, proto, opciones) {
     }
   };
 
+  // Equipo táctico detallado por clase (cabestro, chaleco, mochila, brazales,
+  // pistolera, rodilleras, botas y parches), fusionado por material y atado a
+  // los huesos correspondientes.
+  const eq = crearEquipoDetallado(u.clase, mat, opciones);
+  for (const parte of eq.partes) {
+    const hueso = huesos[parte.hueso];
+    anclar(parte.grupo, hueso ?? torso);
+  }
+
   let fusil = null;
   if (opciones.arma !== false) {
-    fusil = crearFusilOperativo(mat);
-    fusil.position.set(0.1, 1.29, 0.31);
-    fusil.rotation.set(-0.02, 0.04, -0.05);
+    fusil = eq.fusil;
+    fusil.position.set(0.1, 1.295, 0.31);
+    fusil.rotation.set(-0.02, 0.05, -0.05);
     anclar(fusil, torso);
   }
   const luzPecho = new THREE.Mesh(
@@ -600,18 +1408,6 @@ function montarOperadorGLB(grupo, proto, opciones) {
   );
   luzPecho.position.set(0.12, 1.42, 0.2);
   anclar(luzPecho, torso);
-
-  // Equipo distintivo de clase sobre el traje blindado (mismo lenguaje visual
-  // que el respaldo procedural, ahora rígido sobre los huesos).
-  const equipo = crearEquipoClase(u.clase, mat);
-  if (equipo) {
-    anclar(equipo, torso);
-    if (equipo.userData.brazos) {
-      for (const [objeto, nombreHueso] of equipo.userData.brazos) {
-        anclar(objeto, huesos[nombreHueso]);
-      }
-    }
-  }
 
   const mixer = new THREE.AnimationMixer(modelo);
   const acciones = {};
@@ -638,10 +1434,10 @@ function montarOperadorGLB(grupo, proto, opciones) {
 }
 
 const POSE_ARMA = [
-  ['LeftArm', -0.25, -0.6, -0.15],
-  ['RightArm', -0.25, 0.45, 0.45],
+  ['LeftArm', -0.72, -0.45, -0.10],
+  ['RightArm', -0.78, 0.52, 0.08],
   ['LeftForeArm', -0.9, -0.7, 0],
-  ['RightForeArm', -0.7, 1.6, 0],
+  ['RightForeArm', -0.9, 0.9, 0],
   ['LeftHand', 0.2, 0, 0.2],
   ['RightHand', 0.2, 0, -0.1],
 ];

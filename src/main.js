@@ -2404,6 +2404,9 @@ function pasoLogica(dt) {
           vy: golpe.vy,
           vz: golpe.vz,
           sueloY,
+          golpeX: golpe.x,
+          golpeY: golpe.y,
+          golpeZ: golpe.z,
         });
         hud.marcarGolpe(true);
         alMorirBot(bot);

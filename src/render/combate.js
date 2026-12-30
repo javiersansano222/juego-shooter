@@ -1,65 +1,332 @@
 import * as THREE from 'three';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { crearPersonaje, animarPersonaje, animarMuertePersonaje } from './personaje.js';
 import { texturaGlow } from './texturas.js';
 import { obtenerCamuflaje } from '../logic/progresion.js';
 
-// Efectos de combate: avatares, trazadoras, fogonazos, chispas de impacto,
-// sangre en gotas y charcos, despojos con restos del implante y casquillos.
+// Efectos de combate: avatares, trazadoras, fogonazos, chispas de impacto y un
+// sistema de gore detallado: chorros arteriales, niebla de sangre, gotas con
+// estela, salpicaduras y charcos húmedos persistentes, despojos orgánicos
+// (músculo, órganos, intestinos, hueso, cráneo, grasa) y restos del implante.
 
-function texturaGota() {
+// --- Utilidades de generación procedural ------------------------------------
+function prngGore(semilla) {
+  let s = (semilla >>> 0) || 1;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function canvasGore(w, h, pintar, color = true) {
   const c = document.createElement('canvas');
-  c.width = 32;
-  c.height = 32;
+  c.width = w;
+  c.height = h;
   const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(16, 14, 1, 16, 16, 15);
-  g.addColorStop(0, 'rgba(210,32,26,1)');
-  g.addColorStop(0.45, 'rgba(150,12,14,0.95)');
-  g.addColorStop(0.8, 'rgba(92,6,10,0.7)');
-  g.addColorStop(1, 'rgba(60,2,6,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.ellipse(16, 16, 9, 14, 0, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.clearRect(0, 0, w, h);
+  pintar(ctx, w, h);
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+  if (color) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
   return t;
 }
 
-function texturaCharcos() {
-  const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, 128, 128);
-  function mancha(cx, cy, r, alpha) {
-    const g = ctx.createRadialGradient(cx, cy, r * 0.12, cx, cy, r);
-    g.addColorStop(0, `rgba(128,10,13,${alpha})`);
-    g.addColorStop(0.62, `rgba(84,5,9,${alpha * 0.92})`);
-    g.addColorStop(0.86, `rgba(48,2,5,${alpha * 0.55})`);
-    g.addColorStop(1, 'rgba(30,0,2,0)');
+function trazarBlob(ctx, cx, cy, rx, ry, rnd, n = 20, irregularidad = 0.28) {
+  const pts = [];
+  const fase = rnd() * Math.PI * 2;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const r = 1 + irregularidad * Math.sin(a * 2 + fase) + irregularidad * 0.6 * Math.cos(a * 3 - fase * 1.7) + (rnd() - 0.5) * 0.16;
+    pts.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]);
+  }
+  ctx.beginPath();
+  ctx.moveTo((pts[0][0] + pts[n - 1][0]) / 2, (pts[0][1] + pts[n - 1][1]) / 2);
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    const q = pts[(i + 1) % n];
+    ctx.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+  }
+  ctx.closePath();
+}
+
+function texturaGota(tipo) {
+  return canvasGore(64, 64, (ctx) => {
+    if (tipo === 0) {
+      // Gota gruesa con brillo.
+      const g = ctx.createRadialGradient(28, 24, 2, 32, 34, 27);
+      g.addColorStop(0, 'rgba(228,46,38,0.96)');
+      g.addColorStop(0.32, 'rgba(165,16,20,0.98)');
+      g.addColorStop(0.78, 'rgba(94,6,11,0.94)');
+      g.addColorStop(1, 'rgba(54,2,5,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(32, 35, 16, 25, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,176,154,0.48)';
+      ctx.beginPath();
+      ctx.ellipse(26, 24, 3.6, 8, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (tipo === 1) {
+      // Gota estirada con estela (salpicadura rápida).
+      const g = ctx.createLinearGradient(32, 2, 32, 62);
+      g.addColorStop(0, 'rgba(66,4,8,0)');
+      g.addColorStop(0.24, 'rgba(120,10,14,0.72)');
+      g.addColorStop(0.72, 'rgba(182,22,22,0.95)');
+      g.addColorStop(1, 'rgba(78,4,8,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(32, 32, 7, 29, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(232,60,46,0.86)';
+      ctx.beginPath();
+      ctx.ellipse(32, 48, 9, 12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,180,160,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(29, 45, 2.5, 5, -0.2, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Gota fina / gotícula.
+      const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 21);
+      g.addColorStop(0, 'rgba(218,42,36,0.98)');
+      g.addColorStop(0.58, 'rgba(142,13,17,0.94)');
+      g.addColorStop(1, 'rgba(70,4,8,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(32, 32, 19, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+function texturaRocio() {
+  return canvasGore(128, 128, (ctx) => {
+    const rnd = prngGore(313);
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 9; i++) {
+      const x = 40 + rnd() * 48;
+      const y = 40 + rnd() * 48;
+      const r = 18 + rnd() * 26;
+      const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+      g.addColorStop(0, 'rgba(92,7,10,0.42)');
+      g.addColorStop(0.5, 'rgba(66,4,7,0.26)');
+      g.addColorStop(1, 'rgba(36,2,4,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 26; i++) {
+      ctx.fillStyle = `rgba(126,12,14,${0.2 + rnd() * 0.3})`;
+      ctx.beginPath();
+      ctx.arc(24 + rnd() * 80, 24 + rnd() * 80, 0.8 + rnd() * 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+function texturaCharco(semilla) {
+  return canvasGore(256, 256, (ctx) => {
+    const rnd = prngGore(semilla);
+    // Charco principal con lóbulos irregulares.
+    const g = ctx.createRadialGradient(118, 112, 10, 128, 128, 118);
+    g.addColorStop(0, 'rgba(104,9,13,0.97)');
+    g.addColorStop(0.4, 'rgba(80,6,10,0.97)');
+    g.addColorStop(0.75, 'rgba(50,3,6,0.94)');
+    g.addColorStop(1, 'rgba(28,1,3,0)');
     ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, r, r * (0.55 + Math.random() * 0.35), Math.random() * Math.PI, 0, Math.PI * 2);
+    trazarBlob(ctx, 128, 128, 94, 86, rnd, 26, 0.22);
     ctx.fill();
-  }
-  mancha(64, 64, 42, 0.92);
-  for (let i = 0; i < 14; i++) {
-    const ang = Math.random() * Math.PI * 2;
-    const d = 22 + Math.random() * 38;
-    mancha(64 + Math.cos(ang) * d, 64 + Math.sin(ang) * d * 0.72, 4 + Math.random() * 13, 0.55 + Math.random() * 0.35);
-  }
-  // Salpicaduras pequeñas alrededor.
-  for (let i = 0; i < 26; i++) {
-    const ang = Math.random() * Math.PI * 2;
-    const d = 34 + Math.random() * 28;
-    ctx.fillStyle = `rgba(96,7,11,${0.35 + Math.random() * 0.4})`;
-    ctx.beginPath();
-    ctx.arc(64 + Math.cos(ang) * d, 64 + Math.sin(ang) * d * 0.8, 1 + Math.random() * 3.2, 0, Math.PI * 2);
+    // Lóbulos satélite que funden el borde con el asfalto.
+    const lobulos = 14;
+    for (let i = 0; i < lobulos; i++) {
+      const a = rnd() * Math.PI * 2;
+      const d = 48 + rnd() * 46;
+      const x = 128 + Math.cos(a) * d;
+      const y = 128 + Math.sin(a) * d * 0.88;
+      const rx = 16 + rnd() * 26;
+      const ry = 12 + rnd() * 20;
+      const gl = ctx.createRadialGradient(x - rx * 0.2, y - ry * 0.2, 1, x, y, Math.max(rx, ry));
+      gl.addColorStop(0, 'rgba(76,6,10,0.9)');
+      gl.addColorStop(0.65, 'rgba(44,3,6,0.82)');
+      gl.addColorStop(1, 'rgba(22,1,2,0)');
+      ctx.fillStyle = gl;
+      trazarBlob(ctx, x, y, rx, ry, rnd, 14, 0.25);
+      ctx.fill();
+    }
+    // Coágulos más oscuros y vetas.
+    for (let i = 0; i < 12; i++) {
+      const a = rnd() * Math.PI * 2;
+      const d = rnd() * 66;
+      ctx.fillStyle = `rgba(22,1,2,${0.24 + rnd() * 0.26})`;
+      trazarBlob(ctx, 128 + Math.cos(a) * d, 128 + Math.sin(a) * d * 0.85, 6 + rnd() * 16, 4 + rnd() * 10, rnd, 10, 0.3);
+      ctx.fill();
+    }
+    // Brillos húmedos suaves (el clearcoat del material añade el reflejo real).
+    ctx.globalCompositeOperation = 'screen';
+    for (let i = 0; i < 4; i++) {
+      const x = 80 + rnd() * 96;
+      const y = 74 + rnd() * 74;
+      const gb = ctx.createRadialGradient(x, y, 0, x, y, 18 + rnd() * 22);
+      gb.addColorStop(0, 'rgba(130,38,32,0.12)');
+      gb.addColorStop(1, 'rgba(90,14,14,0)');
+      ctx.fillStyle = gb;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 26, 12, rnd() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // Salpicaduras finas alrededor.
+    for (let i = 0; i < 52; i++) {
+      const a = rnd() * Math.PI * 2;
+      const d = 74 + rnd() * 50;
+      const x = 128 + Math.cos(a) * d;
+      const y = 128 + Math.sin(a) * d * 0.94;
+      if (x < 6 || x > 250 || y < 6 || y > 250) continue;
+      ctx.fillStyle = `rgba(70,5,8,${0.35 + rnd() * 0.45})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 1 + rnd() * 4.2, 0.8 + rnd() * 3, rnd() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+function texturaSalpicadura(semilla) {
+  return canvasGore(256, 256, (ctx) => {
+    const rnd = prngGore(semilla);
+    const cx = 128 + (rnd() - 0.5) * 14;
+    const cy = 128 + (rnd() - 0.5) * 14;
+    const rojo = (a) => `rgba(${Math.round(66 + rnd() * 28)},${Math.round(5 + rnd() * 6)},${Math.round(8 + rnd() * 5)},${a})`;
+    // Mancha central.
+    const g = ctx.createRadialGradient(cx - 8, cy - 8, 2, cx, cy, 46);
+    g.addColorStop(0, rojo(0.96));
+    g.addColorStop(0.6, rojo(0.92));
+    g.addColorStop(1, rojo(0.72));
+    ctx.fillStyle = g;
+    trazarBlob(ctx, cx, cy, 34 + rnd() * 12, 30 + rnd() * 10, rnd, 20, 0.34);
     ctx.fill();
+    // Chorros radiales (cast-off) con gotas en el extremo.
+    const radios = 16 + Math.floor(rnd() * 8);
+    for (let i = 0; i < radios; i++) {
+      const a = (i / radios) * Math.PI * 2 + (rnd() - 0.5) * 0.42;
+      const largo = 24 + rnd() * 78;
+      const w0 = 4 + rnd() * 7;
+      const x0 = cx + Math.cos(a) * 18;
+      const y0 = cy + Math.sin(a) * 18;
+      const x1 = cx + Math.cos(a) * largo;
+      const y1 = cy + Math.sin(a) * largo;
+      const nx = -Math.sin(a);
+      const ny = Math.cos(a);
+      ctx.fillStyle = rojo(0.78);
+      ctx.beginPath();
+      ctx.moveTo(x0 + nx * w0, y0 + ny * w0);
+      ctx.quadraticCurveTo(
+        (x0 + x1) / 2 + nx * w0 * 0.45,
+        (y0 + y1) / 2 + ny * w0 * 0.45,
+        x1, y1
+      );
+      ctx.quadraticCurveTo(
+        (x0 + x1) / 2 - nx * w0 * 0.3,
+        (y0 + y1) / 2 - ny * w0 * 0.3,
+        x0 - nx * w0, y0 - ny * w0
+      );
+      ctx.closePath();
+      ctx.fill();
+      // Gota terminal y satélites del chorro.
+      const rg = 1.6 + rnd() * 4.4;
+      ctx.fillStyle = rojo(0.85);
+      ctx.beginPath();
+      ctx.ellipse(x1 + Math.cos(a) * rg, y1 + Math.sin(a) * rg, rg, rg * 0.7, a, 0, Math.PI * 2);
+      ctx.fill();
+      for (let k = 0; k < 2; k++) {
+        const t = 0.45 + rnd() * 0.62;
+        const ox = Math.cos(a) * largo * t + (rnd() - 0.5) * 16;
+        const oy = Math.sin(a) * largo * t + (rnd() - 0.5) * 16;
+        ctx.fillStyle = rojo(0.6 + rnd() * 0.3);
+        ctx.beginPath();
+        ctx.arc(cx + ox, cy + oy, 0.8 + rnd() * 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    // Salpicaduras finas.
+    for (let i = 0; i < 42; i++) {
+      const a = rnd() * Math.PI * 2;
+      const d = 30 + rnd() * 88;
+      const x = cx + Math.cos(a) * d;
+      const y = cy + Math.sin(a) * d;
+      if (x < 3 || x > 253 || y < 3 || y > 253) continue;
+      ctx.fillStyle = rojo(0.35 + rnd() * 0.5);
+      ctx.beginPath();
+      ctx.ellipse(x, y, 0.8 + rnd() * 3.4, 0.6 + rnd() * 2.4, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+// Geometrías orgánicas irregulares (radio unidad) para los despojos.
+function geometriaLumpia(detalle, semilla, escala = [1, 1, 1], amplitud = 0.26) {
+  let geo = new THREE.IcosahedronGeometry(1, detalle);
+  geo = mergeVertices(geo, 0.0004);
+  const pos = geo.getAttribute('position');
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i).normalize();
+    const ruido =
+      Math.sin(v.x * 4.7 + semilla) * 0.5 +
+      Math.cos(v.y * 5.9 + semilla * 1.7) * 0.35 +
+      Math.sin(v.z * 6.8 + semilla * 0.6) * 0.35 +
+      Math.sin((v.x + v.y + v.z) * 8.3 + semilla * 2.1) * 0.25;
+    const f = 1 + ruido * amplitud;
+    pos.setXYZ(i, pos.getX(i) * f * escala[0], pos.getY(i) * f * escala[1], pos.getZ(i) * f * escala[2]);
   }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function geometriaHueso(semilla, largo = 1, radio = 0.06) {
+  let geo = new THREE.CylinderGeometry(radio * 0.82, radio, largo, 7, 5);
+  geo = mergeVertices(geo, 0.0004);
+  const pos = geo.getAttribute('position');
+  const rnd = prngGore(semilla);
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const k = y / (largo * 0.5);
+    // Estrangulamiento en la diáfisis y ensanchamiento en los extremos.
+    const perfil = 1 + 0.55 * Math.abs(k) * Math.abs(k) - 0.18 * Math.cos(k * Math.PI);
+    const jag = 1 + (rnd() - 0.5) * 0.34;
+    pos.setXYZ(i, pos.getX(i) * perfil * jag + Math.sin(k * 2.1 + semilla) * 0.012, y, pos.getZ(i) * perfil * jag);
+  }
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function geometriaCostilla(semilla) {
+  const geo = new THREE.TorusGeometry(0.46, 0.055, 6, 14, Math.PI * 0.92);
+  const rnd = prngGore(semilla);
+  const pos = geo.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const j = 1 + (rnd() - 0.5) * 0.16;
+    pos.setXYZ(i, pos.getX(i) * j, pos.getY(i) * (0.96 + (rnd() - 0.5) * 0.1), pos.getZ(i) * j);
+  }
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function geometriaCraneo(semilla) {
+  const geo = new THREE.SphereGeometry(0.42, 10, 7, 0, Math.PI * 1.15, 0.15, Math.PI * 0.55);
+  const rnd = prngGore(semilla);
+  const pos = geo.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const j = 1 + (rnd() - 0.5) * 0.24;
+    pos.setXYZ(i, pos.getX(i) * j, pos.getY(i) * j * 0.88, pos.getZ(i) * j);
+  }
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
 }
 
 export function crearCombate(escena) {
@@ -67,9 +334,10 @@ export function crearCombate(escena) {
   const grupoBalas = new THREE.Group();
   const grupoChispas = new THREE.Group();
   const grupoSangre = new THREE.Group();
+  const grupoRocio = new THREE.Group();
   const grupoCharcos = new THREE.Group();
   const grupoDespojos = new THREE.Group();
-  escena.add(grupoBots, grupoBalas, grupoChispas, grupoSangre, grupoCharcos, grupoDespojos);
+  escena.add(grupoBots, grupoBalas, grupoChispas, grupoSangre, grupoRocio, grupoCharcos, grupoDespojos);
 
   const mallasBots = new Map();
   const muertesBots = new Map();
@@ -77,34 +345,181 @@ export function crearCombate(escena) {
   const chispas = [];
   const fogonazos = [];
   const gotas = [];
+  const rocios = [];
   const charcos = [];
+  const salpicaduras = [];
   const despojos = [];
+  const programados = [];
 
   const texBala = texturaGlow('rgba(255,255,255,1)', 'rgba(120,240,255,0)');
   const texChispa = texturaGlow('rgba(255,246,200,1)', 'rgba(255,90,20,0)');
-  const texGota = texturaGota();
-  const texCharco = texturaCharcos();
+  const texGota = [texturaGota(0), texturaGota(1), texturaGota(2)];
+  const texRocio = texturaRocio();
+  const texCharco = [texturaCharco(11), texturaCharco(29), texturaCharco(53)];
+  const texSalpicadura = [texturaSalpicadura(7), texturaSalpicadura(19), texturaSalpicadura(41)];
+  const materiasCharco = texCharco.map(
+    (map) =>
+      new THREE.MeshPhysicalMaterial({
+        map,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        roughness: 0.15,
+        metalness: 0.0,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.08,
+        envMapIntensity: 0.55,
+        polygonOffset: true,
+        polygonOffsetFactor: -3,
+        polygonOffsetUnits: -3,
+        side: THREE.DoubleSide,
+      })
+  );
+  const materiasSalpicadura = texSalpicadura.map(
+    (map) =>
+      new THREE.MeshPhysicalMaterial({
+        map,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        roughness: 0.28,
+        metalness: 0.0,
+        clearcoat: 0.55,
+        clearcoatRoughness: 0.22,
+        envMapIntensity: 0.5,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+        side: THREE.DoubleSide,
+      })
+  );
+
+  // Materiales orgánicos.
+  const matCarne = [0x5c0d12, 0x49080d, 0x6a1418].map(
+    (color) =>
+      new THREE.MeshPhysicalMaterial({
+        color,
+        roughness: 0.34,
+        metalness: 0.0,
+        clearcoat: 0.58,
+        clearcoatRoughness: 0.2,
+        envMapIntensity: 0.5,
+      })
+  );
+  const matOrgano = [0x6c1c22, 0x56141b, 0x7a2e34].map(
+    (color) =>
+      new THREE.MeshPhysicalMaterial({
+        color,
+        roughness: 0.28,
+        metalness: 0.0,
+        clearcoat: 0.68,
+        clearcoatRoughness: 0.16,
+        envMapIntensity: 0.55,
+      })
+  );
+  const matGrasa = new THREE.MeshPhysicalMaterial({
+    color: 0xa98552,
+    roughness: 0.42,
+    metalness: 0.0,
+    clearcoat: 0.4,
+    clearcoatRoughness: 0.3,
+    envMapIntensity: 0.45,
+  });
+  const matHueso = [0xc9bca3, 0xb3a489].map(
+    (color) =>
+      new THREE.MeshPhysicalMaterial({
+        color,
+        roughness: 0.62,
+        metalness: 0.0,
+        clearcoat: 0.1,
+        clearcoatRoughness: 0.55,
+        envMapIntensity: 0.45,
+      })
+  );
+  const matImplante = new THREE.MeshPhysicalMaterial({
+    color: 0x4a525f,
+    roughness: 0.4,
+    metalness: 0.84,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.3,
+    emissive: 0x0e2a30,
+    emissiveIntensity: 0.4,
+  });
+  const matImplanteOscuro = new THREE.MeshPhysicalMaterial({
+    color: 0x252b34,
+    roughness: 0.5,
+    metalness: 0.7,
+    clearcoat: 0.15,
+    clearcoatRoughness: 0.4,
+  });
+
+  // Geometrías de despojos.
+  const geosCarne = [
+    geometriaLumpia(1, 1.3),
+    geometriaLumpia(1, 4.7, [1, 0.78, 1.1]),
+    geometriaLumpia(1, 8.2, [0.85, 1.2, 0.92]),
+    geometriaLumpia(1, 12.9, [1.15, 0.72, 0.9]),
+  ];
+  const geosOrgano = [
+    geometriaLumpia(1, 21.4, [1.05, 0.62, 0.78], 0.2),
+    geometriaLumpia(1, 27.8, [0.72, 0.88, 0.66], 0.18),
+    geometriaLumpia(1, 33.1, [1.15, 0.55, 0.85], 0.16),
+  ];
+  const geosSesos = [
+    geometriaLumpia(1, 51.2, [1, 0.85, 1.05], 0.34),
+    geometriaLumpia(1, 57.9, [0.82, 0.76, 0.9], 0.36),
+  ];
+  const geoIntestino = [
+    new THREE.TorusGeometry(0.62, 0.19, 7, 14, Math.PI * 1.55),
+    new THREE.TorusGeometry(0.72, 0.16, 7, 12, Math.PI * 1.25),
+  ];
+  const geosHueso = [geometriaHueso(3, 1.55, 0.075), geometriaHueso(9, 1.1, 0.06), geometriaHueso(17, 0.7, 0.09)];
+  const geoCostilla = geometriaCostilla(23);
+  const geoCraneo = [geometriaCraneo(5), geometriaCraneo(15)];
+  const geoImplante = [
+    new THREE.BoxGeometry(0.14, 0.06, 0.18),
+    new THREE.CylinderGeometry(0.045, 0.045, 0.16, 8),
+    new THREE.BoxGeometry(0.09, 0.035, 0.11),
+  ];
+  const geoGrasa = geometriaLumpia(1, 41.3, [1, 0.7, 0.9], 0.2);
+
+  const geoCharco = new THREE.PlaneGeometry(1, 1);
+  geoCharco.rotateX(-Math.PI / 2);
+  const geoSalpicadura = new THREE.PlaneGeometry(1, 1);
+  geoSalpicadura.rotateX(-Math.PI / 2);
+
+  const texGotaBase = texGota;
+  const texRocioBase = texRocio;
+
   const geoBala = new THREE.BoxGeometry(0.12, 0.12, 2.5);
   const geoTraza = new THREE.CylinderGeometry(0.042, 0.042, 4.8, 7, 1, true);
   geoTraza.rotateX(Math.PI / 2);
-  const geoDespojo = new THREE.DodecahedronGeometry(0.09, 0);
-  const geoImplante = new THREE.BoxGeometry(0.11, 0.055, 0.14);
-  const geoCharco = new THREE.PlaneGeometry(1, 1);
-  geoCharco.rotateX(-Math.PI / 2);
   const ejeZ = new THREE.Vector3(0, 0, 1);
   const dir = new THREE.Vector3();
   const quat = new THREE.Quaternion();
+  const _v = new THREE.Vector3();
+  const _ejeArriba = new THREE.Vector3(0, 1, 0);
 
   const COLOR_PROPIO = new THREE.Color(0x8ffcff);
   const COLOR_RIVAL = new THREE.Color(0xff7a5c);
   const COLOR_NUCLEO = new THREE.Color(0xffffff);
-  const COLOR_SANGRE = new THREE.Color(0x8f1116);
+  const COLOR_SANGRE = new THREE.Color(0x7a0d12);
+  const COLOR_SANGRE_OSCURA = new THREE.Color(0x4a0509);
 
-  const MAX_GOTAS = 150;
-  const MAX_CHARCOS = 28;
-  const MAX_DESPOJOS = 36;
+  const MAX_GOTAS = 340;
+  const MAX_ROCIOS = 110;
+  const MAX_CHARCOS = 26;
+  const MAX_SALPICADURAS = 96;
+  const MAX_DESPOJOS = 76;
   const DURACION_MUERTE = 1.3;
   let cursorCharco = 0;
+  let cursorSalpicadura = 0;
+  let cursorDespojo = 0;
+  let cursorGota = 0;
+  let cursorRocio = 0;
+  let cursorChispa = 0;
 
   function acentoDeBot(bot) {
     if (bot?.acento != null) return bot.acento;
@@ -117,7 +532,7 @@ export function crearCombate(escena) {
     const camo = bot.camuflaje ? obtenerCamuflaje(bot.camuflaje) : null;
     const color = camo?.color ?? bot.color ?? (esRival ? 0xd85a48 : 0x2ec4d6);
     const acento =
-    bot.acentoEquipo ?? camo?.acento ?? bot.acento ?? (esRival ? 0xffd166 : 0x8ffcff);
+      bot.acentoEquipo ?? camo?.acento ?? bot.acento ?? (esRival ? 0xffd166 : 0x8ffcff);
     const malla = crearPersonaje({
       color,
       acento,
@@ -129,7 +544,6 @@ export function crearCombate(escena) {
       escala: 1,
       arma: true,
     });
-    // Yaw primero y después la caída hacia delante de la muerte.
     malla.rotation.order = 'YXZ';
     return malla;
   }
@@ -192,6 +606,23 @@ export function crearCombate(escena) {
   function obtenerChispa() {
     let c = chispas.find((x) => x.vida <= 0);
     if (c) return c;
+    if (chispas.length >= 220) {
+      c = chispas[cursorChispa % chispas.length];
+      cursorChispa += 1;
+      if (!c.sprite) {
+        c.sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: texChispa,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            toneMapped: false,
+          })
+        );
+        grupoChispas.add(c.sprite);
+      }
+      return c;
+    }
     const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: texChispa,
@@ -208,152 +639,346 @@ export function crearCombate(escena) {
     return c;
   }
 
+  // -------------------------------------------------------------------------
+  // Gotas de sangre (3 tipos de sprite: gruesa, estela y fina)
+  // -------------------------------------------------------------------------
   function obtenerGota() {
-    let g = gotas.find((x) => x.vida <= 0);
-    if (g) return g;
-    if (gotas.length >= MAX_GOTAS) g = gotas.reduce((a, b) => (a.vida < b.vida ? a : b));
-    if (g) return g;
-    const sprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: texGota,
-        color: 0xffffff,
-        transparent: true,
-        opacity: 1,
-        depthWrite: false,
-      })
-    );
-    sprite.visible = false;
-    grupoSangre.add(sprite);
-    g = { sprite, vida: 0, vidaMax: 1, vx: 0, vy: 0, vz: 0, escala: 0.1, suelo: 0, pegado: false };
-    gotas.push(g);
+    let g = null;
+    for (let n = 0; n < gotas.length; n++) {
+      const idx = (cursorGota + n) % gotas.length;
+      if (gotas[idx].vida <= 0) {
+        g = gotas[idx];
+        cursorGota = idx + 1;
+        break;
+      }
+    }
+    if (!g) {
+      if (gotas.length >= MAX_GOTAS) {
+        g = gotas[cursorGota % gotas.length];
+        cursorGota += 1;
+      } else {
+        const tipo = gotas.length % 5;
+        const mapa = tipo < 2 ? texGotaBase[0] : tipo < 4 ? texGotaBase[1] : texGotaBase[2];
+        const sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: mapa,
+            color: 0xffffff,
+            transparent: true,
+            opacity: 1,
+            depthWrite: false,
+          })
+        );
+        sprite.visible = false;
+        grupoSangre.add(sprite);
+        g = {
+          sprite, vida: 0, vidaMax: 1, vx: 0, vy: 0, vz: 0, escala: 0.1,
+          suelo: 0, pegada: false, tipo: tipo < 2 ? 0 : tipo < 4 ? 1 : 2, giro: 0,
+        };
+        gotas.push(g);
+        cursorGota = gotas.length;
+      }
+    }
     return g;
   }
 
-  function dispararGota(x, y, z, vx, vy, vz, escala, suelo) {
+  function dispararGota(x, y, z, vx, vy, vz, escala, suelo, opciones = {}) {
     const g = obtenerGota();
-    g.vida = 1.1 + Math.random() * 0.8;
+    g.vida = (opciones.vida ?? 1.25) + Math.random() * 0.85;
     g.vidaMax = g.vida;
     g.vx = vx;
     g.vy = vy;
     g.vz = vz;
     g.escala = escala;
     g.suelo = suelo;
-    g.pegado = false;
+    g.pegada = false;
+    g.giro = Math.random() * Math.PI * 2;
     g.sprite.position.set(x, y, z);
     g.sprite.material.color.copy(COLOR_SANGRE).offsetHSL(
-      (Math.random() - 0.5) * 0.03,
-      0,
-      (Math.random() - 0.5) * 0.12
+      (Math.random() - 0.5) * 0.025,
+      0.04 + Math.random() * 0.12,
+      (Math.random() - 0.5) * 0.1 - 0.05
     );
-    g.sprite.material.opacity = 0.95;
-    g.sprite.material.rotation = Math.random() * Math.PI * 2;
+    g.sprite.material.opacity = 0.97;
+    g.sprite.material.rotation = g.giro;
     g.sprite.scale.setScalar(escala);
     g.sprite.visible = true;
+    return g;
   }
 
-  function obtenerCharco() {
-    if (charcos.length < MAX_CHARCOS) {
-      const malla = new THREE.Mesh(
-        geoCharco,
-        new THREE.MeshBasicMaterial({
-          map: texCharco,
-          color: 0xffffff,
-          transparent: true,
-          opacity: 0,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -1,
-          polygonOffsetUnits: -1,
-        })
-      );
-      malla.visible = false;
-      malla.renderOrder = 1;
-      grupoCharcos.add(malla);
-      const c = { malla, vida: 0, vidaMax: 1 };
-      charcos.push(c);
-      return c;
+  function obtenerRocio() {
+    let r = null;
+    for (let n = 0; n < rocios.length; n++) {
+      const idx = (cursorRocio + n) % rocios.length;
+      if (rocios[idx].vida <= 0) {
+        r = rocios[idx];
+        cursorRocio = idx + 1;
+        break;
+      }
     }
-    // Reutiliza el más antiguo para no llenar la escena de manchas.
-    const c = charcos[cursorCharco % charcos.length];
-    cursorCharco += 1;
+    if (!r) {
+      if (rocios.length >= MAX_ROCIOS) {
+        r = rocios[cursorRocio % rocios.length];
+        cursorRocio += 1;
+      } else {
+        const sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: texRocioBase,
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+          })
+        );
+        sprite.visible = false;
+        grupoRocio.add(sprite);
+        r = { sprite, vida: 0, vidaMax: 1, vx: 0, vy: 0, vz: 0, escala: 0.3, escalaMax: 0.9, giro: 0 };
+        rocios.push(r);
+        cursorRocio = rocios.length;
+      }
+    }
+    return r;
+  }
+
+  function emitirRocio(x, y, z, dx, dy, dz, cantidad, fuerza, escalaBase = 0.3) {
+    for (let i = 0; i < cantidad; i++) {
+      const r = obtenerRocio();
+      r.vida = 0.55 + Math.random() * 0.85;
+      r.vidaMax = r.vida;
+      const vel = (0.7 + Math.random() * 1.7) * fuerza;
+      const disp = 0.55 + Math.random() * 0.75;
+      r.vx = dx * vel + (Math.random() - 0.5) * disp * 2.2;
+      r.vy = dy * vel + (Math.random() - 0.2) * disp * 1.4;
+      r.vz = dz * vel + (Math.random() - 0.5) * disp * 2.2;
+      r.escala = escalaBase * (0.65 + Math.random() * 0.8);
+      r.escalaMax = r.escala * (2.4 + Math.random() * 1.8);
+      r.giro = Math.random() * Math.PI * 2;
+      r.sprite.position.set(
+        x + (Math.random() - 0.5) * 0.12,
+        y + (Math.random() - 0.5) * 0.14,
+        z + (Math.random() - 0.5) * 0.12
+      );
+      r.sprite.material.color.copy(COLOR_SANGRE_OSCURA).offsetHSL(0.015, 0.06, (Math.random() - 0.5) * 0.05);
+      r.sprite.material.opacity = 0.36 + Math.random() * 0.16;
+      r.sprite.material.rotation = r.giro;
+      r.sprite.scale.setScalar(r.escala);
+      r.sprite.visible = true;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Charcos y salpicaduras persistentes en el suelo
+  // -------------------------------------------------------------------------
+  function obtenerCharco() {
+    for (let n = 0; n < charcos.length; n++) {
+      const idx = (cursorCharco + n) % charcos.length;
+      if (charcos[idx].vida <= 0) {
+        cursorCharco = idx + 1;
+        return charcos[idx];
+      }
+    }
+    if (charcos.length >= MAX_CHARCOS) {
+      let peor = charcos[0];
+      for (const c of charcos) if (c.vida < peor.vida) peor = c;
+      return peor;
+    }
+    const malla = new THREE.Mesh(geoCharco, materiasCharco[0].clone());
+    malla.visible = false;
+    malla.renderOrder = 2;
+    grupoCharcos.add(malla);
+    const c = {
+      malla, vida: 0, vidaMax: 1, escala: 1, crece: 0, retardo: 0,
+      opacidad: 0.88, fase: Math.random() * 10,
+    };
+    charcos.push(c);
     return c;
   }
 
-  function ponerCharco(x, sueloY, z, tamano = 1) {
+  function ponerCharco(x, sueloY, z, tamano = 1, opciones = {}) {
     const c = obtenerCharco();
-    c.vida = 16 + Math.random() * 6;
+    const texIdx = opciones.tex ?? (Math.floor(Math.random() * materiasCharco.length) % materiasCharco.length);
+    c.malla.material.map = texCharco[texIdx];
+    c.malla.material.needsUpdate = true;
+    c.vida = opciones.vida ?? 46 + Math.random() * 30;
     c.vidaMax = c.vida;
-    c.malla.position.set(x + (Math.random() - 0.5) * 0.25, sueloY + 0.025, z + (Math.random() - 0.5) * 0.25);
+    c.malla.position.set(
+      x + (Math.random() - 0.5) * 0.22,
+      sueloY + 0.026 + Math.random() * 0.006,
+      z + (Math.random() - 0.5) * 0.22
+    );
     c.malla.rotation.y = Math.random() * Math.PI * 2;
-    const s = tamano * (0.75 + Math.random() * 0.65);
-    c.malla.scale.set(s, 1, s);
+    c.escala = tamano * (0.85 + Math.random() * 0.55);
+    c.crece = opciones.crecer ?? 2.4;
+    c.retardo = opciones.retardo ?? 0;
+    c.opacidad = opciones.opacidad ?? 0.9;
     c.malla.material.rotation = Math.random() * Math.PI * 2;
-    c.malla.material.opacity = 0.82;
-    c.malla.visible = true;
+    c.malla.scale.setScalar(0.02);
+    c.malla.material.opacity = 0;
+    c.malla.visible = c.retardo <= 0;
+    return c;
   }
 
-  function obtenerDespojo(implante) {
-    let d = despojos.find((x) => x.vida <= 0);
+  function obtenerSalpicadura() {
+    for (let n = 0; n < salpicaduras.length; n++) {
+      const idx = (cursorSalpicadura + n) % salpicaduras.length;
+      if (salpicaduras[idx].vida <= 0) {
+        cursorSalpicadura = idx + 1;
+        return salpicaduras[idx];
+      }
+    }
+    if (salpicaduras.length >= MAX_SALPICADURAS) {
+      let peor = salpicaduras[0];
+      for (const s of salpicaduras) if (s.vida < peor.vida) peor = s;
+      return peor;
+    }
+    const malla = new THREE.Mesh(geoSalpicadura, materiasSalpicadura[0].clone());
+    malla.visible = false;
+    malla.renderOrder = 3;
+    grupoCharcos.add(malla);
+    const s = {
+      malla, vida: 0, vidaMax: 1, escala: 0.5, retardo: 0, crece: 0.3,
+      opacidad: 0.9, fase: Math.random() * 10,
+    };
+    salpicaduras.push(s);
+    return s;
+  }
+
+  function ponerSalpicadura(x, sueloY, z, tamano = 1, opciones = {}) {
+    const s = obtenerSalpicadura();
+    const texIdx = opciones.tex ?? (Math.floor(Math.random() * materiasSalpicadura.length) % materiasSalpicadura.length);
+    s.malla.material.map = texSalpicadura[texIdx];
+    s.malla.material.needsUpdate = true;
+    s.vida = opciones.vida ?? 24 + Math.random() * 20;
+    s.vidaMax = s.vida;
+    s.malla.position.set(x, sueloY + 0.018 + Math.random() * 0.006, z);
+    s.malla.rotation.y = Math.random() * Math.PI * 2;
+    s.escala = tamano * (0.7 + Math.random() * 0.8);
+    s.crece = opciones.crecer ?? 0.28;
+    s.retardo = opciones.retardo ?? 0;
+    s.opacidad = opciones.opacidad ?? 0.9;
+    s.malla.scale.setScalar(0.02);
+    s.malla.material.opacity = 0;
+    s.malla.visible = s.retardo <= 0;
+    return s;
+  }
+
+  // -------------------------------------------------------------------------
+  // Despojos orgánicos y restos del implante
+  // -------------------------------------------------------------------------
+  function obtenerDespojo() {
+    let d = null;
+    for (let n = 0; n < despojos.length; n++) {
+      const idx = (cursorDespojo + n) % despojos.length;
+      if (despojos[idx].vida <= 0) {
+        d = despojos[idx];
+        cursorDespojo = idx + 1;
+        break;
+      }
+    }
     if (!d) {
       if (despojos.length >= MAX_DESPOJOS) {
-        d = despojos.reduce((a, b) => (a.vida < b.vida ? a : b));
+        d = despojos[cursorDespojo % despojos.length];
+        cursorDespojo += 1;
       } else {
-        const malla = new THREE.Mesh(
-          geoDespojo,
-          implante
-            ? new THREE.MeshStandardMaterial({
-                color: 0x404752,
-                roughness: 0.45,
-                metalness: 0.8,
-                emissive: 0x16333a,
-                emissiveIntensity: 0.35,
-              })
-            : new THREE.MeshStandardMaterial({
-                color: 0x7d1419,
-                roughness: 0.82,
-                metalness: 0.02,
-              })
-        );
+        const malla = new THREE.Mesh(geosCarne[0], matCarne[0]);
         malla.visible = false;
         malla.castShadow = true;
         grupoDespojos.add(malla);
-        d = { malla, vida: 0, vidaMax: 1, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0, suelo: 0, base: 0.09 };
+        d = {
+          malla, vida: 0, vidaMax: 1, vx: 0, vy: 0, vz: 0, rx: 0, ry: 0, rz: 0,
+          suelo: 0, base: 0.08, tipo: 'carne', sangrar: 0, golpe: false,
+        };
         despojos.push(d);
+        cursorDespojo = despojos.length;
       }
     }
     return d;
   }
 
-  function lanzarDespojo(x, y, z, sueloY, vx, vy, vz, implante, acento, tamano = 1) {
-    const d = obtenerDespojo(implante);
-    d.vida = 3.2 + Math.random() * 1.6;
+  const TIPOS_DESPOJO = ['carne', 'organo', 'sesos', 'intestino', 'hueso', 'costilla', 'craneo', 'grasa', 'implante', 'implante2'];
+
+  function lanzarDespojo(tipo, x, y, z, sueloY, vx, vy, vz, acento, escala = 1) {
+    const d = obtenerDespojo();
+    d.tipo = TIPOS_DESPOJO.includes(tipo) ? tipo : 'carne';
+    d.vida = 8 + Math.random() * 6;
     d.vidaMax = d.vida;
     d.vx = vx;
     d.vy = vy;
     d.vz = vz;
-    d.rx = (Math.random() - 0.5) * 16;
-    d.ry = (Math.random() - 0.5) * 14;
-    d.rz = (Math.random() - 0.5) * 18;
+    d.rx = (Math.random() - 0.5) * 17;
+    d.ry = (Math.random() - 0.5) * 15;
+    d.rz = (Math.random() - 0.5) * 19;
     d.suelo = sueloY;
-    d.base = (implante ? 0.7 : 0.65 + Math.random() * 0.75) * tamano;
-    d.malla.geometry = implante ? geoImplante : geoDespojo;
-    if (implante) {
-      d.malla.material.color.set(0x4a515d);
-      d.malla.material.metalness = 0.82;
-      d.malla.material.roughness = 0.4;
-      d.malla.material.emissive.set(acento ?? 0x4de3f2);
-      d.malla.material.emissiveIntensity = 0.55;
-    } else {
-      d.malla.material.color.set(0x7d1419).offsetHSL(0, 0, (Math.random() - 0.5) * 0.08);
-      d.malla.material.metalness = 0.02;
-      d.malla.material.roughness = 0.84;
-      d.malla.material.emissive.set(0x000000);
-      d.malla.material.emissiveIntensity = 0;
+    d.golpe = false;
+    d.sangrar = Math.random() * 0.1;
+    let geo = geosCarne[0];
+    let mat = matCarne[0];
+    let base = 0.07;
+    switch (d.tipo) {
+      case 'carne':
+        geo = geosCarne[Math.floor(Math.random() * geosCarne.length)];
+        mat = matCarne[Math.floor(Math.random() * matCarne.length)];
+        base = 0.062 + Math.random() * 0.05;
+        break;
+      case 'organo':
+        geo = geosOrgano[Math.floor(Math.random() * geosOrgano.length)];
+        mat = matOrgano[Math.floor(Math.random() * matOrgano.length)];
+        base = 0.075 + Math.random() * 0.045;
+        break;
+      case 'sesos':
+        geo = geosSesos[Math.floor(Math.random() * geosSesos.length)];
+        mat = matOrgano[0];
+        base = 0.06 + Math.random() * 0.035;
+        break;
+      case 'intestino':
+        geo = geoIntestino[Math.floor(Math.random() * geoIntestino.length)];
+        mat = matOrgano[Math.floor(Math.random() * matOrgano.length)];
+        base = 0.075 + Math.random() * 0.04;
+        break;
+      case 'hueso':
+        geo = geosHueso[Math.floor(Math.random() * geosHueso.length)];
+        mat = matHueso[Math.floor(Math.random() * matHueso.length)];
+        base = 0.11 + Math.random() * 0.07;
+        break;
+      case 'costilla':
+        geo = geoCostilla;
+        mat = matHueso[0];
+        base = 0.13 + Math.random() * 0.06;
+        break;
+      case 'craneo':
+        geo = geoCraneo[Math.floor(Math.random() * geoCraneo.length)];
+        mat = matHueso[Math.floor(Math.random() * matHueso.length)];
+        base = 0.14 + Math.random() * 0.08;
+        break;
+      case 'grasa':
+        geo = geoGrasa;
+        mat = matGrasa;
+        base = 0.05 + Math.random() * 0.035;
+        break;
+      case 'implante':
+        geo = geoImplante[Math.floor(Math.random() * geoImplante.length)];
+        mat = Math.random() < 0.5 ? matImplante : matImplanteOscuro;
+        base = 0.6 + Math.random() * 0.45;
+        break;
+      case 'implante2':
+        geo = geoImplante[1];
+        mat = matImplante;
+        base = 0.55 + Math.random() * 0.35;
+        break;
+      default:
+        break;
     }
+    d.base = base * escala;
+    d.malla.geometry = geo;
+    d.malla.material = mat;
     d.malla.position.set(x, y, z);
     d.malla.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
     d.malla.scale.setScalar(d.base);
     d.malla.visible = true;
+    // Chispa del implante al salir despedido.
+    if (d.tipo.startsWith('implante')) {
+      destello(x, y, z, acento ?? 0x7cf4ff, 0.28, 0.5, 0.12);
+    }
+    return d;
   }
 
   function chispasDeImpacto(x, y, z, color, cantidad, fuerza) {
@@ -379,7 +1004,7 @@ export function crearCombate(escena) {
   function destello(x, y, z, color = 0xfff2c4, escala = 0.7, opacidad = 0.65, vida = 0.11) {
     const c = obtenerChispa();
     c.vida = vida;
-    c.vidaMax = c.vida;
+    c.vidaMax = vida;
     c.vx = c.vy = c.vz = 0;
     c.sprite.position.set(x, y, z);
     c.sprite.material.color.set(color);
@@ -388,55 +1013,108 @@ export function crearCombate(escena) {
     c.sprite.visible = true;
   }
 
-  // Salpicadura de sangre. `direccion` es el vector de la bala (opcional) para
-  // que las gotas salgan por delante del impacto y no en círculo perfecto.
+  // -------------------------------------------------------------------------
+  // Sangre: salpicadura direccional con gotas, estelas, niebla y manchas
+  // -------------------------------------------------------------------------
+  function fuerzaEscala(fuerza) {
+    return Math.min(1.6, 0.72 + fuerza * 0.36);
+  }
+
   function sangre(x, y, z, opciones = {}) {
-    const cantidad = opciones.cantidad ?? 10;
+    const cantidad = opciones.cantidad ?? 12;
     const fuerza = opciones.fuerza ?? 1;
     const sueloY = opciones.sueloY ?? 0.03;
-    const vx = opciones.vx ?? 0;
-    const vy = opciones.vy ?? 0;
-    const vz = opciones.vz ?? 0;
-    for (let i = 0; i < cantidad; i++) {
-      const dispersion = 0.65 + Math.random() * 1.6;
-      const adelante = (Math.random() * 0.65 + 0.35) * fuerza;
-      const gx = vx * adelante * 0.24 + (Math.random() - 0.5) * dispersion * 2.4;
-      const gy = vy * adelante * 0.12 + 0.7 + Math.random() * fuerza * 1.9;
-      const gz = vz * adelante * 0.24 + (Math.random() - 0.5) * dispersion * 2.4;
-      dispararGota(
-        x + (Math.random() - 0.5) * 0.14,
-        y + (Math.random() - 0.5) * 0.22,
-        z + (Math.random() - 0.5) * 0.14,
-        gx,
-        gy,
-        gz,
-        0.07 + Math.random() * 0.12 * forceEscala(fuerza),
-        sueloY
+    const arterial = !!opciones.arterial;
+    let dx = opciones.vx ?? 0;
+    let dy = opciones.vy ?? 0;
+    let dz = opciones.vz ?? 0;
+    const magnitud = Math.hypot(dx, dy, dz);
+    if (magnitud > 0.01) {
+      dx /= magnitud;
+      dy /= magnitud;
+      dz /= magnitud;
+    } else {
+      dx = 0;
+      dy = 0;
+      dz = 0;
+    }
+    const tieneDir = magnitud > 0.01;
+    const rango = arterial ? 0.30 : 0.60;
+    const velocidadBase = arterial ? 5.8 : 3.0;
+    const gotasLanzadas = Math.round(cantidad * (arterial ? 0.85 : 1.15));
+    for (let i = 0; i < gotasLanzadas; i++) {
+      // Cono direccional sesgado hacia la trayectoria de la bala o chorro.
+      let rx = Math.random() * 2 - 1;
+      let ry = Math.random() * 2 - 1;
+      let rz = Math.random() * 2 - 1;
+      const rl = Math.hypot(rx, ry, rz) || 1;
+      rx /= rl;
+      ry /= rl;
+      rz /= rl;
+      let vx = tieneDir ? dx * 1.0 + rx * rango : rx;
+      let vy = tieneDir ? dy * 1.0 + ry * rango * 0.8 : ry * 0.7;
+      let vz = tieneDir ? dz * 1.0 + rz * rango : rz;
+      const vl = Math.hypot(vx, vy, vz) || 1;
+      const velocidad = fuerza * velocidadBase * (0.22 + Math.random() * 1.05);
+      vx = (vx / vl) * velocidad;
+      vy = (vy / vl) * velocidad + (arterial ? 1.9 + Math.random() * 1.8 : 0.55 + Math.random() * 1.3);
+      vz = (vz / vl) * velocidad;
+      const gruesa = Math.random() < (arterial ? 0.45 : 0.3);
+      const escala = gruesa
+        ? 0.075 + Math.random() * 0.085
+        : 0.028 + Math.random() * 0.052;
+      const g = dispararGota(
+        x + rx * 0.1,
+        y + ry * 0.1 + 0.05,
+        z + rz * 0.1,
+        vx,
+        vy,
+        vz,
+        escala * (0.85 + fuerza * 0.2),
+        sueloY,
+        { vida: arterial ? 1.5 : 1.25 }
+      );
+      // Las gotas rápidas nacen alargadas en la dirección del chorro.
+      if (Math.random() < 0.35) {
+        g.sprite.scale.set(g.escala * 0.72, g.escala * 1.7, 1);
+      }
+    }
+    // Niebla/roció fino suspendido.
+    const nRocio = Math.max(1, Math.round(cantidad / (arterial ? 10 : 7)));
+    emitirRocio(x, y, z, tieneDir ? dx : 0, tieneDir ? dy : 0.1, tieneDir ? dz : 0, nRocio, fuerza * (arterial ? 0.8 : 0.55), arterial ? 0.13 : 0.18);
+    if (!arterial) {
+      destello(x, y, z, 0x8c1216, 0.26 + Math.random() * 0.14, 0.5, 0.13);
+    }
+    if (opciones.charco) {
+      ponerCharco(opciones.charcoX ?? x, sueloY, opciones.charcoZ ?? z, opciones.charcoTamano ?? 1, {
+        retardo: opciones.charcoRetardo ?? 0,
+        crecer: opciones.charcoCrecer ?? 2.6,
+        opacidad: opciones.charcoOpacidad ?? 0.9,
+      });
+    }
+    if (opciones.salpicadura) {
+      ponerSalpicadura(
+        opciones.salpicaduraX ?? x,
+        sueloY,
+        opciones.salpicaduraZ ?? z,
+        opciones.salpicaduraTamano ?? 0.7,
+        { retardo: opciones.salpicaduraRetardo ?? 0 }
       );
     }
-    // Pequeño rocío suspendido en el punto del impacto.
-    destello(x, y, z, 0xc21c20, 0.34 + Math.random() * 0.16, 0.75, 0.16);
-    if (opciones.charco) {
-      ponerCharco(opciones.charcoX ?? x, sueloY, opciones.charcoZ ?? z, opciones.charcoTamano ?? 1);
-    }
   }
 
-  function forceEscala(fuerza) {
-    return Math.min(1.5, 0.75 + fuerza * 0.35);
-  }
-
-  // Impacto en pared o en entidad. En entidades añade sangre y, si se indica,
-  // chispas del implante. Mantiene la firma antigua (x, y, z, color).
+  // Impacto en pared o en entidad. En entidades añade sangre y chispas del
+  // implante. Mantiene la firma antigua (x, y, z, color, opciones).
   function impacto(x, y, z, color = 0xffb347, opciones = {}) {
     const esEntidad = !!opciones.entidad;
-    chispasDeImpacto(x, y, z, esEntidad ? 0xff5a3c : color, esEntidad ? 5 : 10, esEntidad ? 5 : 7);
+    chispasDeImpacto(x, y, z, esEntidad ? 0xff5a3c : color, esEntidad ? 4 : 10, esEntidad ? 4.6 : 7);
     if (esEntidad) {
       const vx = opciones.vx ?? 0;
       const vy = opciones.vy ?? 0;
       const vz = opciones.vz ?? 0;
       sangre(x, y, z, {
-        cantidad: opciones.muerte ? 22 : 9,
-        fuerza: opciones.muerte ? 1.35 : 0.9,
+        cantidad: opciones.muerte ? 42 : 15,
+        fuerza: opciones.muerte ? 1.75 : 1.05,
         vx,
         vy,
         vz,
@@ -444,36 +1122,42 @@ export function crearCombate(escena) {
         charco: !!opciones.muerte,
         charcoX: x,
         charcoZ: z,
-        charcoTamano: 1.05,
+        charcoTamano: 1.15,
+        charcoCrecer: 3.4,
+        salpicadura: true,
+        salpicaduraTamano: 0.55,
       });
-      // Chispas del implante al recibir un disparo.
-      chispasDeImpacto(x, y, z, 0x7cf4ff, 3, 4.5);
+      // Niebla roja proyectada hacia delante (salida del proyectil).
+      const m = Math.hypot(vx, vy, vz) || 1;
+      emitirRocio(x, y, z, vx / m, vy / m, vz / m, 1, 1.0, 0.16);
+      chispasDeImpacto(x, y, z, 0x7cf4ff, 3, 4.2);
     } else {
       destello(x, y, z, 0xfff2c4, 0.7, 0.65, 0.11);
     }
   }
 
-  // --- Muerte por fases ---------------------------------------------------
-  // La baja no es una explosión instantánea: el operativo se tambalea, suelta
-  // sangre y chispas en varios tiempos y al caer suelta los despojos y el charco.
+  // -------------------------------------------------------------------------
+  // Muerte violenta por fases: sangre, despojos y charcos
+  // -------------------------------------------------------------------------
   function faseMuerteSacudida(m) {
     const y = Math.max(m.y - 0.1, m.sueloY + 0.45);
     sangre(m.x, y, m.z, {
-      cantidad: 12,
-      fuerza: 1.15,
+      cantidad: 18,
+      fuerza: 1.3,
       vx: m.vx,
-      vy: m.vy,
+      vy: m.vy + 0.35,
       vz: m.vz,
       sueloY: m.sueloY,
+      arterial: true,
     });
-    chispasDeImpacto(m.x, y + 0.1, m.z, m.acento, 5, 5);
+    chispasDeImpacto(m.x, y + 0.1, m.z, m.acento, 4, 4.5);
   }
 
   function faseMuerteDerrumbe(m) {
     const y = Math.max(m.y - 0.35, m.sueloY + 0.3);
     sangre(m.x, y, m.z, {
-      cantidad: 10,
-      fuerza: 0.95,
+      cantidad: 16,
+      fuerza: 1.05,
       vx: m.vx,
       vy: m.vy,
       vz: m.vz,
@@ -483,53 +1167,126 @@ export function crearCombate(escena) {
       m.x + (Math.random() - 0.5) * 0.5,
       m.sueloY,
       m.z + (Math.random() - 0.5) * 0.5,
-      0.95
+      1.05,
+      { crecer: 3.2 }
     );
+    const n = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = 0.4 + Math.random() * 0.9;
+      ponerSalpicadura(m.x + Math.cos(a) * d, m.sueloY, m.z + Math.sin(a) * d, 0.7 + Math.random() * 0.5, {
+        retardo: Math.random() * 0.2,
+      });
+    }
+    // Primeros despojos que resbalan del cuerpo al doblarse.
+    if (m.zona === 'cabeza') {
+      lanzarDespojo('sesos', m.x, m.sueloY + 0.7, m.z, m.sueloY, m.vx * 0.12 + (Math.random() - 0.5) * 1.6, 1.4 + Math.random(), m.vz * 0.12 + (Math.random() - 0.5) * 1.6, m.acento);
+    } else if (m.zona !== 'pierna') {
+      lanzarDespojo('carne', m.x, m.sueloY + 0.5, m.z, m.sueloY, m.vx * 0.12 + (Math.random() - 0.5) * 1.8, 1.2 + Math.random() * 1.3, m.vz * 0.12 + (Math.random() - 0.5) * 1.8, m.acento);
+      if (Math.random() < 0.6) {
+        lanzarDespojo('organo', m.x, m.sueloY + 0.45, m.z, m.sueloY, m.vx * 0.12 + (Math.random() - 0.5) * 1.6, 1.1 + Math.random() * 1.1, m.vz * 0.12 + (Math.random() - 0.5) * 1.6, m.acento);
+      }
+    }
   }
 
   function faseMuerteFinal(m) {
     const y = m.sueloY + 0.35;
     sangre(m.x, y, m.z, {
-      cantidad: 26,
+      cantidad: 32,
       fuerza: 1.55,
       vx: m.vx,
-      vy: m.vy,
+      vy: m.vy + 0.2,
       vz: m.vz,
       sueloY: m.sueloY,
       charco: true,
       charcoX: m.x,
       charcoZ: m.z,
-      charcoTamano: 2.1,
+      charcoTamano: 2.2,
+      charcoCrecer: 4.2,
+      salpicadura: true,
+      salpicaduraTamano: 1.25,
     });
     ponerCharco(
       m.x + (Math.random() - 0.5) * 0.9,
       m.sueloY,
       m.z + (Math.random() - 0.5) * 0.9,
-      1.2
+      1.35,
+      { crecer: 4.8, retardo: 0.15 }
     );
-    for (let i = 0; i < 7; i++) {
-      const implante = i < 3;
-      lanzarDespojo(
-        m.x + (Math.random() - 0.5) * 0.35,
-        m.sueloY + 0.25 + Math.random() * 0.35,
-        m.z + (Math.random() - 0.5) * 0.35,
-        m.sueloY,
-        m.vx * 0.16 + (Math.random() - 0.5) * 4.2,
-        2.1 + Math.random() * 3.2,
-        m.vz * 0.16 + (Math.random() - 0.5) * 4.2,
-        implante,
-        m.acento,
-        implante ? 1.4 : 1.5
-      );
+    // Salpicaduras radiales alrededor del cuerpo (patrón de impacto).
+    const nSalp = 4 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < nSalp; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = 0.7 + Math.random() * 1.3;
+      ponerSalpicadura(m.x + Math.cos(a) * d, m.sueloY, m.z + Math.sin(a) * d, 0.65 + Math.random() * 0.65, {
+        retardo: Math.random() * 0.25,
+      });
     }
-    chispasDeImpacto(m.x, m.sueloY + 0.5, m.z, m.acento, 14, 8);
-    destello(m.x, m.sueloY + 0.55, m.z, m.acento, 0.9, 0.6, 0.18);
+
+    const lanzar = (tipo, potencia = 1, escala = 1) => {
+      const a = Math.random() * Math.PI * 2;
+      const r = 0.1 + Math.random() * 0.32;
+      lanzarDespojo(
+        tipo,
+        m.x + Math.cos(a) * r,
+        m.sueloY + 0.25 + Math.random() * 0.45,
+        m.z + Math.sin(a) * r,
+        m.sueloY,
+        m.vx * 0.14 + Math.cos(a) * (1.2 + Math.random() * 2.8) * potencia,
+        1.9 + Math.random() * 2.6 * potencia,
+        m.vz * 0.14 + Math.sin(a) * (1.2 + Math.random() * 2.8) * potencia,
+        m.acento,
+        escala
+      );
+    };
+
+    if (m.zona === 'cabeza') {
+      // Estallido craneal: cráneo, sesos, huesos, sangre y chispa del ojo.
+      lanzar('craneo', 1.25, 1.05);
+      lanzar('craneo', 1.0, 0.9);
+      lanzar('sesos', 1.15, 1.1);
+      lanzar('sesos', 0.95, 0.95);
+      lanzar('sesos', 0.85, 0.8);
+      lanzar('hueso', 1.1, 0.55);
+      lanzar('hueso', 1.0, 0.45);
+      lanzar('carne', 1.1, 0.85);
+      lanzar('carne', 0.9, 0.7);
+      lanzar('implante', 1.0, 1.15);
+    } else if (m.zona === 'pierna') {
+      lanzar('carne', 1.1, 1.0);
+      lanzar('carne', 1.0, 0.9);
+      lanzar('carne', 0.9, 0.75);
+      lanzar('hueso', 1.15, 1.15);
+      lanzar('hueso', 1.0, 0.85);
+      lanzar('grasa', 1.0, 1.0);
+      lanzar('implante2', 0.9, 1.0);
+    } else {
+      // Torso: órganos, intestinos, costillas, carne, grasa e implantes.
+      lanzar('organo', 1.1, 1.05);
+      lanzar('organo', 0.95, 0.95);
+      lanzar('intestino', 1.05, 1.05);
+      lanzar('intestino', 0.9, 0.9);
+      lanzar('carne', 1.15, 1.0);
+      lanzar('carne', 1.0, 0.9);
+      lanzar('carne', 0.95, 0.85);
+      lanzar('carne', 0.85, 0.75);
+      lanzar('costilla', 1.05, 1.0);
+      lanzar('hueso', 1.05, 0.95);
+      lanzar('grasa', 0.95, 1.0);
+      lanzar('implante', 0.95, 1.1);
+      lanzar('implante2', 0.85, 1.0);
+      if (Math.random() < 0.5) lanzar('hueso', 0.9, 0.8);
+    }
+    // Lluvia fina y niebla sobre el cuerpo.
+    emitirRocio(m.x, m.sueloY + 0.3, m.z, 0, 0.2, 0, 3, 0.85, 0.3);
+    chispasDeImpacto(m.x, m.sueloY + 0.5, m.z, m.acento, 12, 7.5);
+    destello(m.x, m.sueloY + 0.55, m.z, m.acento, 0.85, 0.55, 0.16);
   }
 
   const FASES_MUERTE = [
-    { t: 0.22, fn: faseMuerteSacudida },
-    { t: 0.55, fn: faseMuerteDerrumbe },
-    { t: 0.9, fn: faseMuerteFinal },
+    { t: 0.2, fn: faseMuerteSacudida },
+    { t: 0.52, fn: faseMuerteDerrumbe },
+    { t: 0.88, fn: faseMuerteFinal },
   ];
 
   // Muerte de un operativo: registra el estado cronometrado. El primer
@@ -553,32 +1310,85 @@ export function crearCombate(escena) {
         : 0.03;
     const raizY = Number.isFinite(e.y) ? e.y : Math.max(0, torsoY - 1.05);
     const acento = acentoDeBot(bot);
+    // Zona del impacto para variar el gore (cabeza, torso o pierna).
+    let zona = opciones.zona ?? null;
+    if (!zona) {
+      if (Number.isFinite(opciones.golpeY)) {
+        const rel = opciones.golpeY - raizY;
+        zona = rel >= 1.42 ? 'cabeza' : rel <= 0.72 ? 'pierna' : 'torso';
+      } else {
+        zona = 'torso';
+      }
+    }
+    const hx = Number.isFinite(opciones.golpeX) ? opciones.golpeX : x;
+    const hz = Number.isFinite(opciones.golpeZ) ? opciones.golpeZ : z;
+    const hy = Number.isFinite(opciones.golpeY) ? opciones.golpeY : torsoY + 0.2;
     const m = {
-      id: String(id),
-      x,
-      y: raizY,
-      z,
-      sueloY,
+      id: String(id), x, y: raizY, z, sueloY,
       yaw: Number(opciones.yaw ?? e.yaw ?? 0),
       vx: Number(opciones.vx) || 0,
       vy: Number(opciones.vy) || 0,
       vz: Number(opciones.vz) || 0,
-      acento,
-      tiempo: 0,
-      duracion: DURACION_MUERTE,
-      fase: 0,
+      acento, tiempo: 0, duracion: DURACION_MUERTE, fase: 0, zona,
     };
-    // t=0: impacto y primer chorro de sangre; sin charcos ni despojos todavía.
-    sangre(x, torsoY + 0.2, z, {
-      cantidad: 16,
-      fuerza: 1.35,
+    // t=0: impacto y primer chorro; gotas, niebla y primera salpicadura.
+    sangre(hx, hy, hz, {
+      cantidad: zona === 'cabeza' ? 40 : 30,
+      fuerza: zona === 'cabeza' ? 1.9 : 1.6,
       vx: m.vx,
       vy: m.vy,
       vz: m.vz,
       sueloY,
+      salpicadura: true,
+      salpicaduraX: x + (Math.random() - 0.5) * 0.5,
+      salpicaduraZ: z + (Math.random() - 0.5) * 0.5,
+      salpicaduraTamano: zona === 'cabeza' ? 0.95 : 0.7,
+      salpicaduraRetardo: 0.12,
     });
-    chispasDeImpacto(x, torsoY + 0.25, z, acento, 7, 5.5);
-    destello(x, torsoY + 0.25, z, acento, 0.55, 0.45, 0.14);
+    if (zona === 'cabeza') {
+      // Estallido inmediato de materia gris y hueso.
+      const dirGolpe = new THREE.Vector3(m.vx, m.vy, m.vz);
+      if (dirGolpe.lengthSq() < 0.01) dirGolpe.set(0, 0, 1);
+      dirGolpe.normalize();
+      for (let i = 0; i < 2; i++) {
+        lanzarDespojo(
+          'sesos',
+          hx, hy, hz, sueloY,
+          dirGolpe.x * (2 + Math.random() * 2.2) + (Math.random() - 0.5) * 1.6,
+          1.8 + Math.random() * 2.2,
+          dirGolpe.z * (2 + Math.random() * 2.2) + (Math.random() - 0.5) * 1.6,
+          acento
+        );
+      }
+      emitirRocio(hx, hy, hz, dirGolpe.x, dirGolpe.y + 0.2, dirGolpe.z, 3, 1.35, 0.17);
+    }
+    // Chorros arteriales secundarios (el corazón sigue latiendo unos instantes).
+    const dirX = m.vx;
+    const dirY = m.vy;
+    const dirZ = m.vz;
+    const chorros = [
+      { t: 0.07, cant: zona === 'cabeza' ? 12 : 16, f: 1.35 },
+      { t: 0.21, cant: zona === 'cabeza' ? 9 : 13, f: 1.15 },
+      { t: 0.38, cant: zona === 'cabeza' ? 6 : 9, f: 0.9 },
+    ];
+    for (const ch of chorros) {
+      programados.push({
+        t: ch.t,
+        fn: () => {
+          sangre(hx, hy + 0.05, hz, {
+            cantidad: ch.cant,
+            fuerza: ch.f,
+            vx: dirX,
+            vy: dirY + 0.55,
+            vz: dirZ,
+            sueloY,
+            arterial: true,
+          });
+        },
+      });
+    }
+    chispasDeImpacto(hx, hy + 0.05, hz, acento, 6, 5);
+    destello(hx, hy + 0.05, hz, acento, 0.5, 0.42, 0.13);
     muertesBots.set(m.id, m);
     return m;
   }
@@ -607,7 +1417,6 @@ export function crearCombate(escena) {
     f.sprite.scale.setScalar(0.32 + Math.random() * 0.12);
     f.sprite.visible = true;
 
-    // Chispas cortas que salen del cañón.
     for (let i = 0; i < 4; i++) {
       const c = obtenerChispa();
       c.vida = 0.12 + Math.random() * 0.12;
@@ -656,8 +1465,9 @@ export function crearCombate(escena) {
         if (muerte.tiempo >= muerte.duracion) {
           muertesBots.delete(clave);
           malla.visible = false;
+          // Mancha residual tras desaparecer el cuerpo.
+          ponerCharco(muerte.x, muerte.sueloY, muerte.z, 1.5, { crecer: 2.5 });
         } else {
-          // El cuerpo queda en el punto de la baja mientras cae y sangra.
           malla.visible = true;
           malla.position.set(muerte.x, muerte.y, muerte.z);
           malla.rotation.y = muerte.yaw + Math.PI;
@@ -731,6 +1541,20 @@ export function crearCombate(escena) {
       balas[i].traza.visible = false;
     }
 
+    // Eventos de gore programados (chorros arteriales, estallidos).
+    for (let i = programados.length - 1; i >= 0; i--) {
+      const ev = programados[i];
+      ev.t -= dt;
+      if (ev.t <= 0) {
+        programados.splice(i, 1);
+        try {
+          ev.fn();
+        } catch (e) {
+          // Un evento puntual nunca debe romper el bucle.
+        }
+      }
+    }
+
     for (const c of chispas) {
       if (c.vida <= 0) {
         c.sprite.visible = false;
@@ -754,71 +1578,198 @@ export function crearCombate(escena) {
       f.sprite.material.opacity = Math.max(0, f.vida / 0.07);
       f.sprite.scale.multiplyScalar(1 + dt * 5);
     }
+
+    // Gotas líquidas: gravedad, estela, impacto en el suelo con micro-mancha.
+    const maxSalpicadurasCuadro = 4;
+    let salpicadurasCreadas = 0;
     for (const g of gotas) {
       if (g.vida <= 0) {
         g.sprite.visible = false;
         continue;
       }
       g.vida -= dt;
-      if (g.pegado) {
-        const k = Math.min(1, g.vida / 0.7);
+      if (g.pegada) {
+        const k = Math.min(1, g.vida / 0.55);
         g.sprite.material.opacity = k * 0.85;
         if (g.vida <= 0) g.sprite.visible = false;
         continue;
       }
-      g.vy -= 13 * dt;
+      g.vy -= 14.5 * dt;
+      // Ligera resistencia del aire para las gotículas finas.
+      const arrastre = g.tipo === 2 ? 1 - Math.min(0.5, dt * 1.4) : 1;
+      g.vx *= arrastre;
+      g.vz *= arrastre;
       g.sprite.position.x += g.vx * dt;
       g.sprite.position.y += g.vy * dt;
       g.sprite.position.z += g.vz * dt;
-      // Estirar la gota en la dirección en la que vuela.
-      const estirado = 1 + Math.min(1.2, Math.hypot(g.vx, g.vy, g.vz) * 0.11);
-      g.sprite.scale.set(g.escala * 0.82, g.escala * estirado, 1);
+      const vel = Math.hypot(g.vx, g.vy, g.vz);
+      if (g.tipo === 1 || vel > 4.5) {
+        const estirado = 1 + Math.min(1.4, vel * 0.12);
+        g.sprite.scale.set(g.escala * (g.tipo === 1 ? 0.72 : 0.82), g.escala * estirado, 1);
+        // Orientar la estela hacia la dirección de vuelo proyectada.
+        g.sprite.material.rotation = Math.atan2(g.vx, g.vy) * 0.7 + g.giro;
+      } else {
+        g.sprite.scale.setScalar(g.escala);
+      }
       if (g.sprite.position.y <= g.suelo + 0.01) {
+        const px = g.sprite.position.x;
+        const pz = g.sprite.position.z;
+        const impactoFuerte = vel > 1.4 || g.escala > 0.075;
         g.sprite.position.y = g.suelo + 0.015;
-        g.sprite.scale.set(g.escala * 1.25, g.escala * 0.45, 1);
-        g.pegado = true;
-        g.vida = Math.min(g.vida, 0.55);
+        if (impactoFuerte && salpicadurasCreadas < maxSalpicadurasCuadro && Math.random() < 0.5) {
+          salpicadurasCreadas += 1;
+          ponerSalpicadura(px, g.suelo, pz, g.escala * (5.5 + Math.random() * 5), {
+            crecer: 0.16,
+            vida: 16 + Math.random() * 16,
+            opacidad: 0.78,
+          });
+        }
+        g.pegada = true;
+        g.vida = Math.min(g.vida, 0.25 + Math.random() * 0.25);
+        g.sprite.scale.set(g.escala * 1.25, g.escala * 0.5, 1);
       }
       if (g.vida <= 0) g.sprite.visible = false;
     }
-    for (const c of charcos) {
-      if (c.vida <= 0) {
-        c.malla.visible = false;
+
+    // Niebla de sangre: se expande, deriva y se disipa.
+    for (const r of rocios) {
+      if (r.vida <= 0) {
+        r.sprite.visible = false;
         continue;
       }
-      c.vida -= dt;
-      const k = Math.max(0, c.vida / c.vidaMax);
-      c.malla.material.opacity = Math.min(0.82, k * 1.6);
-      if (c.vida <= 0) c.malla.visible = false;
+      r.vida -= dt;
+      const k = Math.max(0, r.vida / r.vidaMax);
+      const avance = 1 - k;
+      r.vx *= 1 - Math.min(0.8, dt * 1.8);
+      r.vz *= 1 - Math.min(0.8, dt * 1.8);
+      r.vy += dt * 0.18;
+      r.sprite.position.x += r.vx * dt;
+      r.sprite.position.y += r.vy * dt;
+      r.sprite.position.z += r.vz * dt;
+      r.sprite.scale.setScalar(r.escala + (r.escalaMax - r.escala) * Math.min(1, avance * 1.6));
+      r.sprite.material.opacity = Math.sin(Math.min(1, avance * 1.2) * Math.PI * 0.5) * 0.5 * Math.pow(k, 0.7);
+      r.sprite.material.rotation = r.giro + avance * 0.8;
+      if (r.vida <= 0) r.sprite.visible = false;
     }
+
+    // Charcos: aparecen con retardo, crecen y se desvanecen lentamente.
+    for (const c of charcos) {
+      if (c.vida <= 0 && !c.malla.visible) continue;
+      if (c.retardo > 0) {
+        c.retardo -= dt;
+        if (c.retardo > 0) continue;
+        c.malla.visible = true;
+        c.crece = Math.max(c.crece, 2.2);
+      }
+      c.vida -= dt;
+      if (c.vida <= 0) {
+        c.malla.visible = false;
+        c.malla.material.opacity = 0;
+        continue;
+      }
+      const edad = c.vidaMax - c.vida;
+      const progreso = Math.min(1, edad / Math.max(0.1, c.crece));
+      const suave = progreso * progreso * (3 - 2 * progreso);
+      c.malla.scale.setScalar(Math.max(0.02, c.escala * (0.22 + 0.78 * suave)));
+      const fundido = Math.min(1, c.vida / 5);
+      c.malla.material.opacity = c.opacidad * Math.min(1, progreso * 4) * (0.25 + 0.75 * fundido);
+    }
+
+    // Salpicaduras: crecen rápido y se desvanecen.
+    for (const s of salpicaduras) {
+      if (s.vida <= 0 && !s.malla.visible) continue;
+      if (s.retardo > 0) {
+        s.retardo -= dt;
+        if (s.retardo > 0) continue;
+        s.malla.visible = true;
+      }
+      s.vida -= dt;
+      if (s.vida <= 0) {
+        s.malla.visible = false;
+        s.malla.material.opacity = 0;
+        continue;
+      }
+      const edad = s.vidaMax - s.vida;
+      const progreso = Math.min(1, edad / Math.max(0.05, s.crece));
+      const suave = 1 - (1 - progreso) * (1 - progreso);
+      s.malla.scale.setScalar(Math.max(0.02, s.escala * (0.35 + 0.65 * suave)));
+      const fundido = Math.min(1, s.vida / 4);
+      s.malla.material.opacity = s.opacidad * suave * (0.2 + 0.8 * fundido);
+    }
+
+    // Despojos: física con rebote, sangrado en vuelo y mancha al caer.
     for (const d of despojos) {
       if (d.vida <= 0) {
         d.malla.visible = false;
         continue;
       }
       d.vida -= dt;
-      if (d.malla.position.y > d.suelo + d.base * 0.35) {
-        d.vy -= 11 * dt;
+      const esImplante = d.tipo.startsWith('implante');
+      const esHueso = d.tipo === 'hueso' || d.tipo === 'costilla' || d.tipo === 'craneo';
+      const enSuelo = d.malla.position.y <= d.suelo + d.base * 0.4;
+      if (!enSuelo) {
+        d.vy -= (esImplante ? 12.5 : 10.5) * dt;
       } else {
         d.vy = 0;
       }
       d.malla.position.x += d.vx * dt;
       d.malla.position.y += d.vy * dt;
       d.malla.position.z += d.vz * dt;
-      if (d.malla.position.y < d.suelo + d.base * 0.3) {
-        d.malla.position.y = d.suelo + d.base * 0.3;
-        d.vx *= 0.86;
-        d.vz *= 0.86;
-        d.rx *= 0.82;
-        d.ry *= 0.82;
-        d.rz *= 0.82;
+      if (d.malla.position.y < d.suelo + d.base * 0.36) {
+        d.malla.position.y = d.suelo + d.base * 0.36;
+        if (!d.golpe) {
+          d.golpe = true;
+          if (!esImplante) {
+            ponerSalpicadura(d.malla.position.x, d.suelo, d.malla.position.z, d.base * (esHueso ? 3.2 : 5.2), {
+              crecer: 0.2,
+              vida: 18 + Math.random() * 14,
+              opacidad: 0.82,
+            });
+            if (esHueso) {
+              // Polvo de hueso y algunas gotas.
+              emitirRocio(d.malla.position.x, d.suelo + 0.05, d.malla.position.z, 0, 0.2, 0, 1, 0.35, 0.12);
+            } else if (Math.random() < 0.5) {
+              ponerCharco(d.malla.position.x, d.suelo, d.malla.position.z, d.base * 3.4, { crecer: 1.6 });
+            }
+          } else {
+            chispasDeImpacto(d.malla.position.x, d.suelo + 0.05, d.malla.position.z, 0x7cf4ff, 2, 2.5);
+          }
+        }
+        if (d.vy < -1.2) {
+          d.vy *= -0.28;
+        } else {
+          d.vy = 0;
+        }
+        d.vx *= 0.72;
+        d.vz *= 0.72;
+        d.rx *= 0.7;
+        d.ry *= 0.7;
+        d.rz *= 0.7;
       }
       d.malla.rotation.x += d.rx * dt;
       d.malla.rotation.y += d.ry * dt;
       d.malla.rotation.z += d.rz * dt;
+      // Sangrado del despojo mientras vuela o rueda.
+      if (!esImplante && !esHueso) {
+        d.sangrar -= dt;
+        if (d.sangrar <= 0 && d.malla.position.y > d.suelo + 0.05) {
+          d.sangrar = 0.08 + Math.random() * 0.1;
+          const p = d.malla.position;
+          dispararGota(
+            p.x + (Math.random() - 0.5) * d.base,
+            p.y + (Math.random() - 0.5) * d.base,
+            p.z + (Math.random() - 0.5) * d.base,
+            d.vx * 0.25 + (Math.random() - 0.5) * 0.5,
+            Math.min(0, d.vy * 0.3) - Math.random() * 0.4,
+            d.vz * 0.25 + (Math.random() - 0.5) * 0.5,
+            0.03 + Math.random() * 0.05,
+            d.suelo
+          );
+        }
+      }
       const k = Math.max(0, d.vida / d.vidaMax);
-      const encoge = k < 0.22 ? k / 0.22 : 1;
-      d.malla.scale.setScalar(d.base * encoge);
+      const encoge = k < 0.18 ? k / 0.18 : 1;
+      d.malla.scale.setScalar(Math.max(0.0008, d.base * encoge));
       if (d.vida <= 0) d.malla.visible = false;
     }
   }

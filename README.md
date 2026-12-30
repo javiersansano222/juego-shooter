@@ -2,11 +2,11 @@
 
 FPS 3D con wall-run y apoyo de mano: campaña en una arena neón de atardecer espacial y multijugador en el Distrito 09 ampliado, una ciudad de 280×280 m con calles, azoteas, pasarelas y un anillo exterior para **30 operativos**. Incluye salas por código, **todos contra todos** y **duelo por equipos** (CIAN vs ÁMBAR) e historia corta contra bots.
 
-Mundo de Chispa. **Versión 1.2.0 — arsenal realista (sesión 10).** Las seis armas se reconstruyen con geometría de alta fidelidad (perfiles biselados, piezas torneadas, raíles con dientes, tornillería, calados, ópticas funcionales y rótulos grabados), materiales PBR de acabado real (anodizado, pavonado, polímero texturizado y FDE) e iluminación de estudio sin neones; se suman el Distrito 09 ampliado para 30 jugadores, el duelo por equipos y el apoyo de mano en pared de la 1.1.0. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
+Mundo de Chispa. **Versión 1.3.0 — personajes detallados y gore realista (sesión 11).** Los operativos llevan equipo táctico procedural de alta fidelidad sobre el esqueleto GLB (casco con NVG y comunicaciones, portaplacas con cargadores/radio/mochila, hombreras, brazales, pistolera, rodilleras, botas y parches por clase) con texturas desgastadas y materiales tácticos oscuros; el sistema de gore añade chorros arteriales, niebla, gotas con estela, salpicaduras y charcos húmedos persistentes, despojos orgánicos (músculo, órganos, intestinos, hueso, cráneo, grasa) y restos del implante, con variantes por cabeza, torso o pierna. Se suman el arsenal realista de la 1.2.0, el Distrito 09 ampliado para 30 jugadores, el duelo por equipos y el apoyo de mano en pared de la 1.1.0. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
 
 El diseño completo (qué entra, qué queda fuera y el guion de la historia): **[diseno.md](diseno.md)**.
 
-**Publicación:** [release v1.2.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.2.0) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
+**Publicación:** [release v1.3.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.0) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
 
 **Motor:** Three.js 0.187 sobre WebGL2 (renderer PBR con tone mapping ACES Filmic, sombras PCF suaves y
 posprocesado propio), empaquetado con Vite 8. La interfaz y el HUD son DOM/CSS, el audio es Web Audio procedural
@@ -28,21 +28,21 @@ npm run build      # build de producción en dist/
 python Vatio       # lanzador opcional: sirve dist/ y abre el navegador (requiere Python 3)
 ```
 
-## Publicación 1.2.0
+## Publicación 1.3.0
 
-La versión **1.2.0** está publicada en GitHub Releases con el tag `v1.2.0` y el paquete jugable
-[`iron-veil-1.2.0-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.2.0), que
+La versión **1.3.0** está publicada en GitHub Releases con el tag `v1.3.0` y el paquete jugable
+[`iron-veil-1.3.0-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.0), que
 contiene el build de producción (`dist/`), el lanzador `Vatio`, un `LEEME.txt` con instrucciones y los
-créditos. Las releases **1.1.0** y **1.0.0** permanecen disponibles como hitos anteriores. Para jugar sin
-instalar Node: descomprimir el ZIP y ejecutar `python Vatio` (Python 3), o servir `dist/` con cualquier
-servidor estático. Requisitos: navegador de escritorio con WebGL2; el multijugador local usa dos o más
-pestañas del mismo navegador (hasta 30 operativos).
+créditos. Las releases **1.2.0**, **1.1.0** y **1.0.0** permanecen disponibles como hitos anteriores. Para
+jugar sin instalar Node: descomprimir el ZIP y ejecutar `python Vatio` (Python 3), o servir `dist/` con
+cualquier servidor estático. Requisitos: navegador de escritorio con WebGL2; el multijugador local usa dos o
+más pestañas del mismo navegador (hasta 30 operativos).
 
 - **Manual de juego:** [docs/MANUAL.md](docs/MANUAL.md) — arranque, controles, estados, campaña, clases,
   camuflajes, multijugador (todos contra todos y duelo por equipos), ajustes, solución de problemas y créditos.
 - **Guía de defensa:** [docs/DEFENSA.md](docs/DEFENSA.md) — resumen ejecutivo, guion de demo de 8–10
   minutos, arquitectura, decisiones, evidencia de calidad, preguntas frecuentes y postmortem.
-- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.2.0, 1.1.0, 1.0.0, 0.7.0 y resumen de sesiones 1–6.
+- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.3.0, 1.2.0, 1.1.0, 1.0.0, 0.7.0 y resumen de sesiones 1–6.
 - **Verificación de la release:** `npm run pruebas` (8 suites puras, 93 comprobaciones), `npm run humo`
   (110 comprobaciones en navegador real), `npm run build` y comprobación del build en `vite preview`.
   La suite `tools/prueba-release.mjs` valida versión, scripts, documentación, recursos críticos, lanzador
@@ -136,10 +136,16 @@ cuenta atrás 3-2-1 y se cede el control.
 
 Los avatares son **operativos blindados con esqueleto real**: un soldado sci-fi GLB (CC0 de Grab3D, ~43 k
 triángulos, 24 huesos y texturas PBR 1K WebP) con clips de caminar y correr, y poses procedurales superpuestas
-para reposo, apuntado, gestos y muerte. El blindaje se tiñe con el camuflaje equipado (mezcla en sRGB con el
-color secundario) y cada clase añade equipo propio sobre el torso o los brazos: pauldrones y placa pectoral en
-Pesada, mochila con antena y brazalete en Explorador y cargador pectoral en Asalto. Se conservan anillo en los
-pies, luz pectoral, placa de nombre y fusil anclado al torso. Si el GLB no carga, queda como respaldo el
+para reposo, apuntado, gestos y muerte. En la 1.3.0 el blindaje se tiñe con una mezcla más apagada del
+camuflaje equipado y el mapa base se procesa con desgaste (barro, polvo, rozaduras y arañazos), mientras un
+**equipo táctico procedural detallado** se construye en coordenadas del modelo, se fusiona por material y se
+ata a los huesos: casco con carriles, visor nocturno plegable, auriculares, boom mic y batería; portaplacas con
+paneles MOLLE, cargadores, panel administrativo, radio con antena, torniquete, vaina, mochila con esterilla y
+tubo de hidratación; hombreras, codos, brazales (con ordenador de muñeca y refuerzo mecánico), cinturón con
+bolsillos, cantimplora, granadas y funda de cuchillo; pistolera con pistola y cargadores en el muslo, rodilleras,
+espinilleras y botas blindadas con puntera y talón; parches de clase pintados sobre tela. Cada clase tiene su
+variante: **Pesada** añade placa pectoral gruesa, visor balístico, mandíbula y filtros, collarín, hombreras y
+rodilleras reforzadas, canana de cartuchos, falda inguinal y mochila de energía con baterías y cables; **Explorador** lleva monocular, capucha/pañoleta, visor-range finder, pañoleta colgante, mochila ligera y cuerda enrollada; **Asalto** usa el equipo estándar con braga táctica. El fusil en tercera persona también se reconstruye con culata, receptor, guardamanos, cargador curvo, óptica y linterna. Se conservan anillo en los pies, luz pectoral, placa de nombre y animaciones. Si el GLB no carga, queda como respaldo el
 operativo procedural con implantes descrito en las fases anteriores. El jugador lleva en primera persona el
 arma de su clase: las primarias **Fusil VK-7**, **Titán-12** y **Avispa-9**, y las secundarias **P-9 Cóndor**,
 **Colmillo .50** y **Halcón-2**, reconstruidas en la 1.2.0 con geometría de alta fidelidad
@@ -404,6 +410,18 @@ urbanos PBR (ambientCG/Poly Haven); HDRI 4K opcional y texturas en KTX2/WebP si 
 - **Iluminación de estudio:** se sustituyen las luces cian/magenta por hemisférica neutra, clave cálida, relleno frío, contraluz y rebote suave; el entorno HDR del escenario sigue aportando los reflejos. Las manos y mangas pasan a guantes tácticos y tela oscura para dar contraste al arma.
 - **Rendimiento y archivos:** GLB regenerados con `npm run armas` (VK-7 30 k triángulos, P-9 19 k, Titán-12 32 k, Avispa-9 25 k, Colmillo .50 19 k, Halcón-2 35 k; 15–17 mallas por arma), sin aumento apreciable de llamadas en primera persona. `npm run pruebas` (8 suites, 93 comprobaciones) y `npm run humo` (110 comprobaciones) siguen en verde; capturas nuevas en `capturas/sesion-10-*` y actualización de las capturas de gameplay.
 
+## Sesión 11: personajes detallados y gore realista (1.3.0)
+
+- **Equipo táctico de alta fidelidad (`src/render/personaje.js`):** `crearEquipoDetallado(clase, mat, opciones)` construye en coordenadas del modelo todo el equipo descrito arriba (decenas de piezas por operativo: casco/NVG/auriculares, portaplacas, MOLLE, cargadores, radio, torniquete, mochila, esterilla, hombreras, brazales, ordenador de muñeca, cinturón, cantimplora, granadas, pistolera, rodilleras, espinilleras, botas y parches), lo fusiona por material con `fusionarPorMaterial` para mantener pocas llamadas de dibujo y lo ata a los huesos (`Head`, `Spine01`, `Hips`, brazos, antebrazos, piernas, espinillas y pies). Cada clase tiene piezas propias (Pesada: placas, visor, mandíbula, canana, mochila de energía; Explorador: monocular, capucha, rangefinder, cuerda; Asalto: braga y equipo estándar).
+- **Materiales y desgaste:** mapa base del GLB procesado una vez con barro, polvo, rozaduras y arañazos (`procesarMapaOperativo`), tinte de camuflaje más apagado, normal map reforzado, superficies tácticas oscuras (tela, placas, metal, goma, lente óptico, latón, naranja de seguridad) y parches de clase generados por canvas.
+- **Arma en tercera persona:** el fusil que llevan los operativos se sustituye por un VK-7 simplificado pero detallado (culata, receptor, raíl con dientes, guardamanos, cargador curvo, óptica con lentes, linterna, freno de boca) fusionado por material.
+- **Gore realista (`src/render/combate.js`):**
+  - **Sangre:** texturas procedurales de gotas (gruesa, estela y fina), niebla de sangre, tres charcos y tres salpicaduras radiales; pool de hasta 340 gotas con gravedad, estelas y micro-salpicaduras al impactar en el suelo; 110 puffs de niebla que derivan, se expanden y se disipan; 26 charcos húmedos con `clearcoat` y reflejos que crecen con retardo y duran casi un minuto; 96 salpicaduras persistentes con patrones de cast-off.
+  - **Muerte por fases y zonas:** el impacto inicial lanza un chorro direccional, se programan chorros arteriales (0,07 s, 0,21 s, 0,38 s), la sacudida y el derrumbe añaden salpicaduras y primeros despojos, y el golpe final genera charcos grandes, salpicaduras radiales y una lluvia de restos. `muerteBot` recibe `golpeX/Y/Z` y distingue cabeza, torso o pierna: cabeza estalla en cráneo, sesos, huesos, carne e implante; torso lanza órganos, intestinos, costillas, carne, grasa e implantes; pierna lanza carne, huesos, grasa e implante.
+  - **Despojos orgánicos e implante:** geometrías irregulares generadas por desplazamiento de vértices (músculo, órganos, sesos, grasa), intestinos en arco, huesos con estrangulamiento y extremos irregulares, costillas curvas, fragmentos de cráneo, placas/módulos del implante; física con gravedad, rebote, rozamiento y rotación, sangrado en vuelo, chispas del implante y mancha/salpicadura al caer.
+  - **Audio/UI:** sin cambios en contratos de `combate` (`actualizar`, `impacto`, `disparo`, `sangre`, `muerteBot`) ni en el HUD.
+- **Rendimiento:** los operativos mantienen el GLB base (1 malla) y el equipo se fusiona en pocas mallas por grupo; el gore usa pools acotados con reutilización (sin crecimiento indefinido). `npm run pruebas` (8 suites, 93 comprobaciones) y `npm run humo` (110 comprobaciones) siguen en verde; capturas nuevas `capturas/sesion-11-personajes.png` y `capturas/sesion-11-gore.png` y capturas de gameplay regeneradas por el humo.
+
 ## Sonido
 
 El audio combina Web Audio procedural con clips generados para el proyecto en `public/audio/`, sin servicios externos.
@@ -654,6 +672,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - [x] **Sesión 8** — release y defensa: versión **1.0.0** en paquete, API y menú; documentación de publicación ([manual](docs/MANUAL.md), [defensa](docs/DEFENSA.md), [changelog](CHANGELOG.md)); suite `prueba-release`; build de producción verificado en `vite preview`; tag `v1.0.0` y release de GitHub con el paquete jugable
 - [x] **Sesión 9** — ampliación **1.1.0**: Distrito 09 de **280×280 m** para **30 operativos** con anillo exterior; **duelo por equipos** CIAN vs ÁMBAR a 20 bajas sin fuego amigo; **apoyo de mano** en pared con agarre inicial y encadenado; vestíbulo con selector de modo y aforo, HUD/tabla/resultado por equipos; render instanciado del mapa ampliado; 93 comprobaciones puras y 110 de humo; tag `v1.1.0` y release de GitHub con `iron-veil-1.1.0-web.zip`
 - [x] **Sesión 10** — **1.2.0**: reconstrucción realista de las seis armas (geometría biselada/torneada, ópticas huecas con retícula, cerrojos, cargadores, culatas, bípodes, cintas, rótulos grabados), materiales PBR de acabado real (anodizado, pavonado, polímero, FDE, latón, lentes oscuros), iluminación de estudio y manos oscuras; GLB regenerados; documentación, capturas `sesion-10-*` y release `v1.2.0`
+- [x] **Sesión 11** — **1.3.0**: operativos con equipo táctico detallado por clase sobre el esqueleto GLB (casco con NVG y comunicaciones, portaplacas, MOLLE, cargadores, radio, mochila, hombreras, brazales, pistolera, rodilleras, espinilleras, botas, parches y arma en tercera persona), texturas desgastadas y materiales tácticos oscuros; gore realista con chorros arteriales, niebla, salpicaduras y charcos húmedos persistentes, despojos orgánicos (músculo, órganos, intestinos, hueso, cráneo, grasa) y restos del implante según zona de impacto; documentación, capturas `sesion-11-*` y release `v1.3.0`
 
 ## Evidencia visual
 
@@ -688,6 +707,8 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - `capturas/sesion-09-wallrun-mano-izq.png` / `sesion-09-wallrun-mano-der.png` — apoyo de mano en pared (lado izquierdo y derecho) con el arma apartada
 - `capturas/sesion-10-armas-cadera.png` — hoja de contacto de las seis armas realistas en pose de cadera: VK-7, P-9 Cóndor, Titán-12, Colmillo .50, Avispa-9 y Halcón-2
 - `capturas/sesion-10-armas-mira.png` — hoja de contacto de las seis armas apuntando: holográfica del VK-7, punto rojo del P-9 y del Avispa-9, alza del Titán-12, alza del Colmillo .50 y mira telescópica del Halcón-2
+- `capturas/sesion-11-personajes.png` — hoja de contacto de los operativos de Asalto, Pesada y Explorador (equipo táctico de cerca y espalda con mochila)
+- `capturas/sesion-11-gore.png` — hoja de contacto del gore: antes del impacto, derrumbe con salpicaduras y despojos, charcos y salpicaduras radiales, estallido craneal y restos orgánicos en el suelo
 - `capturas/sesion-05-*.png` — título, menú, multijugador, vestíbulo y arena de la sesión 5
 - `capturas/sesion-04-*.png` — campaña completa: prólogo, cuenta atrás, torneo, derrota, final y epílogo
 

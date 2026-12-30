@@ -1,12 +1,12 @@
-# IRON VEIL 1.2.0 — guía de publicación y defensa
+# IRON VEIL 1.3.0 — guía de publicación y defensa
 
 Documento de apoyo para presentar, evaluar y defender el proyecto. Resume qué se entrega, cómo se
-demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué límites mantiene la versión 1.2.0.
+demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué límites mantiene la versión 1.3.0.
 
 - **Juego:** IRON VEIL (antes *Vatio*)
-- **Versión:** 1.2.0 · 30 de diciembre de 2026
-- **Release:** https://github.com/javiersansano222/juego-shooter/releases/tag/v1.2.0
-- **Paquete publicado:** `iron-veil-1.2.0-web.zip` (build `dist/` + lanzador `Vatio` + `LEEME.txt` + créditos)
+- **Versión:** 1.3.0 · 30 de diciembre de 2026
+- **Release:** https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.0
+- **Paquete publicado:** `iron-veil-1.3.0-web.zip` (build `dist/` + lanzador `Vatio` + `LEEME.txt` + créditos)
 - **Código:** https://github.com/javiersansano222/juego-shooter
 - **Manual de juego:** [MANUAL.md](MANUAL.md) · **Historial:** [../CHANGELOG.md](../CHANGELOG.md)
 
@@ -42,7 +42,7 @@ npm run build        # build de producción en dist/
 npm run preview      # sirve dist/ en http://localhost:4173
 ```
 
-- Alternativa empaquetada: descomprimir `iron-veil-1.2.0-web.zip` y ejecutar `python Vatio`.
+- Alternativa empaquetada: descomprimir `iron-veil-1.3.0-web.zip` y ejecutar `python Vatio`.
 - Abrir Chrome/Edge en la URL indicada, ventana maximizada y zoom 100 %.
 - Opcional: en la consola del navegador, borrar claves (`localStorage.clear()`) para enseñar la portada y
   el perfil desde nivel 1; si se quiere enseñar una clase o camuflaje bloqueado, se puede jugar la misión 1
@@ -54,8 +54,8 @@ npm run preview      # sirve dist/ en http://localhost:4173
 
 | Minuto | Qué hacer | Qué señalar |
 |---|---|---|
-| 0:00–0:45 | Abrir la URL. Dejar pasar la **portada** y pulsar **Jugar** (o esperar su cierre; lo hace 5,2 s después del primer fotograma). | Portada animada, versión 1.1.0 en el pie y en el menú, vitrina 3D con el operativo GLB, perfil con nivel/XP. |
-| 0:45–1:30 | En el menú, cambiar a **Pesada** y a **Bosque**; volver a **Asalto/Chispa**. | El operativo cambia en vivo: tinte sRGB del camuflaje, equipo de clase rígido sobre huesos, arma y anillo. El perfil persiste en `localStorage` (`vatio:perfil:v1`). |
+| 0:00–0:45 | Abrir la URL. Dejar pasar la **portada** y pulsar **Jugar** (o esperar su cierre; lo hace 5,2 s después del primer fotograma). | Portada animada, versión 1.3.0 en el pie y en el menú, vitrina 3D con el operativo GLB equipado, perfil con nivel/XP. |
+| 0:45–1:30 | En el menú, cambiar a **Pesada** y a **Bosque**; volver a **Asalto/Chispa**; probar **Explorador**. | El operativo cambia en vivo: tinte sRGB del camuflaje apagado hacia base táctica, equipo detallado por clase atado a huesos (casco con NVG, portaplacas, radio, mochila, pistolera, rodilleras; Pesada con placas y mochila de energía; Explorador con monocular, capucha y cuerda), arma reconstruida y anillo. El perfil persiste en `localStorage` (`vatio:perfil:v1`). |
 | 1:30–2:30 | Abrir **AJUSTES**: mover volumen, sensibilidad y FOV; activar *Invertir eje Y*; cambiar a **Baja** y luego **Media**; pulsar **Restablecer**. Volver y abrir **AYUDA**. | Ajustes en caliente y persistidos (`vatio:ajustes:v1`), calidad sincronizada con `vatio:graficos:v1`, manual de campo con controles, movimiento, modos y clases. |
 | 2:30–3:15 | **CAMPAÑA**: leer el **briefing del prólogo** y entrar en la ciudad; ver el **briefing de misión 1** (expediente). Pulsar **Empezar**, ver la entrada y el despliegue. | Estados claros: briefing → entrada cinematográfica → ceremonia de despliegue → cuenta atrás/control. Ficha con objetivo, lugar, modalidad, dotación y consejo. |
 | 3:15–4:30 | Moverse con `WASD`, hacer doble salto, wall-run contra una pared (apoyo de mano y salto encadenado) y slide con `Q`; recorrer la zona de recarga. Disparar/apuntar si se quiere enseñar el arma. | Movimiento como lógica pura con `apoyando/apoyoPared/ladoPared`, mano enguantada que agarra la pared y aparta el arma, cámara con FOV/bob/desenfoque, HUD, arma GLB en primera persona, PBR 1K/2K. |
@@ -251,7 +251,19 @@ campaña y el Distrito 09; `crearArma` y `crearPersonaje` cargan GLB con respald
     la escena del arma usa luz de estudio neutra con reflejos del HDRI en vez de neones. Al apuntar, la
     cámara se coloca detrás de la ventana de la óptica o del alza para mirar a través de ella. Todo se
     exporta a GLB (15–17 mallas, 19–35 k triángulos) y se revisa con las capturas `sesion-10-*`.
-14. **¿Qué queda fuera y por qué?** Gancho, más mapas, IA táctica, ramas de diálogo, voces grabadas,
+14. **¿Cómo se consigue que los operativos y el gore dejen de parecer de juguete?** Cada operativo conserva
+    su GLB riggeado, pero sobre él se construye un **equipo táctico procedural** en coordenadas del modelo:
+    casco con carriles, NVG plegable, auriculares y boom mic; portaplacas con MOLLE, cargadores, radio con
+    antena, torniquete y mochila con esterilla; hombreras, brazales, ordenador de muñeca, cinturón con
+    cantimplora y granadas, pistolera en el muslo, rodilleras, espinilleras y botas blindadas; Pesada y
+    Explorador añaden piezas propias. Todo se fusiona por material (`fusionarPorMaterial`) y se ata a los
+    huesos (`attach`), con texturas base desgastadas (`procesarMapaOperativo`), tinte apagado y materiales
+    tácticos oscuros. En el gore se sustituyen partículas planas por gotas con textura y estela, niebla,
+    salpicaduras persistentes y charcos húmedos con `clearcoat`, más despojos orgánicos con geometría
+    irregular (músculo, órganos, intestinos, sesos, hueso, costillas, cráneo, grasa) e implantes; la muerte
+    tiene fases (chorro inicial, chorros arteriales programados, derrumbe, golpe final) y varía según la zona
+    del impacto (cabeza, torso o pierna). Las capturas `sesion-11-*` lo documentan.
+15. **¿Qué queda fuera y por qué?** Gancho, más mapas, IA táctica, ramas de diálogo, voces grabadas,
     controles táctiles y gamepad. El filtro de alcance estaba en `diseno.md` desde el día 1 y se respetó.
 
 ## 10. Limitaciones conocidas y trabajo futuro
@@ -288,6 +300,7 @@ assets 3D en lugar de descubrirlo al integrarlos.
 
 ## 12. Enlaces
 
+- Release 1.3.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.0
 - Release 1.2.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.2.0
 - Release 1.1.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0
 - Release 1.0.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0
