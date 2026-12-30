@@ -1,10 +1,20 @@
 // Pruebas de la partida en red y del ranking, sin navegador: `npm run pruebas`.
 import {
+  EQUIPO_AMBAR,
+  EQUIPO_CIAN,
+  LIMITE_EQUIPOS_RED,
   LIMITE_RED,
+  MAX_JUGADORES_RED,
+  MODOS_RED,
   VIDA_RED,
+  agregarJugadorRed,
   crearPartidaRed,
   iniciarPartidaRed,
   actualizarPosicionRed,
+  equipoDeIndice,
+  limiteDeModo,
+  nombreEquipo,
+  normalizarModoRed,
   registrarDisparoRed,
   validarDisparoRed,
   pasoPartidaRed,
@@ -13,6 +23,8 @@ import {
   resumenJugadorRed,
   crearEntradaRankingRed,
 } from '../src/logic/partidaRed.js';
+import { APARICIONES_RED } from '../src/mundo/ciudad.js';
+import { CIUDAD } from '../src/mundo/ciudad.js';
 import {
   normalizarEntradaRanking,
   ordenarRanking,
@@ -89,6 +101,22 @@ function matarUnaVez(partida, ahora) {
     ultimo = avanzar(partida, 0.5, ahora + i * 200 + 100);
   }
   return ultimo;
+}
+
+function disparoHacia(partida, tirador, victima) {
+  const a = partida.jugadores[tirador].ultimaPos;
+  const v = partida.jugadores[victima].ultimaPos;
+  const dx = v.x - a.x;
+  const dy = v.y + 1.2 - (a.y + 1.52);
+  const dz = v.z - a.z;
+  const largo = Math.hypot(dx, dy, dz) || 1;
+  const dir = { x: dx / largo, y: dy / largo, z: dz / largo };
+  return {
+    x: a.x + dir.x * 0.6,
+    y: a.y + 1.52 + dir.y * 0.6,
+    z: a.z + dir.z * 0.6,
+    dir,
+  };
 }
 
 console.log('Partida en red');
@@ -189,6 +217,156 @@ await prueba('el resumen y la entrada de ranking usan el marcador final', () => 
   afirmar(resumen.puesto === 2 && resumen.total === 2, 'Beto debería quedar segundo');
   const entrada = crearEntradaRankingRed(p, 'beto', { ahora: 123 });
   afirmar(entrada.nombre === 'UNIDAD-BETO' && entrada.puntos === 7 && entrada.fecha === 123, 'entrada mal formada');
+});
+
+console.log('Distrito 09 ampliado y duelo por equipos');
+
+await prueba('el mapa ampliado ofrece 30 apariciones libres y 15 por equipo', () => {
+  afirmar(MAX_JUGADORES_RED === 30 && APARICIONES_RED.length === 30, 'debería haber 30 apariciones');
+  afirmar(new Set(APARICIONES_RED.map((a) => `${a.x},${a.z}`)).size === 30, 'las 30 apariciones deben ser distintas');
+  afirmar(
+    APARICIONES_RED.filter((a) => a.equipo === EQUIPO_CIAN).length === 15 &&
+      APARICIONES_RED.filter((a) => a.equipo === EQUIPO_AMBAR).length === 15,
+    'debería haber 15 apariciones por equipo'
+  );
+  afirmar(APARICIONES_RED.every((a, i) => a.equipo === i % 2), 'los bandos se alternan por índice');
+  const suelo = CIUDAD.find((c) => c.tipo === 'suelo');
+  const ancho = suelo.max[0] - suelo.min[0];
+  const fondo = suelo.max[2] - suelo.min[2];
+  afirmar(ancho >= 280 && fondo >= 280, `el mapa debería medir al menos 280×280 (${ancho}×${fondo})`);
+  for (const [i, a] of APARICIONES_RED.entries()) {
+    afirmar(Math.abs(a.x) <= 132 && Math.abs(a.z) <= 132, `aparición ${i} dentro de los límites`);
+    const obstaculo = CIUDAD.find(
+      (c) =>
+        c.tipo !== 'suelo' &&
+        c.min[1] < a.y + 1.7 &&
+        c.max[1] > a.y &&
+        a.x > c.min[0] - 0.35 &&
+        a.x < c.max[0] + 0.35 &&
+        a.z > c.min[2] - 0.35 &&
+        a.z < c.max[2] + 0.35
+    );
+    afirmar(!obstaculo, `aparición ${i} (${a.x},${a.z}) libre de obstáculos (${obstaculo?.nombre})`);
+  }
+});
+
+await prueba('la partida admite 30 jugadores, reparte 15 por equipo y rechaza al 31', () => {
+  afirmar(
+    MODOS_RED.equipos.limite === LIMITE_EQUIPOS_RED &&
+      MODOS_RED.todos.limite === LIMITE_RED &&
+      limiteDeModo('equipos') === LIMITE_EQUIPOS_RED &&
+      limiteDeModo('todos') === LIMITE_RED &&
+      nombreEquipo(EQUIPO_CIAN) === 'CIAN' &&
+      nombreEquipo(EQUIPO_AMBAR) === 'ÁMBAR' &&
+      normalizarModoRed('EQUIPOS') === 'equipos' &&
+      normalizarModoRed('otro') === 'todos' &&
+      equipoDeIndice(3, 'equipos') === EQUIPO_AMBAR &&
+      equipoDeIndice(3, 'todos') === null,
+    'catálogo de modos mal definido'
+  );
+  const treinta = Array.from({ length: 30 }, (_, i) => ({ id: `p${i}`, nombre: `UNIDAD-${i}` }));
+  const p = crearPartidaRed({ modo: 'equipos', jugadores: treinta, ahora: 100 });
+  afirmar(Object.keys(p.jugadores).length === 30, 'deberían entrar 30 jugadores');
+  afirmar(p.modo === 'equipos' && p.limite === LIMITE_EQUIPOS_RED, 'modo equipos con su límite');
+  const equipos = [0, 0];
+  const apariciones = new Set();
+  let alternan = true;
+  Object.values(p.jugadores).forEach((j, i) => {
+    equipos[j.equipo] += 1;
+    apariciones.add(j.aparicion);
+    if (j.equipo !== i % 2) alternan = false;
+  });
+  afirmar(equipos[0] === 15 && equipos[1] === 15 && alternan, 'debería haber 15 en cada equipo alternados');
+  afirmar(apariciones.size === 30, 'las 30 apariciones deberían ser distintas');
+  afirmar(agregarJugadorRed(p, { id: 'p30', nombre: 'EXTRA' }, 200) === null && Object.keys(p.jugadores).length === 30, 'el 31 no debería entrar');
+  const recortada = crearPartidaRed({ modo: 'equipos', jugadores: [...treinta, { id: 'p30', nombre: 'EXTRA' }] });
+  afirmar(Object.keys(recortada.jugadores).length === 30, 'crearPartidaRed debería recortar a 30');
+  const ffa = crearPartidaRed({ jugadores: treinta });
+  afirmar(ffa.modo === 'todos' && ffa.limite === LIMITE_RED, 'por defecto todos contra todos a 10');
+  afirmar(Object.values(ffa.jugadores).every((j) => j.equipo === null), 'en todos contra todos no hay equipos');
+  afirmar(new Set(Object.values(ffa.jugadores).map((j) => j.aparicion)).size === 30, 'la FFA reparte las 30 apariciones');
+});
+
+await prueba('en equipos no hay fuego amigo, las bajas suman al equipo y el respawn conserva bando', () => {
+  const p = crearPartidaRed({
+    modo: 'equipos',
+    limite: 2,
+    jugadores: [
+      { id: 'ana', nombre: 'ANA' },
+      { id: 'beto', nombre: 'BETO' },
+      { id: 'carla', nombre: 'CARLA' },
+    ],
+    ahora: 1000,
+  });
+  afirmar(p.jugadores.ana.equipo === EQUIPO_CIAN && p.jugadores.beto.equipo === EQUIPO_AMBAR && p.jugadores.carla.equipo === EQUIPO_CIAN, 'equipos alternos mal repartidos');
+  actualizarPosicionRed(p, 'ana', { x: 0, y: 0.02, z: 10, yaw: 0 });
+  actualizarPosicionRed(p, 'carla', { x: 0, y: 0.02, z: 5, yaw: 0 });
+  actualizarPosicionRed(p, 'beto', { x: 0, y: 0.02, z: 1, yaw: 0 });
+  iniciarPartidaRed(p, 1000);
+
+  let r = registrarDisparoRed(p, 'ana', disparoHacia(p, 'ana', 'beto'), 2000);
+  afirmar(r.ok, `el disparo debería salir: ${r.motivo ?? ''}`);
+  let ev = avanzar(p, 0.5, 2100);
+  afirmar(p.jugadores.carla.vida === p.jugadores.carla.vidaMax, 'la bala debería atravesar a la compañera sin dañarla');
+  afirmar(!ev.golpes.some((g) => g.id === 'carla'), 'no debería haber golpe contra la compañera');
+  afirmar(ev.golpes.some((g) => g.id === 'beto') && p.jugadores.beto.vida === p.jugadores.beto.vidaMax - 20, 'la bala sí debería dañar al rival');
+
+  p.jugadores.beto.vida = 10;
+  r = registrarDisparoRed(p, 'ana', disparoHacia(p, 'ana', 'beto'), 3000);
+  afirmar(r.ok, 'el segundo disparo debería salir');
+  ev = avanzar(p, 0.5, 3100);
+  afirmar(!p.jugadores.beto.vivo && p.jugadores.ana.puntos === 1, 'la baja debería sumar un punto individual');
+  afirmar(p.puntosEquipo[0] === 1 && p.puntosEquipo[1] === 0, 'CIAN debería sumar un punto de equipo');
+  const baja = ev.bajas[0];
+  afirmar(!!baja && baja.equipoAtacante === EQUIPO_CIAN && baja.puntosEquipo[0] === 1 && baja.modo === 'equipos', 'el evento de baja debería llevar el equipo y el marcador');
+
+  const aparicionAntes = p.jugadores.beto.aparicion;
+  const resp = avanzar(p, 3, 4000);
+  afirmar(p.jugadores.beto.vivo && p.jugadores.beto.equipo === EQUIPO_AMBAR, 'Beto debería volver a su equipo');
+  afirmar(p.jugadores.beto.aparicion === (aparicionAntes + 2) % APARICIONES_RED.length, 'el respawn debería avanzar dos apariciones y conservar el bando');
+  afirmar(resp.renacimientos.length === 1 && resp.renacimientos[0].equipo === EQUIPO_AMBAR, 'el renacimiento debería avisar del equipo');
+
+  actualizarPosicionRed(p, 'beto', { x: 0, y: 0.02, z: 1, yaw: 0 });
+  p.jugadores.beto.vida = 10;
+  p.jugadores.beto.proteccion = 0;
+  r = registrarDisparoRed(p, 'ana', disparoHacia(p, 'ana', 'beto'), 5000);
+  afirmar(r.ok, 'el disparo final debería salir');
+  ev = avanzar(p, 0.5, 5100);
+  afirmar(p.estado === 'terminada' && p.ganador?.equipo === EQUIPO_CIAN && p.ganador?.nombre === 'CIAN', 'el segundo punto debería ganar para CIAN');
+  afirmar(p.puntosEquipo[0] === 2 && p.puntosEquipo[1] === 0, 'el marcador de equipo debería quedar 2-0');
+  afirmar(ev.fin?.equipoGanador === EQUIPO_CIAN && ev.fin?.modo === 'equipos' && ev.fin?.limite === 2, 'el fin debería llevar modo, límite y equipo ganador');
+});
+
+await prueba('los snapshots de equipos conservan modo, puntos y bando al heredar', () => {
+  const p = crearPartidaRed({
+    modo: 'equipos',
+    jugadores: [
+      { id: 'a', nombre: 'A' },
+      { id: 'b', nombre: 'B' },
+      { id: 'c', nombre: 'C' },
+      { id: 'd', nombre: 'D' },
+    ],
+    ahora: 100,
+  });
+  p.jugadores.a.puntos = 3;
+  p.jugadores.b.puntos = 1;
+  p.puntosEquipo = [3, 1];
+  p.tiempo = 12.5;
+  iniciarPartidaRed(p, 100);
+  const snap = serializarPartidaRed(p);
+  afirmar(snap.modo === 'equipos' && snap.puntosEquipo[0] === 3 && snap.puntosEquipo[1] === 1, 'el snapshot debería llevar modo y puntos de equipo');
+  afirmar(snap.jugadores.find((j) => j.id === 'b')?.equipo === EQUIPO_AMBAR, 'el snapshot debería llevar el bando');
+  const h = partidaDesdeSnapshotRed(snap, { ahora: 500 });
+  afirmar(h.modo === 'equipos' && h.puntosEquipo[0] === 3 && h.puntosEquipo[1] === 1 && h.limite === LIMITE_EQUIPOS_RED, 'la herencia debería conservar modo y marcador');
+  afirmar(h.jugadores.b.equipo === EQUIPO_AMBAR && h.jugadores.d.equipo === EQUIPO_AMBAR && h.jugadores.c.equipo === EQUIPO_CIAN, 'la herencia debería conservar los bandos');
+  const resumen = resumenJugadorRed(h, 'b');
+  afirmar(resumen.modo === 'equipos' && resumen.equipo === EQUIPO_AMBAR && resumen.puntosEquipo[0] === 3, 'el resumen debería incluir el equipo');
+  afirmar(crearEntradaRankingRed(h, 'a', { ahora: 9 }).puntos === 3, 'el ranking debería conservar los puntos individuales');
+  h.jugadores.b.vivo = false;
+  h.jugadores.b.vida = 0;
+  h.jugadores.b.respawnEn = 0;
+  const ev = pasoPartidaRed(h, 1 / 120, { ahora: 600 });
+  afirmar(ev.renacimientos.length === 1 && ev.renacimientos[0].equipo === EQUIPO_AMBAR && h.jugadores.b.equipo === EQUIPO_AMBAR, 'el renacer heredado debería conservar el equipo');
 });
 
 console.log('Clases y camuflajes en red');
@@ -350,6 +528,44 @@ await prueba('la sala local propaga clase y camuflaje', async () => {
     const vistaNueva = b.jugadores.find((j) => j.nombre === 'UNIDAD-AAA');
     afirmar(vistaNueva.clase === 'explorador' && vistaNueva.camuflaje === 'bosque', 'B recibe el cambio de aspecto');
     afirmar(a.yo.clase === 'explorador' && a.yo.camuflaje === 'bosque', 'A actualiza su propio aspecto');
+  } finally {
+    a.salir();
+    b.salir();
+  }
+});
+
+await prueba('la sala local sincroniza el modo y solo el anfitrión lo cambia', async () => {
+  const eventosB = [];
+  const a = crearSalaLocal({ codigo: 'MODX', nombre: 'UNIDAD-AAA' });
+  await esperar(5);
+  const b = crearSalaLocal({
+    codigo: 'MODX',
+    nombre: 'UNIDAD-BBB',
+    alEvento: (e) => eventosB.push(e),
+  });
+  try {
+    a.entrar();
+    b.entrar();
+    await esperar(250);
+    afirmar(a.esAnfitrion && !b.esAnfitrion, 'A debería ser el anfitrión');
+    afirmar(a.modo === 'todos' && b.modo === 'todos', 'la sala debería empezar en todos contra todos');
+    afirmar(b.cambiarModo('equipos') === false, 'un invitado no debería poder cambiar el modo');
+    await esperar(80);
+    afirmar(a.modo === 'todos' && b.modo === 'todos', 'el intento del invitado no debería cambiar nada');
+
+    afirmar(a.cambiarModo('equipos') === true, 'el anfitrión debería poder cambiar a equipos');
+    await esperar(220);
+    afirmar(a.modo === 'equipos' && b.modo === 'equipos', 'B debería recibir el modo equipos');
+
+    a.iniciarPartida({ limite: 20, inicio: 5000, modo: 'equipos' });
+    await esperar(120);
+    const inicio = eventosB.find((e) => e.tipo === 'empezar');
+    afirmar(!!inicio && inicio.modo === 'equipos' && inicio.limite === 20, 'el evento de inicio debería llevar el modo y el límite');
+
+    a.salir();
+    await esperar(250);
+    afirmar(b.esAnfitrion, 'B debería heredar el anfitrión');
+    afirmar(b.cambiarModo('todos') === true && b.modo === 'todos', 'el nuevo anfitrión debería poder cambiar el modo');
   } finally {
     a.salir();
     b.salir();

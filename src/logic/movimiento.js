@@ -25,6 +25,13 @@ export const CONST = {
   WALL_PEGAMENTO: 30,
   WALL_TIEMPO_MAX: 2.6,
   WALL_SALIDA_TOLERANCIA: 0.12,
+  // Apoyo de mano: los primeros instantes sobre la pared agarran más y
+  // frenan la caída; tras un salto de pared queda margen para encadenar.
+  WALL_APOYO_TIEMPO: 0.36,
+  WALL_APOYO_PEGAMENTO: 16,
+  WALL_APOYO_GRAVEDAD: 0.32,
+  WALL_APOYO_TANGENTE: 1.2,
+  WALL_RECARGA_SALTO: 0.45,
   SLIDE_ENTRADA_VEL: 4.5,
   SLIDE_FRICCION: 2.2,
   SLIDE_ACEL: 9,
@@ -57,6 +64,10 @@ export function crearEstado(x = 0, y = 0, z = 0, yaw = 0) {
     tiempoPared: CONST.WALL_TIEMPO_MAX,
     enPared: false,
     enParedAntes: false,
+    apoyando: false,      // true mientras la mano sostiene la pared
+    apoyoPared: 0,        // 0..1: fuerza del apoyo (1 al entrar, decae)
+    ladoPared: 0,         // -1 pared a la izquierda, +1 a la derecha
+    tiempoApoyo: 0,
     deslizando: false,
     tick: 0,
   };
@@ -175,6 +186,11 @@ function moverEje(e, mapa, eje, dt) {
         e.tiempoPared = CONST.WALL_TIEMPO_MAX;
         e.pared = null;
         e.paredEdad = 999;
+        e.enPared = false;
+        e.apoyando = false;
+        e.apoyoPared = 0;
+        e.ladoPared = 0;
+        e.tiempoApoyo = 0;
       }
     }
     if (!tocado) break;
@@ -231,9 +247,19 @@ export function paso(estado, input, mapa, dt, opciones = {}) {
       e.vz += e.pared.nz * CONST.SALTO_PARED_EMPUJE;
       e.vy = CONST.SALTO_PARED_VY;
       e.saltos = 1;
-      e.tiempoPared = 0;
+      // El salto de pared deja margen para encadenar otra pared en el aire
+      // sin tener que tocar suelo.
+      e.tiempoPared = Math.max(
+        e.tiempoPared,
+        CONST.WALL_TIEMPO_MAX * CONST.WALL_RECARGA_SALTO
+      );
       e.pared = null;
       e.paredEdad = 999;
+      e.enPared = false;
+      e.apoyando = false;
+      e.apoyoPared = 0;
+      e.ladoPared = 0;
+      e.tiempoApoyo = 0;
     } else if (e.saltos > 0) {
       e.vy = CONST.DOBLE_SALTO_VY;
       e.saltos -= 1;
@@ -272,25 +298,40 @@ export function paso(estado, input, mapa, dt, opciones = {}) {
 
   // --- wall-run y gravedad ---
   e.enPared = false;
-  if (!e.enSuelo && paredCerca && e.tiempoPared > 0) {
+  e.apoyando = false;
+  e.apoyoPared = 0;
+  const paredCercaAhora = !!e.pared && e.paredEdad <= CONST.WALL_SALIDA_TOLERANCIA;
+  if (!e.enSuelo && paredCercaAhora && e.tiempoPared > 0) {
     const hacia = wx * e.pared.nx + wz * e.pared.nz < 0.5;
     if (hacia && Math.hypot(e.vx, e.vz) > 2.5) {
       e.enPared = true;
+      e.apoyando = true;
       e.tiempoPared -= dt;
 
       const nx = e.pared.nx;
       const nz = e.pared.nz;
+      if (!e.enParedAntes) e.tiempoApoyo = 0;
+      e.tiempoApoyo += dt;
+      const apoyo = Math.max(0, 1 - e.tiempoApoyo / CONST.WALL_APOYO_TIEMPO);
+      e.apoyoPared = apoyo;
+      // Lado de la pared respecto a la vista (derecha +1, izquierda -1).
+      const dotLado = -nx * Math.cos(e.yaw) + nz * Math.sin(e.yaw);
+      e.ladoPared = dotLado >= 0 ? 1 : -1;
+
       const tx = -nz;
       const tz = nx;
       const vt = e.vx * tx + e.vz * tz;
       const sentido = Math.abs(vt) > 0.5 ? Math.sign(vt) : Math.sign(wx * tx + wz * tz) || 1;
-      const objetivo = Math.max(Math.abs(vt), CONST.WALL_TANGENTE_MIN) * sentido;
+      const objetivo =
+        Math.max(Math.abs(vt), CONST.WALL_TANGENTE_MIN + CONST.WALL_APOYO_TANGENTE * apoyo) *
+        sentido;
       e.vx += tx * (objetivo - vt);
       e.vz += tz * (objetivo - vt);
 
-      // pegarse a la pared (la colisión anula la componente hacia dentro)
-      e.vx -= nx * CONST.WALL_PEGAMENTO * dt;
-      e.vz -= nz * CONST.WALL_PEGAMENTO * dt;
+      // Apoyarse en la pared con la mano pega más el cuerpo durante el apoyo.
+      const pegamento = CONST.WALL_PEGAMENTO + CONST.WALL_APOYO_PEGAMENTO * apoyo;
+      e.vx -= nx * pegamento * dt;
+      e.vz -= nz * pegamento * dt;
 
       // recortar la velocidad horizontal del wall-run
       const vh = Math.hypot(e.vx, e.vz);
@@ -299,12 +340,19 @@ export function paso(estado, input, mapa, dt, opciones = {}) {
         e.vz *= CONST.WALL_MAX_HORIZONTAL / vh;
       }
 
-      e.vy -= CONST.WALL_GRAVEDAD * dt;
+      const gravedadPared = CONST.WALL_GRAVEDAD * (1 - (1 - CONST.WALL_APOYO_GRAVEDAD) * apoyo);
+      e.vy -= gravedadPared * dt;
       if (e.vy < CONST.WALL_VY_MIN) e.vy = CONST.WALL_VY_MIN;
       if (!e.enParedAntes) e.vy = Math.max(e.vy, CONST.WALL_ENTRADA_VY);
     }
   }
-  if (!e.enPared) e.vy -= CONST.GRAVEDAD * dt * (e.habilidadTipo === 'pesada' && e.habilidadTiempo > 0 ? .4 : 1);
+  if (!e.enPared) {
+    e.apoyando = false;
+    e.apoyoPared = 0;
+    e.ladoPared = 0;
+    e.tiempoApoyo = 0;
+    e.vy -= CONST.GRAVEDAD * dt * (e.habilidadTipo === 'pesada' && e.habilidadTiempo > 0 ? .4 : 1);
+  }
   e.enParedAntes = e.enPared;
 
   // --- integrar con colisiones ---

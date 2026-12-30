@@ -215,6 +215,99 @@ prueba('la torre se sube encadenando saltos de pared', () => {
   afirmar(maxY > 12.2, `solo sube hasta y=${maxY.toFixed(2)}`);
 });
 
+prueba('wall-run: apoyo de mano con lado correcto y agarre inicial', () => {
+  const muro = crearMapa([
+    { min: [-10, -2, -10], max: [10, 0, 10] },
+    { min: [1, 0, -10], max: [2, 6, 10] },
+  ]);
+  let e = crearEstado(0, 2.2, 0, 0);
+  let entro = false;
+  let apoyoMax = 0;
+  for (let i = 0; i < 120; i++) {
+    e = paso(e, { ...CERO, x: 1, z: 1 }, muro, FIXED);
+    if (e.enPared) {
+      entro = true;
+      apoyoMax = Math.max(apoyoMax, e.apoyoPared);
+      if (e.apoyando && e.apoyoPared >= 0) break;
+    }
+  }
+  afirmar(entro && e.enPared, 'debería entrar en wall-run');
+  afirmar(e.apoyando && e.apoyoPared > 0.7, `debería apoyar la mano al entrar (${e.apoyoPared.toFixed(2)})`);
+  afirmar(e.ladoPared === 1, `pared a la derecha debería dar lado +1, da ${e.ladoPared}`);
+  afirmar(apoyoMax > 0.8, `el apoyo inicial debería ser fuerte (${apoyoMax.toFixed(2)})`);
+
+  // Al soltar la pared y aterrizar, el apoyo se limpia.
+  let salio = null;
+  for (let i = 0; i < 240; i++) {
+    e = paso(e, { ...CERO, x: -1, z: 0 }, muro, FIXED);
+    if (e.enSuelo) {
+      salio = e;
+      break;
+    }
+  }
+  afirmar(!!salio, 'debería aterrizar al soltar la pared');
+  afirmar(!salio.apoyando && salio.apoyoPared === 0 && salio.ladoPared === 0, 'al aterrizar se limpia el apoyo');
+
+  // La misma pared con el jugador mirando al revés queda a su izquierda.
+  let e2 = crearEstado(0, 2.2, 0, Math.PI);
+  let ladoIzq = 0;
+  for (let i = 0; i < 120; i++) {
+    e2 = paso(e2, { ...CERO, yaw: Math.PI, x: -1, z: 1 }, muro, FIXED);
+    if (e2.enPared) {
+      ladoIzq = e2.ladoPared;
+      break;
+    }
+  }
+  afirmar(ladoIzq === -1, `pared a la izquierda debería dar lado -1, da ${ladoIzq}`);
+});
+
+prueba('el apoyo frena la caída y el salto de pared permite encadenar paredes', () => {
+  const pasillo = crearMapa([
+    { min: [-10, -2, -10], max: [10, 0, 10] },
+    { min: [1.2, 0, -10], max: [2, 6, 10] },
+    { min: [-2, 0, -10], max: [-1.2, 6, 10] },
+  ]);
+  let e = crearEstado(0.8, 3.0, 0, 0);
+  e.enSuelo = false;
+  e.vx = 2;
+  e.vz = -7;
+  let yEntrada = null;
+  let vyEntrada = null;
+  for (let i = 0; i < 30 && !e.enPared; i++) {
+    e = paso(e, { ...CERO, x: 1, z: 1 }, pasillo, FIXED);
+    if (e.enPared) {
+      yEntrada = e.y;
+      vyEntrada = e.vy;
+    }
+  }
+  afirmar(e.enPared, 'debería engancharse a la pared derecha');
+  for (let i = 0; i < 24; i++) e = paso(e, { ...CERO, x: 1, z: 1 }, pasillo, FIXED);
+  afirmar(e.enPared, 'debería seguir pegado durante el apoyo');
+  afirmar(e.vy >= -0.4, `el apoyo frena la caída (vy=${e.vy.toFixed(2)})`);
+  afirmar(Number.isFinite(yEntrada) && Number.isFinite(vyEntrada), 'debería registrar la entrada');
+  afirmar(e.ladoPared === 1, 'la pared derecha queda a la derecha');
+
+  const antesSalto = e.tiempoPared;
+  e = paso(e, { ...CERO, x: 1, z: 1, saltar: true }, pasillo, FIXED);
+  afirmar(e.vy > 8 && e.vx < 0, `el salto de pared empuja arriba y al centro (vx=${e.vx.toFixed(2)}, vy=${e.vy.toFixed(2)})`);
+  afirmar(
+    e.tiempoPared >= 2.6 * 0.45 - 0.001 && e.tiempoPared >= antesSalto - 0.001,
+    `el salto recarga parte del tiempo de pared (${e.tiempoPared.toFixed(2)})`
+  );
+  const trasSalto = e.tiempoPared;
+
+  let enParedIzq = false;
+  for (let i = 0; i < 90 && !e.enSuelo; i++) {
+    e = paso(e, { ...CERO, x: -1, z: 1 }, pasillo, FIXED);
+    if (e.enPared && e.ladoPared === -1) {
+      enParedIzq = true;
+      break;
+    }
+  }
+  afirmar(enParedIzq, 'debería encadenar la pared izquierda sin tocar el suelo');
+  afirmar(e.tiempoPared > 0 && e.tiempoPared <= trasSalto + 0.001, 'el presupuesto de pared se conserva al encadenar');
+});
+
 if (fallos > 0) {
   console.log(`\n${fallos} prueba(s) fallida(s).`);
   process.exit(1);

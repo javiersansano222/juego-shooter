@@ -13,6 +13,7 @@ import {
 import { fondoCamuflaje, inyectarTokens } from './estilo.js';
 import { armasDeClase } from '../logic/arsenal.js';
 import { CALIDADES } from '../render/calidad.js';
+import { MAX_JUGADORES_RED, MODOS_RED, normalizarModoRed } from '../logic/modosRed.js';
 import { VERSION } from '../version.js';
 
 const RASGO_CLASE = {
@@ -326,6 +327,7 @@ export function crearMenu(acciones = {}) {
     .menu-lista-col { width: min(420px, 42vw); }
     .menu-lista-titulo { margin-bottom: 10px; color: var(--v-cian); font-size: 10px; letter-spacing: 0.2em; }
     .menu-lista { list-style: none; width: 100%; box-sizing: border-box; margin: 0; padding: 0;
+                  max-height: min(46vh, 392px); overflow-y: auto;
                   border: 1px solid rgba(125, 239, 255, 0.2);
                   background: linear-gradient(160deg, rgba(13, 17, 42, 0.9), rgba(6, 7, 20, 0.86));
                   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px)); }
@@ -337,6 +339,29 @@ export function crearMenu(acciones = {}) {
     .menu-lista .estado { font-size: 8px; letter-spacing: 0.1em; color: #7189b1; }
     .menu-lista .estado.arena { color: var(--v-verde); }
     .menu-lista .yo { padding: 2px 6px; font-size: 8px; letter-spacing: 0.12em; color: #05131b; background: var(--v-cian); font-weight: 700; }
+    .menu-lista .equipo { padding: 2px 6px; font-size: 8px; font-weight: 700; letter-spacing: 0.1em; }
+    .menu-lista .equipo.cian { color: #9ffcff; border: 1px solid rgba(125, 239, 255, 0.38); background: rgba(41, 230, 255, 0.12); }
+    .menu-lista .equipo.ambar { color: #ffc38a; border: 1px solid rgba(255, 154, 82, 0.42); background: rgba(255, 154, 82, 0.13); }
+    .lobby-modo { width: 100%; margin-top: 16px; box-sizing: border-box; padding: 11px 12px 10px;
+                  background: linear-gradient(160deg, rgba(13, 17, 42, 0.82), rgba(7, 8, 22, 0.78));
+                  border: 1px solid rgba(125, 239, 255, 0.18);
+                  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px)); }
+    .lobby-modo .perfil-etiqueta { margin-bottom: 7px; }
+    .lobby-modos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .lobby-modo-btn { padding: 9px 6px; cursor: pointer; font: inherit; font-size: 9px; font-weight: 700;
+                      letter-spacing: 0.08em; color: #cfe2ff; text-align: center;
+                      background: linear-gradient(160deg, rgba(18, 24, 56, 0.92), rgba(8, 9, 24, 0.92));
+                      border: 1px solid rgba(125, 239, 255, 0.2);
+                      clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+                      transition: border-color 0.15s, background 0.15s, color 0.15s, transform 0.15s; }
+    .lobby-modo-btn:hover:not(:disabled) { border-color: rgba(125, 239, 255, 0.6); transform: translateY(-1px); }
+    .lobby-modo-btn.activa { border-color: var(--v-ambar); color: #fff0c4;
+                             background: linear-gradient(160deg, rgba(58, 42, 22, 0.88), rgba(18, 12, 28, 0.92));
+                             box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.24), 0 0 16px rgba(255, 209, 102, 0.13); }
+    .lobby-modo-btn:disabled { cursor: default; opacity: 0.78; }
+    .lobby-modo-btn.activa:disabled { opacity: 0.95; }
+    .lobby-modo-nota { margin-top: 7px; color: #8199c1; font-size: 9px; line-height: 1.45; letter-spacing: 0.02em; }
+    .lobby-capacidad { color: var(--v-ambar) !important; letter-spacing: 0.1em !important; }
     .lobby-nota { margin-top: 10px; color: #5f759c; font-size: 10px; line-height: 1.55; }
 
     @media (max-width: 1020px) {
@@ -413,7 +438,7 @@ export function crearMenu(acciones = {}) {
           </div>
           <div class="menu-graficos-nota"></div>
         </div>
-        <div class="menu-version">IRON VEIL v${VERSION} · EDICIÓN 1.0</div>
+        <div class="menu-version">IRON VEIL v${VERSION} · EDICIÓN 1.1</div>
       </div>
 
       <div class="menu-perfil">
@@ -493,6 +518,14 @@ export function crearMenu(acciones = {}) {
         <div class="menu-kicker">SALA DE ESPERA</div>
         <div class="menu-codigo-grande"></div>
         <div class="menu-sub">COMPARTE ESTE CÓDIGO</div>
+        <div class="lobby-modo">
+          <div class="perfil-etiqueta"><span>MODO DE PARTIDA</span><span class="pista lobby-capacidad"></span></div>
+          <div class="lobby-modos" role="group" aria-label="Modo de partida">
+            <button type="button" class="lobby-modo-btn" data-modo="todos">TODOS CONTRA TODOS</button>
+            <button type="button" class="lobby-modo-btn" data-modo="equipos">DUELO POR EQUIPOS</button>
+          </div>
+          <div class="lobby-modo-nota"></div>
+        </div>
         <div class="menu-botones">
           <button type="button" class="menu-boton principal menu-a-arena">EMPEZAR PARTIDA</button>
         </div>
@@ -503,7 +536,7 @@ export function crearMenu(acciones = {}) {
       <div class="menu-lista-col">
         <div class="menu-lista-titulo">OPERATIVOS EN SALA</div>
         <ul class="menu-lista"></ul>
-        <div class="lobby-nota">La partida empieza cuando el anfitrión lo decide. Mínimo dos operativos.</div>
+        <div class="lobby-nota">Hasta 30 operativos. La partida empieza cuando el anfitrión lo decide. Mínimo dos.</div>
       </div>
     </section>`;
   document.body.appendChild(raiz);
@@ -520,6 +553,9 @@ export function crearMenu(acciones = {}) {
   const listaRanking = raiz.querySelector('.menu-ranking-lista');
   const botonArena = raiz.querySelector('.menu-a-arena');
   const esperaAnfitrion = raiz.querySelector('.menu-espera');
+  const botonesModo = [...raiz.querySelectorAll('.lobby-modo-btn')];
+  const capacidadSala = raiz.querySelector('.lobby-capacidad');
+  const notaModo = raiz.querySelector('.lobby-modo-nota');
   const errorMulti = raiz.querySelector('[data-pantalla="multijugador"] .menu-error');
   const errorSala = raiz.querySelector('[data-pantalla="vestibulo"] .menu-error');
   const perfilNivel = raiz.querySelector('.perfil-nivel');
@@ -635,6 +671,11 @@ export function crearMenu(acciones = {}) {
   raiz.querySelector('.menu-a-arena').addEventListener('click', () => {
     if (acciones.alEntrarArena) acciones.alEntrarArena();
   });
+  raiz.querySelector('.lobby-modos').addEventListener('click', (e) => {
+    const boton = e.target.closest('.lobby-modo-btn');
+    if (!boton || boton.disabled) return;
+    if (acciones.alCambiarModo) acciones.alCambiarModo(boton.dataset.modo);
+  });
   raiz.querySelector('.menu-salir').addEventListener('click', () => {
     if (acciones.alSalirSala) acciones.alSalirSala();
   });
@@ -725,10 +766,20 @@ export function crearMenu(acciones = {}) {
         listaRanking.appendChild(li);
       });
     },
-    mostrarVestibulo({ codigo, yo, jugadores, anfitrion, esAnfitrion = false }) {
+    mostrarVestibulo({
+      codigo,
+      yo,
+      jugadores,
+      anfitrion,
+      esAnfitrion = false,
+      modo = 'todos',
+      maxJugadores = MAX_JUGADORES_RED,
+    }) {
       codigoActual = codigo;
       mostrar('vestibulo');
       codigoGrande.textContent = codigo;
+      const modoLimpio = normalizarModoRed(modo);
+      const maximo = Math.max(1, Math.floor(Number(maxJugadores) || MAX_JUGADORES_RED));
       listaJugadores.innerHTML = '';
       const todos = [yo, ...jugadores];
       for (const jugador of todos) {
@@ -738,6 +789,12 @@ export function crearMenu(acciones = {}) {
         quien.textContent = jugador.nombre;
         li.appendChild(quien);
 
+        if (modoLimpio === 'equipos' && (jugador.equipo === 0 || jugador.equipo === 1)) {
+          const equipo = document.createElement('span');
+          equipo.className = `equipo ${jugador.equipo === 0 ? 'cian' : 'ambar'}`;
+          equipo.textContent = jugador.equipo === 0 ? 'CIAN' : 'ÁMBAR';
+          li.appendChild(equipo);
+        }
         if (jugador.id === yo.id) {
           const marca = document.createElement('span');
           marca.className = 'yo';
@@ -757,11 +814,28 @@ export function crearMenu(acciones = {}) {
         listaJugadores.appendChild(li);
       }
 
+      for (const boton of botonesModo) {
+        const activo = boton.dataset.modo === modoLimpio;
+        boton.classList.toggle('activa', activo);
+        boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        boton.disabled = !esAnfitrion;
+      }
+      if (capacidadSala) capacidadSala.textContent = `${todos.length} / ${maximo} OPERATIVOS`;
+      if (notaModo) notaModo.textContent = (MODOS_RED[modoLimpio] ?? MODOS_RED.todos).descripcion;
+
       const total = 1 + jugadores.length;
+      const lleno = total > maximo;
       botonArena.style.display = esAnfitrion ? '' : 'none';
       esperaAnfitrion.style.display = esAnfitrion ? 'none' : '';
-      botonArena.disabled = total < 2;
-      botonArena.textContent = total < 2 ? 'FALTA OTRO JUGADOR' : 'EMPEZAR PARTIDA';
+      botonArena.disabled = total < 2 || lleno;
+      botonArena.textContent =
+        total < 2
+          ? 'FALTA OTRO JUGADOR'
+          : lleno
+            ? 'SALA LLENA'
+            : modoLimpio === 'equipos'
+              ? 'EMPEZAR DUELO'
+              : 'EMPEZAR PARTIDA';
     },
     actualizarCodigo(codigo) {
       codigoActual = codigo;

@@ -1,12 +1,12 @@
-# IRON VEIL 1.0.0 — guía de publicación y defensa
+# IRON VEIL 1.1.0 — guía de publicación y defensa
 
 Documento de apoyo para presentar, evaluar y defender el proyecto. Resume qué se entrega, cómo se
-demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué límites mantiene la versión 1.0.0.
+demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué límites mantiene la versión 1.1.0.
 
 - **Juego:** IRON VEIL (antes *Vatio*)
-- **Versión:** 1.0.0 · 29 de diciembre de 2026
-- **Release:** https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0
-- **Paquete publicado:** `iron-veil-1.0.0-web.zip` (build `dist/` + lanzador `Vatio` + `LEEME.txt` + créditos)
+- **Versión:** 1.1.0 · 30 de diciembre de 2026
+- **Release:** https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0
+- **Paquete publicado:** `iron-veil-1.1.0-web.zip` (build `dist/` + lanzador `Vatio` + `LEEME.txt` + créditos)
 - **Código:** https://github.com/javiersansano222/juego-shooter
 - **Manual de juego:** [MANUAL.md](MANUAL.md) · **Historial:** [../CHANGELOG.md](../CHANGELOG.md)
 
@@ -14,12 +14,14 @@ demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué lí
 
 ## 1. Resumen en 30 segundos
 
-IRON VEIL es un FPS 3D de arena con **wall-run, doble salto y slide** hecho con Three.js/WebGL2 y Vite,
-con lógica de juego en JavaScript puro. Incluye una **campaña de cinco misiones** con historia, prólogo y
-epílogo; **multijugador local** entre pestañas con sala por código, host autoritativo y ranking; **tres
+IRON VEIL es un FPS 3D de arena con **wall-run con apoyo de mano, doble salto y slide** hecho con
+Three.js/WebGL2 y Vite, con lógica de juego en JavaScript puro. Incluye una **campaña de cinco misiones**
+con historia, prólogo y epílogo; **multijugador local** entre pestañas con sala por código, host
+autoritativo y ranking, **Distrito 09 ampliado a 280×280 m para 30 operativos**, y dos modos: **todos contra
+todos** (a 10 bajas) y **duelo por equipos** CIAN vs ÁMBAR (a 20 bajas de equipo, sin fuego amigo); **tres
 clases**, **diez camuflajes** y **seis armas**; y un acabado visual que evolucionó en cinco fases realistas
 (HDRI y texturas PBR 1K/2K, fachadas y props reales, vegetación con tarjetas alfa, armas GLB y operativos
-riggeados). Todo se valida con pruebas puras, simulación de balance, 101 comprobaciones de humo en
+riggeados). Todo se valida con pruebas puras, simulación de balance, 110 comprobaciones de humo en
 navegador y rendimiento medido muy por encima de 60 fps a 1080p.
 
 ## 2. Cómo preparar la demo
@@ -34,12 +36,12 @@ navegador y rendimiento medido muy por encima de 60 fps a 1080p.
 
 ```bash
 npm ci
-npm run pruebas      # 8 suites puras, 86 comprobaciones
+npm run pruebas      # 8 suites puras, 93 comprobaciones
 npm run build        # build de producción en dist/
 npm run preview      # sirve dist/ en http://localhost:4173
 ```
 
-- Alternativa empaquetada: descomprimir `iron-veil-1.0.0-web.zip` y ejecutar `python Vatio`.
+- Alternativa empaquetada: descomprimir `iron-veil-1.1.0-web.zip` y ejecutar `python Vatio`.
 - Abrir Chrome/Edge en la URL indicada, ventana maximizada y zoom 100 %.
 - Opcional: en la consola del navegador, borrar claves (`localStorage.clear()`) para enseñar la portada y
   el perfil desde nivel 1; si se quiere enseñar una clase o camuflaje bloqueado, se puede jugar la misión 1
@@ -51,22 +53,24 @@ npm run preview      # sirve dist/ en http://localhost:4173
 
 | Minuto | Qué hacer | Qué señalar |
 |---|---|---|
-| 0:00–0:45 | Abrir la URL. Dejar pasar la **portada** y pulsar **Jugar** (o esperar su cierre; lo hace 5,2 s después del primer fotograma). | Portada animada, versión 1.0.0 en el pie y en el menú, vitrina 3D con el operativo GLB, perfil con nivel/XP. |
+| 0:00–0:45 | Abrir la URL. Dejar pasar la **portada** y pulsar **Jugar** (o esperar su cierre; lo hace 5,2 s después del primer fotograma). | Portada animada, versión 1.1.0 en el pie y en el menú, vitrina 3D con el operativo GLB, perfil con nivel/XP. |
 | 0:45–1:30 | En el menú, cambiar a **Pesada** y a **Bosque**; volver a **Asalto/Chispa**. | El operativo cambia en vivo: tinte sRGB del camuflaje, equipo de clase rígido sobre huesos, arma y anillo. El perfil persiste en `localStorage` (`vatio:perfil:v1`). |
 | 1:30–2:30 | Abrir **AJUSTES**: mover volumen, sensibilidad y FOV; activar *Invertir eje Y*; cambiar a **Baja** y luego **Media**; pulsar **Restablecer**. Volver y abrir **AYUDA**. | Ajustes en caliente y persistidos (`vatio:ajustes:v1`), calidad sincronizada con `vatio:graficos:v1`, manual de campo con controles, movimiento, modos y clases. |
 | 2:30–3:15 | **CAMPAÑA**: leer el **briefing del prólogo** y entrar en la ciudad; ver el **briefing de misión 1** (expediente). Pulsar **Empezar**, ver la entrada y el despliegue. | Estados claros: briefing → entrada cinematográfica → ceremonia de despliegue → cuenta atrás/control. Ficha con objetivo, lugar, modalidad, dotación y consejo. |
-| 3:15–4:30 | Moverse con `WASD`, hacer doble salto, wall-run contra una pared y slide con `Q`; recorrer la zona de recarga. Disparar/apuntar si se quiere enseñar el arma. | Movimiento como lógica pura, cámara con FOV/bob/desenfoque, HUD, arma GLB en primera persona, PBR 1K/2K. |
+| 3:15–4:30 | Moverse con `WASD`, hacer doble salto, wall-run contra una pared (apoyo de mano y salto encadenado) y slide con `Q`; recorrer la zona de recarga. Disparar/apuntar si se quiere enseñar el arma. | Movimiento como lógica pura con `apoyando/apoyoPared/ladoPared`, mano enguantada que agarra la pared y aparta el arma, cámara con FOV/bob/desenfoque, HUD, arma GLB en primera persona, PBR 1K/2K. |
 | 4:30–5:15 | En mitad de una misión, pulsar `ESC`: se abre **PAUSA**. Señalar que el tiempo y los bots quedan congelados; abrir **Ajustes** y volver con `ESC`; reanudar con **REANUDAR**. | Estado de pausa completo, bloqueo de controles, regreso a la partida con HUD y control. |
 | 5:15–6:15 | Completar la misión 1 (o pulsar `juego.irAMision(3)` en consola para ir al torneo) y enseñar el **resultado** con barra de XP y desbloqueo de **Ceniza**. | Progresión, niveles, recompensas y pantalla final. |
 | 6:15–7:15 | En la misión 2, cambiar a la secundaria con `X`, disparar, recargar con `R` y eliminar al bot; o ir al torneo y anotar bajas. | Seis armas con recarga animada, cargador real, HUD de arma, combate con bots y retroalimentación visual. |
-| 7:15–8:45 | **MULTIJUGADOR**: crear sala en la pestaña A, copiar el código, abrir la pestaña B en la misma URL, unirse con el código, iniciar desde el anfitrión, intercambiar disparos y terminar la partida. | Salas por código, vestíbulo, host autoritativo, validación de disparos, ranking local, clasificación y revancha. Si sobra tiempo, cerrar la pestaña del anfitrión para ver la herencia. |
-| 8:45–9:30 | Cierre: pulsar `F3` durante una partida para enseñar fps, llamadas y triángulos; mencionar `npm run pruebas`, `npm run humo` y `npm run build`. | Evidencia reproducible: 8 suites puras (86 checks), 101 comprobaciones de humo y rendimiento medido. |
+| 7:15–8:45 | **MULTIJUGADOR**: crear sala en la pestaña A (aforo `x / 30`), copiar el código, abrir la pestaña B en la misma URL, unirse con el código, cambiar a **DUELO POR EQUIPOS** (CIAN vs ÁMBAR, primero a 20, sin fuego amigo), iniciar desde el anfitrión, intercambiar disparos y terminar la partida. Si sobra tiempo, volver a **TODOS CONTRA TODOS** (a 10) o cerrar la pestaña del anfitrión para ver la herencia. | Distrito 09 ampliado (280×280 m, anillo exterior), salas por código, vestíbulo con selector de modo, equipos alternos, marcador/tabla por bandos, host autoritativo, validación de disparos, ranking local, clasificación y revancha. |
+| 8:45–9:30 | Cierre: pulsar `F3` durante una partida para enseñar fps, llamadas y triángulos en el mapa ampliado; mencionar `npm run pruebas`, `npm run humo` y `npm run build`. | Evidencia reproducible: 8 suites puras (93 checks), 110 comprobaciones de humo y rendimiento medido (75 fps con vsync; 90–137 fps sin límite a 1080p). |
 
 **Atajos útiles para la demo (consola, API `window.juego`)**
 
 - `juego.irAMision(3)` / `juego.irAMision(4)`: salta directo al torneo o a la final.
 - `juego.saltarCuentaAtras()` y `juego.saltarEntrada()`: aceleran la demo.
 - `juego.anotarPuntos(10)` / `juego.anotarRival(10)`: fuerzan un final de torneo.
+- `juego.anotarPuntosRed(n)`: en el host suma bajas (en equipos suma al marcador del bando propio).
+- `juego.modoSala`, `juego.modoRed`, `juego.equipoRed` y `juego.puntosEquipoRed`: estado del modo y equipos.
 - `juego.cambiarCalidad('baja'|'media'|'alta')`, `juego.aplicarAjuste('fov', 90)`.
 - `juego.pausar()`, `juego.reanudar()`, `juego.abrirAjustes()`, `juego.abrirAyuda()`.
 
@@ -76,7 +80,7 @@ npm run preview      # sirve dist/ en http://localhost:4173
 src/
   logic/      Lógica pura SIN three, SIN DOM y SIN red (testeable en node)
               movimiento, habilidadesMovimiento, proyectiles, bots, mision,
-              arsenal, progresion, partidaRed, salas, ranking, ajustes
+              arsenal, progresion, partidaRed, modosRed, salas, ranking, ajustes
   mundo/      Datos de mapa y campaña (arena1, ciudad, campana)
   historia/   guion.js: misiones, textos, voces, controles y consejos
   audio/      Web Audio procedural + tema y voces propios
@@ -91,7 +95,7 @@ src/
 tools/
   prueba-*.mjs    8 suites puras (movimiento, combate, salas, progresión,
                   arsenal, red, ajustes, release)
-  humo-navegador.mjs  101 comprobaciones en navegador real con Puppeteer
+  humo-navegador.mjs  110 comprobaciones en navegador real con Puppeteer
   simular.mjs     450 partidas por misión para balance
   captura.mjs     captura headless para revisión visual
   exportar-armas.mjs  exportador de los seis GLB de armas
@@ -124,6 +128,9 @@ campaña y el Distrito 09; `crearArma` y `crearPersonaje` cargan GLB con respald
 | Three.js 0.187 + Vite 8 + DOM/CSS para la UI | Motor completo o framework de UI | Control total del render PBR y del HUD nítido sin peso extra; build ligero |
 | Lógica de juego en JS puro | Todo dentro de la escena 3D | Pruebas deterministas sin navegador, simulador de balance y red reutilizable |
 | Multijugador local por `BroadcastChannel` | Servidor dedicado o WebRTC | Entregable completo y verificable en dos pestañas; protocolo y host autoritativo listos para Supabase Realtime |
+| Distrito 09 ampliado a 280×280 m para 30 operativos | Mapa nuevo desde cero o mapa pequeño de 140 m | Conserva el casco antiguo como centro de combate, añade anillo exterior y 30 apariciones libres; el render instancia balizas, carriles, líneas y farolas para no disparar las llamadas |
+| Duelo por equipos CIAN vs ÁMBAR a 20 bajas | Solo todos contra todos o modo con servidor | Reglas puras en `modosRed.js`, equipos alternos por índice, sin fuego amigo y respawn por bando; se prueba en Node y en dos pestañas |
+| Apoyo de mano en pared y encadenado | Wall-run con física plana | Ventana inicial de agarre (`WALL_APOYO_TIEMPO`), gravedad reducida, más pegamento y recarga del 45 % tras el salto; se refleja con mano enguantada y arma apartada |
 | Supabase preparado sin conectar por defecto | Depender de credenciales externas | El juego funciona sin configuración; el adaptador y el SQL con RLS están probados |
 | Bots con steering y puntería errática | IA táctica con cobertura o navmesh | Encaja con arena/ciudad, da combate legible y es determinista |
 | Operativos con implantes → GLB riggeado | GLB humanos/robot low-poly o GLB de Poly Haven masivos | **Grab3D Sci-Fi Soldier** (CC0) se simplificó a ~43 k triángulos y 1K WebP; se conserva el procedural como respaldo |
@@ -135,14 +142,18 @@ campaña y el Distrito 09; `crearArma` y `crearPersonaje` cargan GLB con respald
 
 **Pruebas automáticas**
 
-- `npm run pruebas`: **8 suites, 86 comprobaciones** en Node: movimiento y ruta de misión 1, combate y
-  bots, salas, progresión/clases/camuflajes, arsenal y recarga, partida en red, ajustes y publicación
-  (versión, scripts, documentación, recursos, lanzador y limpieza).
-- `npm run humo`: **101 comprobaciones** en navegador real con Puppeteer: portada, versión, menú, ajustes
+- `npm run pruebas`: **8 suites, 93 comprobaciones** en Node: movimiento (incluido apoyo de mano y
+  encadenado), combate y bots, salas, progresión/clases/camuflajes, arsenal y recarga, partida en red
+  (incluidos 30 jugadores, 15/15 equipos, tope 31, fuego amigo desactivado, victoria/respawn de equipo,
+  snapshots y sincronización de modo en la sala local), ajustes y publicación (versión, scripts,
+  documentación, recursos, lanzador y limpieza).
+- `npm run humo`: **110 comprobaciones** en navegador real con Puppeteer: portada, versión, menú, ajustes
   aplicados/persistidos/restablecidos, ayuda, briefing de expediente, entrada cinematográfica, ceremonia
   de despliegue, movimiento, slide, gestos, mira, pausa con tiempo congelado y ajustes/ayuda anidados,
-  reanudación, campaña completa de las cinco misiones, derrota, epílogo, multijugador entre dos pestañas,
-  ranking, herencia de anfitrión y ausencia de errores de consola.
+  reanudación, campaña completa de las cinco misiones, derrota, epílogo, multijugador entre dos pestañas
+  (incluye selector de modo, aforo `x / 30`, cambio sincronizado a duelo por equipos, entrada, HUD con
+  marcador/tabla CIAN-ÁMBAR, puntos de equipo, victoria/derrota por bandos y vuelta al vestíbulo), ranking,
+  herencia de anfitrión y ausencia de errores de consola.
 - `npm run build`: build de producción con Vite 8; comprobada en `vite preview` (servidor estático) con
   `window.__listo`, recursos GLB/HDRI/texturas y navegación de menú sin errores ni peticiones fallidas.
 - `npm run simular`: 450 partidas por misión para balance; sin cambios de reglas desde las pruebas.
@@ -151,10 +162,13 @@ campaña y el Distrito 09; `crearArma` y `crearPersonaje` cargan GLB con respald
 
 | Configuración | Resultado |
 |---|---|
-| Con vsync en los tres presets | 75 fps estables (límite del monitor de pruebas) |
-| Sin límite, con armas GLB y operativos GLB, 3 bots | ~297 fps en media/alta y ~340 fps en baja (fase 5) |
-| Sin límite, Distrito 09 (fases 3–4) | ~116–200 fps según preset y vegetación |
-| Presupuesto de malla | ~1.020–1.430 llamadas y ~375–511 k triángulos según escena/preset |
+| **Distrito 09 ampliado 1.1.0, con vsync (1920×1080)** | **75 fps estables (13,3 ms)** en las seis vistas medidas del mapa de 280 m |
+| **Distrito 09 ampliado 1.1.0, sin límite, calidad media** | **90–137 fps** según la vista (inicio 96, centro 90, avenida sur 102, anillo sur 126, anillo este 137, esquina 114) |
+| **Distrito 09 ampliado 1.1.0, sin límite, otras calidades (esquina)** | 101 fps en alta y 128 fps en baja |
+| **Presupuesto de malla 1.1.0** | ~960–1.800 llamadas y ~0,75–1,10 M triángulos según la vista (instanciado de 30 balizas, carriles, cuñas, líneas y farolas) |
+| Con vsync en los tres presets (1.0.0) | 75 fps estables (límite del monitor de pruebas) |
+| Sin límite, con armas GLB y operativos GLB, 3 bots (1.0.0) | ~297 fps en media/alta y ~340 fps en baja (fase 5) |
+| Sin límite, Distrito 09 1.0.0 (fases 3–4) | ~116–200 fps según preset y vegetación; ~1.020–1.430 llamadas y ~375–511 k triángulos |
 
 **Compatibilidad y degradación**
 
@@ -169,8 +183,14 @@ campaña y el Distrito 09; `crearArma` y `crearPersonaje` cargan GLB con respald
 - El **host** simula la partida y las balas; valida que el disparo venga de un jugador vivo, con cadencia,
   origen y propiedad de arma (`armaId` contra la dotación de su clase). Un cliente no puede disparar desde
   el otro extremo, saltarse el enfriamiento ni usar un arma de otra clase.
+- La sala admite como máximo **30 operativos** (`MAX_JUGADORES_RED`): `agregarJugadorRed` rechaza al 31 y la
+  UI deshabilita el inicio si se supera el aforo. En duelo por equipos el host reparte bandos alternos por
+  índice ordenado de sala, asigna 15 apariciones por bando, desactiva el fuego amigo (`puedeDaniar`) y
+  valida la victoria por `puntosEquipo`; el respawn avanza dos apariciones módulo 30 conservando el equipo.
 - Los clientes envían input a 15 Hz e interpolan posiciones 100 ms en el pasado; el host publica snapshots
-  a 5 Hz. Al salir el anfitrión, el siguiente más antiguo hereda el último snapshot.
+  a 5 Hz con `modo`, `equipo`, `puntosEquipo` y `aparicion`. Al salir el anfitrión, el siguiente más viejo
+  hereda el último snapshot (incluidos modo y bandos). El modo de la sala solo lo cambia el anfitrión
+  (`cambiarModo`) y se propaga por latido y evento `modo`.
 - El ranking local solo lo escribe el host al final; el adaptador Supabase inserta por sesión y el SQL con
   RLS impide escribir el `user_id` de otro.
 - `vatio:perfil:v1`, `vatio:ranking:v1`, `vatio:ajustes:v1` y `vatio:graficos:v1` son las únicas claves
@@ -185,36 +205,49 @@ campaña y el Distrito 09; `crearArma` y `crearPersonaje` cargan GLB con respald
    ocho suites de `npm run pruebas` se ejecutan en Node y el simulador de balance reutiliza esas reglas.
 3. **¿Cómo se garantiza el multijugador sin servidor?** El protocolo está encapsulado en
    `src/red/salaLocal.js` sobre `BroadcastChannel`; el host autoritativo vive en `src/logic/partidaRed.js`
-   y el adaptador Supabase está preparado sin credenciales. Cambiar el transporte no cambia las reglas.
-4. **¿Por qué no hay multijugador por Internet en 1.0?** El alcance de 1.0 prioriza un multijugador local
-   completo y verificable más ranking persistente y Supabase listo; publicar un backend habría exigido
-   cuentas, costes y mantenimiento fuera del filtro de alcance.
+   (apoyado en `src/logic/modosRed.js` para modos, equipos y aforo) y el adaptador Supabase está preparado
+   sin credenciales. Cambiar el transporte no cambia las reglas.
+4. **¿Por qué no hay multijugador por Internet en 1.1?** El alcance prioriza un multijugador local
+   completo y verificable (hasta 30 operativos, dos modos) más ranking persistente y Supabase listo;
+   publicar un backend habría exigido cuentas, costes y mantenimiento fuera del filtro de alcance.
 5. **¿Cómo se evita que el juego sea injugable en equipos modestos?** Tres presets (baja/media/alta),
    texturas 1K por defecto, 2K solo en alta, resolución 0,75× en baja, sin SMAA/bloom en baja, vegetación
-   reducida, instanciación de follaje y props, y presupuesto de ~43 k triángulos por operativo.
-6. **¿Por qué los árboles no son GLB?** Los modelos CC0 de Poly Haven medían 44–204 MB y 1,7–4,6 M de
+   reducida, instanciación de follaje, props, balizas, carriles de pared, líneas, cuñas y farolas, sombras
+   recortadas en piezas pequeñas, y presupuesto de ~43 k triángulos por operativo. En el mapa ampliado de
+   1.1.0 se mantienen 75 fps con vsync y 90–137 fps sin límite a 1080p.
+6. **¿Cómo se sostiene un mapa del doble de tamaño con 30 jugadores?** La lógica del mapa (`mundo/ciudad.js`)
+   es pura y solo aporta cajas y apariciones; el render (`render/ciudad.js`) escala suelo, aceras, guías y
+   skyline e instancia los elementos repetidos: 30 balizas de aparición (anillos animados por instancia,
+   discos y haces por equipo), rayas de wall-run, cuñas, líneas y pasos de cebra, farolas (postes, brazos,
+   bulbos y charcos), bolardos y barras de luz. Los coches y contenedores nuevos no proyectan sombra de sus
+   piezas pequeñas. El apoyo de mano en pared se calcula en la lógica pura (ventana de agarre, gravedad
+   reducida, lado respecto a la vista y recarga tras el salto) y el render solo lo representa con
+   `crearManoApoyo()` y la pose inclinada del arma.
+7. **¿Por qué los árboles no son GLB?** Los modelos CC0 de Poly Haven medían 44–204 MB y 1,7–4,6 M de
    triángulos; se optó por tarjetas alfa con atlas procedural y sombras recortadas, mucho más ligeras.
-7. **¿Cómo se añadió realismo sin romper la lógica?** En cinco fases aisladas de render: HDRI/texturas y
+8. **¿Cómo se añadió realismo sin romper la lógica?** En cinco fases aisladas de render: HDRI/texturas y
    presets, fachadas y props PBR, vegetación, armas GLB/PBR y operativos GLB. Ninguna fase tocó las
    reglas; todas mantienen respaldo procedural/degradación.
-8. **¿Cómo se animan los operativos si el GLB solo trae `walk` y `run`?** El `AnimationMixer` cubre
+9. **¿Cómo se animan los operativos si el GLB solo trae `walk` y `run`?** El `AnimationMixer` cubre
    caminar/correr; reposo con fusil, apuntado, gestos, baile y muerte se resuelven con poses procedurales
    sobre huesos en ejes del modelo. El fusil va anclado al torso con `attach`.
-9. **¿Cómo se evita el efecto de "personajes clonados"?** El camuflaje tiñe el blindaje en espacio sRGB
-   (los oscuros no se lavan), cada clase añade equipo rígido sobre huesos y el operativo se reconstruye en
-   caliente al cambiar clase/camuflaje.
-10. **¿Qué pasa si un recurso externo falla?** Cada recurso tiene degradación: GLB → procedural, 2K → 1K,
+10. **¿Cómo se evita el efecto de "personajes clonados"?** El camuflaje tiñe el blindaje en espacio sRGB
+    (los oscuros no se lavan), cada clase añade equipo rígido sobre huesos y el operativo se reconstruye en
+    caliente al cambiar clase/camuflaje.
+11. **¿Qué pasa si un recurso externo falla?** Cada recurso tiene degradación: GLB → procedural, 2K → 1K,
     HDRI → entorno procedural, postproceso → render directo, Web Audio → silencio, almacenamiento → defaults.
-11. **¿Cómo se prueba la UI?** `tools/humo-navegador.mjs` usa Chrome real vía Puppeteer, interactúa con
+12. **¿Cómo se prueba la UI?** `tools/humo-navegador.mjs` usa Chrome real vía Puppeteer, interactúa con
     selectores reales, comprueba estados de `window.juego`, capturas y errores de consola. Las pruebas
     puras cubren reglas y publicación.
-12. **¿Qué queda fuera y por qué?** Gancho, más mapas, IA táctica, ramas de diálogo, voces grabadas,
+13. **¿Qué queda fuera y por qué?** Gancho, más mapas, IA táctica, ramas de diálogo, voces grabadas,
     controles táctiles y gamepad. El filtro de alcance estaba en `diseno.md` desde el día 1 y se respetó.
 
 ## 10. Limitaciones conocidas y trabajo futuro
 
-- Multijugador local entre pestañas del mismo navegador; para Internet falta conectar Supabase Realtime o
-  un servidor WebSocket (el adaptador de ranking ya está).
+- Multijugador local entre pestañas del mismo navegador (hasta 30 operativos en el mapa ampliado); para
+  Internet falta conectar Supabase Realtime o un servidor WebSocket (el adaptador de ranking ya está).
+- El duelo por equipos usa dos bandos alternos por índice ordenado de sala; no hay selección manual de
+  equipo ni emparejamiento automático.
 - Operativos con texturas 1K embebidas; 2K/4K para personajes requeriría más VRAM y otra vuelta de
   rendimiento.
 - Sin gamepad ni controles táctiles; la accesibilidad cubre `prefers-reduced-motion` en la portada y el
@@ -243,6 +276,7 @@ assets 3D en lugar de descubrirlo al integrarlos.
 
 ## 12. Enlaces
 
+- Release 1.1.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0
 - Release 1.0.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0
 - Código: https://github.com/javiersansano222/juego-shooter
 - Manual: [MANUAL.md](MANUAL.md)

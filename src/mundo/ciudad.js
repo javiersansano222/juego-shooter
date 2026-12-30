@@ -10,13 +10,16 @@
 
 const caja = (nombre, tipo, min, max, extra = {}) => ({ nombre, tipo, min, max, ...extra });
 
+export const LIMITES_CIUDAD = Object.freeze({ minX: -140, maxX: 140, minZ: -140, maxZ: 140, ancho: 280, fondo: 280 });
+export const MAX_JUGADORES_CIUDAD = 30;
+
 export const CIUDAD = [
   // --- Suelo y límites del distrito -------------------------------------
-  caja('asfalto', 'suelo', [-70, -2, -70], [70, 0, 70]),
-  caja('limite-norte', 'muro', [-68, 0, -70], [68, 12, -64]),
-  caja('limite-sur', 'muro', [-68, 0, 64], [68, 12, 70]),
-  caja('limite-oeste', 'muro', [-70, 0, -64], [-64, 12, 64]),
-  caja('limite-este', 'muro', [64, 0, -64], [70, 12, 64]),
+  caja('asfalto', 'suelo', [-140, -2, -140], [140, 0, 140]),
+  caja('limite-norte', 'muro', [-138, 0, -140], [138, 14, -134]),
+  caja('limite-sur', 'muro', [-138, 0, 134], [138, 14, 140]),
+  caja('limite-oeste', 'muro', [-140, 0, -134], [-134, 14, 134]),
+  caja('limite-este', 'muro', [134, 0, -134], [140, 14, 134]),
 
   // --- Manzana noroeste --------------------------------------------------
   caja('torre-nw', 'edificio', [-58, 0, -58], [-38, 16, -38], { variante: 0 }),
@@ -41,6 +44,72 @@ export const CIUDAD = [
   caja('bloque-se', 'edificio', [40, 0, 16], [58, 20, 36], { variante: 0 }),
   caja('tienda-se', 'edificio', [16, 0, 38], [36, 7, 58], { variante: 2 }),
   caja('torre-se2', 'edificio', [40, 0, 40], [58, 11, 58], { variante: 1 }),
+
+  // --- Anillo exterior: Distrito 09 ampliado para 30 operativos ----------
+  // Cuatro filas de manzanas alrededor del Distrito 09 original, separadas
+  // por la avenida central (x ∈ [-18, 18] / z ∈ [-18, 18]) y por un anillo
+  // de circunvalación de ~22 m que rodea el casco antiguo.
+  // Fila norte (z -132..-90).
+  caja('torre-nw-exterior', 'edificio', [-132, 0, -132], [-108, 20, -90], { variante: 2 }),
+  caja('bloque-nw-exterior', 'edificio', [-104, 0, -132], [-62, 12, -94], { variante: 1 }),
+  caja('oficina-nw-exterior', 'edificio', [-58, 0, -132], [-20, 16, -96], { variante: 0 }),
+  caja('oficina-ne-exterior', 'edificio', [20, 0, -132], [58, 16, -96], { variante: 1 }),
+  caja('bloque-ne-exterior', 'edificio', [62, 0, -132], [104, 13, -94], { variante: 2 }),
+  caja('torre-ne-exterior', 'edificio', [108, 0, -132], [132, 24, -90], { variante: 0 }),
+  // Fila sur (z 90..132).
+  caja('almacen-sw-exterior', 'edificio', [-132, 0, 90], [-106, 10, 132], { variante: 0 }),
+  caja('torre-sw-exterior', 'edificio', [-102, 0, 94], [-62, 20, 132], { variante: 2 }),
+  caja('bloque-sw-exterior', 'edificio', [-58, 0, 96], [-20, 14, 132], { variante: 1 }),
+  caja('deposito-se-exterior', 'edificio', [20, 0, 96], [58, 8, 132], { variante: 2 }),
+  caja('bloque-se-exterior', 'edificio', [62, 0, 94], [102, 15, 132], { variante: 0 }),
+  caja('torre-se-exterior', 'edificio', [106, 0, 90], [132, 19, 132], { variante: 1 }),
+  // Laterales oeste y este, a ambos lados de la avenida horizontal.
+  caja('torre-oeste-n', 'edificio', [-132, 0, -58], [-92, 18, -24], { variante: 1 }),
+  caja('bloque-oeste-s', 'edificio', [-128, 0, 24], [-92, 13, 58], { variante: 0 }),
+  caja('bloque-este-n', 'edificio', [92, 0, -58], [128, 13, -24], { variante: 2 }),
+  caja('torre-este-s', 'edificio', [92, 0, 24], [132, 20, 58], { variante: 0 }),
+
+  // Pasarelas elevadas que cruzan la avenida central en el anillo exterior.
+  caja('puente-sur-exterior', 'puente', [-20, 5.4, 95], [20, 5.9, 99]),
+  caja('pilar-puente-sur-o', 'pilar', [-10.4, 0, 96.2], [-9.6, 5.4, 98.2]),
+  caja('pilar-puente-sur-e', 'pilar', [9.6, 0, 96.2], [10.4, 5.4, 98.2]),
+  caja('puente-norte-exterior', 'puente', [-20, 5.4, -99], [20, 5.9, -95]),
+  caja('pilar-puente-norte-o', 'pilar', [-10.4, 0, -98.2], [-9.6, 5.4, -96.2]),
+  caja('pilar-puente-norte-e', 'pilar', [9.6, 0, -98.2], [10.4, 5.4, -96.2]),
+
+  // Escalerillas de incendios exteriores para subir a dos azoteas del anillo.
+  caja('escalera-oeste-s-1', 'plataforma', [-92, 3.0, 28], [-90.6, 3.4, 34]),
+  caja('escalera-oeste-s-2', 'plataforma', [-92, 6.0, 32], [-90.6, 6.4, 38]),
+  caja('escalera-oeste-s-3', 'plataforma', [-92, 9.0, 28], [-90.6, 9.4, 34]),
+  caja('escalera-oeste-s-4', 'plataforma', [-92, 12.0, 32], [-90.6, 12.4, 38]),
+  caja('escalera-este-n-1', 'plataforma', [90.6, 3.0, -54], [92, 3.4, -48]),
+  caja('escalera-este-n-2', 'plataforma', [90.6, 6.0, -50], [92, 6.4, -44]),
+  caja('escalera-este-n-3', 'plataforma', [90.6, 9.0, -54], [92, 9.4, -48]),
+  caja('escalera-este-n-4', 'plataforma', [90.6, 12.0, -50], [92, 12.4, -44]),
+
+  // Cobertura, contenedores y vehículos en el anillo exterior.
+  caja('contenedor-anillo-s1', 'contenedor', [0, 0, 78], [6, 2.6, 82], { color: 0xff8a3c }),
+  caja('contenedor-anillo-s2', 'contenedor', [-52, 0, 78], [-46, 2.6, 83], { color: 0x3c9a63 }),
+  caja('contenedor-anillo-n1', 'contenedor', [-6, 0, -82], [0, 2.6, -78], { color: 0x2f8fb8 }),
+  caja('contenedor-anillo-n2', 'contenedor', [46, 0, -83], [52, 2.6, -78], { color: 0xc9a23c }),
+  caja('contenedor-anillo-e1', 'contenedor', [78, 0, 20], [82, 2.6, 26], { color: 0xb8473f }),
+  caja('contenedor-anillo-o1', 'contenedor', [-82, 0, -26], [-78, 2.6, -20], { color: 0x7a4fb0 }),
+  caja('contenedor-esquina-no', 'contenedor', [-68, 0, -68], [-62, 2.6, -62], { color: 0x3c9a63 }),
+  caja('contenedor-esquina-ne', 'contenedor', [62, 0, -68], [68, 2.6, -62], { color: 0xff8a3c }),
+  caja('contenedor-esquina-so', 'contenedor', [-68, 0, 62], [-62, 2.6, 68], { color: 0x2f8fb8 }),
+  caja('contenedor-esquina-se', 'contenedor', [62, 0, 62], [68, 2.6, 68], { color: 0xb8473f }),
+
+  caja('coche-anillo-s', 'coche', [30, 0, 78], [35, 1.5, 83], { color: 0xb8bec7 }),
+  caja('coche-anillo-n', 'coche', [-35, 0, -83], [-30, 1.5, -78], { color: 0x3c4b63 }),
+  caja('coche-anillo-e', 'coche', [78, 0, -12], [83, 1.5, -7], { color: 0x8a3f45 }),
+  caja('coche-anillo-o', 'coche', [-83, 0, 6], [-78, 1.5, 11], { color: 0xd1a34a }),
+  caja('coche-sur-avenida', 'coche', [9, 0, 116], [14, 1.5, 121], { color: 0x4d5f7a }),
+  caja('coche-norte-avenida', 'coche', [-14, 0, -121], [-9, 1.5, -116], { color: 0x7b6b55 }),
+
+  caja('barrera-sur-2', 'barrera', [-6, 0, 112], [6, 1.1, 113.2]),
+  caja('barrera-norte-2', 'barrera', [-6, 0, -113.2], [6, 1.1, -112]),
+  caja('barrera-este-2', 'barrera', [112, 0, -6], [113.2, 1.1, 6]),
+  caja('barrera-oeste-2', 'barrera', [-113.2, 0, -6], [-112, 1.1, 6]),
 
   // --- Plaza central -----------------------------------------------------
   caja('plaza-base', 'plaza', [-6, 0, -6], [6, 1.2, 6]),
@@ -106,20 +175,40 @@ export const CIUDAD = [
   caja('tejado-se', 'prop', [24, 14, 20], [30, 15.2, 26]),
   caja('tejado-tienda-ne', 'prop', [20, 6, -26], [26, 7.2, -20]),
   caja('tejado-tienda-se', 'prop', [24, 7, 44], [30, 8.2, 50]),
+  caja('tejado-oeste-s', 'prop', [-120, 13, 40], [-114, 14.2, 46]),
+  caja('tejado-oeste-s2', 'prop', [-106, 13, 46], [-100, 13.8, 52]),
+  caja('tejado-este-n', 'prop', [116, 13, -46], [122, 14.2, -40]),
+  caja('tejado-este-n2', 'prop', [100, 13, -38], [106, 13.8, -32]),
+  caja('tejado-sw-exterior', 'prop', [-86, 20, 104], [-80, 21.2, 110]),
+  caja('tejado-se-exterior', 'prop', [80, 15, 102], [86, 16.2, 108]),
 ];
 
-// Reparto de apariciones sobre las calles, mirando hacia la plaza central.
-// Todas están lejos de fachadas, contenedores y vehículos.
-export const APARICIONES_RED = [
-  { x: 0, y: 0.02, z: 30, yaw: 0 },
-  { x: 0, y: 0.02, z: -30, yaw: Math.PI },
-  { x: 30, y: 0.02, z: 0, yaw: Math.PI / 2 },
-  { x: -30, y: 0.02, z: 0, yaw: -Math.PI / 2 },
-  { x: -8, y: 0.02, z: 30, yaw: 0 },
-  { x: 8, y: 0.02, z: -30, yaw: Math.PI },
-  { x: 30, y: 0.02, z: 8, yaw: Math.PI / 2 },
-  { x: -30, y: 0.02, z: -8, yaw: -Math.PI / 2 },
+// --- Apariciones para 30 operativos ----------------------------------------
+// El mapa se divide en dos mitades de equipo que se alternan en el array:
+// índices pares = EQUIPO CIAN (sur + este), impares = EQUIPO ÁMBAR (norte +
+// oeste). Así el duelo por equipos usa 15 apariciones por bando y el todos
+// contra todos reparte las 30 por todo el anillo. `yaw` mira al centro.
+function aparicion(x, z, equipo) {
+  return { x, y: 0.02, z, yaw: Math.atan2(x, z), equipo };
+}
+
+export const APARICIONES_EQUIPO_RED = [
+  [
+    [-56, 72], [-40, 72], [-24, 72], [-8, 72], [8, 72], [24, 72], [40, 72], [56, 72],
+    [-7, 96], [7, 108], [0, 122],
+    [72, -40], [72, -16], [72, 8], [72, 32],
+  ].map(([x, z]) => aparicion(x, z, 0)),
+  [
+    [-56, -72], [-40, -72], [-24, -72], [-8, -72], [8, -72], [24, -72], [40, -72], [56, -72],
+    [7, -96], [-7, -108], [0, -122],
+    [-72, -32], [-72, -8], [-72, 16], [-72, 40],
+  ].map(([x, z]) => aparicion(x, z, 1)),
 ];
+
+export const APARICIONES_RED = [];
+for (let i = 0; i < APARICIONES_EQUIPO_RED[0].length; i++) {
+  APARICIONES_RED.push(APARICIONES_EQUIPO_RED[0][i], APARICIONES_EQUIPO_RED[1][i]);
+}
 
 // Rutas de patrulla por Distrito 09: callejones, escalerillas, azoteas y la
 // pasarela. Los puntos con `salto: true` piden saltar al llegar al borde.

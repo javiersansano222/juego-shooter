@@ -186,3 +186,10 @@ lean de un vistazo:
 - **Documentación:** [README](README.md), [manual de juego](docs/MANUAL.md), [guía de defensa](docs/DEFENSA.md) y [changelog](CHANGELOG.md).
 - **Verificación final:** 8 suites puras (86 comprobaciones), 101 comprobaciones de humo en navegador real, build de producción comprobado en `vite preview`, suite de publicación y rendimiento medido por encima de 60 fps a 1080p.
 - **Alcance:** todo lo previsto en «Lo que entra» está implementado; «Lo que queda fuera» se mantiene fuera salvo las ampliaciones ya documentadas (clases, camuflajes, arsenal por clase, realismo por fases).
+
+## Ampliación 1.1.0 (30/12/2026)
+
+- **Distrito 09 ampliado:** el mapa multijugador crece de 140×140 a **280×280 m** manteniendo el casco antiguo como centro y añadiendo un anillo exterior de edificios, pasarelas, escalerillas, cobertura y una avenida de circunvalación. Se dimensiona para **30 operativos** con 30 apariciones únicas (15 por bando en equipos).
+- **Duelo por equipos:** segundo modo multijugador (CIAN vs ÁMBAR, 15 vs 15, primero a **20 bajas de equipo**, sin fuego amigo). El anfitrión elige modo en el vestíbulo; se admiten hasta 30 operativos por sala.
+- **Apoyo de mano en pared:** el wall-run gana una ventana inicial de agarre con más pegamento, gravedad reducida y tangente extra, lado de pared respecto a la vista y recarga tras el salto; en primera persona se añade una mano enguantada y el arma se aparta.
+- **Publicación:** [release v1.1.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0) con `iron-veil-1.1.0-web.zip`. Verificación: 8 suites puras (93 comprobaciones), 110 comprobaciones de humo y rendimiento medido (75 fps con vsync; 90–137 fps sin límite a 1080p).

@@ -116,7 +116,8 @@ export function crearCombate(escena) {
     const esRival = bot.nombre === 'Trueno';
     const camo = bot.camuflaje ? obtenerCamuflaje(bot.camuflaje) : null;
     const color = camo?.color ?? bot.color ?? (esRival ? 0xd85a48 : 0x2ec4d6);
-    const acento = camo?.acento ?? bot.acento ?? (esRival ? 0xffd166 : 0x8ffcff);
+    const acento =
+    bot.acentoEquipo ?? camo?.acento ?? bot.acento ?? (esRival ? 0xffd166 : 0x8ffcff);
     const malla = crearPersonaje({
       color,
       acento,

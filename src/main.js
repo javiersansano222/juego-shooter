@@ -36,7 +36,17 @@ import { APARICION, CAJAS } from './mundo/arena1.js';
 import { CIUDAD, APARICIONES_RED } from './mundo/ciudad.js';
 import { CAMPANA } from './mundo/campana.js';
 import { MISIONES, PROLOGO, EPILOGO, ENTRADA_RED } from './historia/guion.js';
-import { generarCodigo, normalizarCodigo } from './logic/salas.js';
+import { generarCodigo, normalizarCodigo, ordenarJugadores } from './logic/salas.js';
+import {
+  EQUIPO_AMBAR,
+  EQUIPO_CIAN,
+  LIMITE_EQUIPOS_RED,
+  MAX_JUGADORES_RED,
+  MODOS_RED,
+  equipoDeIndice,
+  nombreEquipo,
+  normalizarModoRed,
+} from './logic/modosRed.js';
 import { crearSalaLocal } from './red/salaLocal.js';
 import {
   LIMITE_RED,
@@ -218,6 +228,8 @@ const introduccionesVistas = new Set();
 let partidaRed = null;
 let snapshotRed = null;
 let idAnfitrionRed = null;
+let modoRedActual = 'todos';
+let limiteRedActual = LIMITE_RED;
 let redTickPartida = 0;
 let redCuentaAtras = 0;
 let redFinMostrado = false;
@@ -653,12 +665,21 @@ function colocarEnArena() {
 
 // --- Red de la sesión 6 ------------------------------------------------
 function jugadoresDeSala() {
-  return sala ? [sala.yo, ...sala.jugadores] : [];
+  // Orden estable en todas las pestañas (el anfitrión más antiguo primero):
+  // así los índices de equipo y de aparición coinciden en host y clientes.
+  return sala ? ordenarJugadores(sala.yo, sala.jugadores) : [];
+}
+
+function equipoEnSala(id = sala?.id) {
+  if (normalizarModoRed(sala?.modo) !== 'equipos') return null;
+  const lista = jugadoresDeSala();
+  const indice = lista.findIndex((j) => String(j.id) === String(id));
+  return indice >= 0 ? equipoDeIndice(indice, 'equipos') : null;
 }
 
 function spawnDeJugador(id = sala?.id) {
   const lista = jugadoresDeSala();
-  const indice = lista.findIndex((j) => j.id === id);
+  const indice = lista.findIndex((j) => String(j.id) === id);
   return APARICIONES_RED[(indice >= 0 ? indice : 0) % APARICIONES_RED.length];
 }
 
@@ -710,6 +731,10 @@ function estadoPropioRed() {
 function actualizarHudRed(snapshot) {
   if (!snapshot || !Array.isArray(snapshot.jugadores)) return;
   const oculto = hudOcultoPorDespliegue();
+  const modo = normalizarModoRed(snapshot.modo ?? modoRedActual);
+  const limite = Math.max(1, Math.floor(Number(snapshot.limite) || (modo === 'equipos' ? LIMITE_EQUIPOS_RED : LIMITE_RED)));
+  modoRedActual = modo;
+  limiteRedActual = limite;
   const yo = snapshot.jugadores.find((j) => String(j.id) === String(sala?.id)) ?? null;
   const orden = [...snapshot.jugadores].sort(
     (a, b) =>
@@ -725,13 +750,38 @@ function actualizarHudRed(snapshot) {
     if (!oculto) hud.ponerVida(jugador.vida, jugador.vidaMax);
   }
   if (!oculto) {
-    hud.ponerMarcador(yo?.puntos ?? 0, rival?.puntos ?? 0, snapshot.limite ?? LIMITE_RED, rival?.nombre ?? 'LÍDER');
-    hud.mostrarTablaRed(snapshot.jugadores, sala?.id);
+    if (modo === 'equipos') {
+      const puntos = Array.isArray(snapshot.puntosEquipo) ? snapshot.puntosEquipo : [0, 0];
+      const miEquipo = yo?.equipo ?? equipoEnSala(sala?.id);
+      const etiquetaCian = `${nombreEquipo(EQUIPO_CIAN)}${miEquipo === EQUIPO_CIAN ? ' · TÚ' : ''}`;
+      const etiquetaAmbar = `${nombreEquipo(EQUIPO_AMBAR)}${miEquipo === EQUIPO_AMBAR ? ' · TÚ' : ''}`;
+      hud.ponerMarcador(
+        Number(puntos[EQUIPO_CIAN]) || 0,
+        Number(puntos[EQUIPO_AMBAR]) || 0,
+        limite,
+        etiquetaAmbar,
+        etiquetaCian
+      );
+      hud.mostrarTablaRed(snapshot.jugadores, sala?.id, { modo });
+      hud.ponerObjetivo(
+        `DUELO POR EQUIPOS · PRIMERO A ${limite}`,
+        `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
+      );
+    } else {
+      hud.ponerMarcador(
+        yo?.puntos ?? 0,
+        rival?.puntos ?? 0,
+        limite,
+        rival?.nombre ?? 'LÍDER',
+        'TÚ'
+      );
+      hud.mostrarTablaRed(snapshot.jugadores, sala?.id, { modo });
+      hud.ponerObjetivo(
+        `ELIMINACIÓN · PRIMERO A ${limite}`,
+        `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
+      );
+    }
     hud.actualizarTiempo(snapshot.tiempo ?? 0);
-    hud.ponerObjetivo(
-      `ELIMINACIÓN · PRIMERO A ${snapshot.limite ?? LIMITE_RED}`,
-      `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
-    );
   }
   tiempoSala = snapshot.tiempo ?? tiempoSala;
 }
@@ -811,6 +861,15 @@ function manejarEventoRed(evento) {
     if (String(baja.victima) === String(sala?.id)) {
       traumaCamara = Math.min(1, traumaCamara + 0.7);
       hud.avisar(`Te derribó ${baja.nombreAtacante}`, 1700);
+    } else if (normalizarModoRed(baja.modo) === 'equipos') {
+      const miEquipo = equipoEnSala(sala?.id);
+      const mio = baja.equipoAtacante === miEquipo;
+      if (mio) hud.marcarGolpe(true);
+      const marcador = `${baja.puntosEquipo?.[0] ?? 0}-${baja.puntosEquipo?.[1] ?? 0}`;
+      hud.avisar(
+        `${mio ? 'Baja de tu equipo' : 'Baja rival'} · ${baja.nombreAtacante} (${nombreEquipo(baja.equipoAtacante)}) · ${marcador}`,
+        1500
+      );
     } else {
       hud.marcarGolpe(true);
       hud.avisar(`${baja.nombreVictima} fuera · ${baja.nombreAtacante} ${baja.puntos}/${baja.limite}`, 1400);
@@ -878,6 +937,8 @@ function comprobarAnfitrionRed() {
   if (nuevo === sala.id) {
     if (!partidaRed && snapshotRed && snapshotRed.estado !== 'terminada') {
       partidaRed = partidaDesdeSnapshotRed(snapshotRed);
+      modoRedActual = partidaRed.modo;
+      limiteRedActual = partidaRed.limite;
       sincronizarPartidaRed();
       redCuentaAtras = partidaRed.estado === 'espera' ? Math.max(redCuentaAtras, 2.5) : 0;
       if (pantalla === 'arena') hud.avisar('Heredaste el anfitrión: la partida sigue', 2200);
@@ -924,7 +985,12 @@ function alEventoSala(datos) {
   const anfitrionActual = sala.anfitrion?.id;
   if (datos.tipo === 'empezar') {
     if (datos.id !== anfitrionActual) return;
-    entrarArenaRed();
+    entrarArenaRed({ modo: datos.modo, limite: datos.limite, inicio: datos.inicio });
+    return;
+  }
+  if (datos.tipo === 'modo') {
+    // salaLocal ya actualiza su modo; refrescamos el vestíbulo si sigue abierto.
+    if (datos.id === anfitrionActual) refrescarVestibulo();
     return;
   }
   if (datos.tipo === 'partida') {
@@ -1051,7 +1117,13 @@ function terminarPartidaRed(fuente) {
   liberarRaton();
 
   const resumen = resumenJugadorRed(snapshot, sala?.id);
-  const gano = !!(snapshot.ganador && sala && String(snapshot.ganador.id) === String(sala.id));
+  const modoPartida = normalizarModoRed(snapshot.modo ?? modoRedActual);
+  const miEquipo =
+    modoPartida === 'equipos' ? (resumen.equipo ?? equipoEnSala(sala?.id)) : null;
+  const gano =
+    modoPartida === 'equipos'
+      ? miEquipo != null && snapshot.ganador?.equipo === miEquipo
+      : !!(snapshot.ganador && sala && String(snapshot.ganador.id) === String(sala.id));
   const premio = perfilLocal.agregarXp(xpDePartidaRed(resumen, { gano }));
   perfil = premio.perfil;
   aplicarAspectoPerfil();
@@ -1075,28 +1147,46 @@ function terminarPartidaRed(fuente) {
   }
   menu.mostrarRanking(rankingLocal.leer());
 
+  const esEquipos = modoPartida === 'equipos';
   const clasificacion = [...snapshot.jugadores]
     .sort(
       (a, b) =>
+        (esEquipos ? (a.equipo ?? 0) - (b.equipo ?? 0) : 0) ||
         (b.puntos ?? 0) - (a.puntos ?? 0) ||
         (a.muertes ?? 0) - (b.muertes ?? 0) ||
         String(a.nombre).localeCompare(String(b.nombre))
     )
-    .map((j) => ({ nombre: j.nombre, puntos: j.puntos ?? 0 }));
+    .map((j) => ({
+      nombre: j.nombre,
+      puntos: j.puntos ?? 0,
+      equipo: esEquipos ? j.equipo ?? null : null,
+    }));
 
-  hud.mostrarResultado(
-    {
-      sistema: `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`,
-      titulo: gano ? 'Victoria' : 'Derrota',
-      clase: gano ? 'victoria' : 'derrota',
-      clasificacion,
-      datos: [
+  const eqPts = Array.isArray(snapshot.puntosEquipo) ? snapshot.puntosEquipo : [0, 0];
+  const datosResultado = esEquipos
+    ? [
+        ['Equipo', miEquipo != null ? nombreEquipo(miEquipo) : '—'],
+        ['Marcador', `${nombreEquipo(EQUIPO_CIAN)} ${Number(eqPts[0]) || 0} — ${Number(eqPts[1]) || 0} ${nombreEquipo(EQUIPO_AMBAR)}`],
+        ['Bajas', String(resumen.puntos)],
+        ['Muertes', String(resumen.muertes)],
+        ['Tiempo', formatearTiempo(resumen.tiempo)],
+        ['Ganador', snapshot.ganador?.equipo != null ? `EQUIPO ${nombreEquipo(snapshot.ganador.equipo)}` : '—'],
+      ]
+    : [
         ['Puesto', resumen.puesto ? `${resumen.puesto} de ${resumen.total}` : '—'],
         ['Puntos', `${resumen.puntos} / ${resumen.limite}`],
         ['Muertes', String(resumen.muertes)],
         ['Tiempo', formatearTiempo(resumen.tiempo)],
         ['Ganador', snapshot.ganador?.nombre ?? '—'],
-      ],
+      ];
+
+  hud.mostrarResultado(
+    {
+      sistema: `DISTRITO 09 · ${esEquipos ? 'DUELO POR EQUIPOS' : 'ELIMINACIÓN'} · SALA ${sala?.codigo ?? ''}`,
+      titulo: gano ? 'Victoria' : 'Derrota',
+      clase: gano ? 'victoria' : 'derrota',
+      clasificacion,
+      datos: datosResultado,
       progreso: progresoResultado(premio),
       boton: 'Volver al vestíbulo',
     },
@@ -1132,20 +1222,30 @@ function volverAlVestibuloRed() {
 
 function empezarPartidaRed() {
   if (!sala || !sala.esAnfitrion) return;
-  const total = 1 + sala.jugadores.length;
+  const jugadores = jugadoresDeSala();
+  const total = jugadores.length;
   if (total < 2) {
     menu.error('Falta otro jugador para empezar.', 'vestibulo');
     return;
   }
+  if (total > MAX_JUGADORES_RED) {
+    menu.error(`La sala admite como máximo ${MAX_JUGADORES_RED} operativos.`, 'vestibulo');
+    return;
+  }
   const ahora = Date.now();
+  const modoSala = normalizarModoRed(sala.modo);
+  const limite = modoSala === 'equipos' ? LIMITE_EQUIPOS_RED : LIMITE_RED;
+  modoRedActual = modoSala;
+  limiteRedActual = limite;
   partidaRed = crearPartidaRed({
-    limite: LIMITE_RED,
-    jugadores: [sala.yo, ...sala.jugadores],
+    limite,
+    modo: modoSala,
+    jugadores,
     ahora,
   });
   redFinMostrado = false;
-  sala.iniciarPartida({ limite: LIMITE_RED, inicio: ahora + INTRO_RED_MS });
-  entrarArenaRed({ inicio: ahora + INTRO_RED_MS });
+  sala.iniciarPartida({ limite, inicio: ahora + INTRO_RED_MS, modo: modoSala });
+  entrarArenaRed({ modo: modoSala, limite, inicio: ahora + INTRO_RED_MS });
 }
 
 function cerrarSalaSilenciosa() {
@@ -1158,6 +1258,8 @@ function cerrarSalaSilenciosa() {
   partidaRed = null;
   snapshotRed = null;
   idAnfitrionRed = null;
+  modoRedActual = 'todos';
+  limiteRedActual = LIMITE_RED;
   redCuentaAtras = 0;
   redFinMostrado = false;
   redPropioVivo = true;
@@ -1356,13 +1458,35 @@ function refrescarVestibulo() {
   if (!sala) return;
   // Si ya estamos en la arena, los cambios de los demás no reabren el vestíbulo.
   if (pantalla !== 'sala' || jugando) return;
+  const modoSala = normalizarModoRed(sala.modo);
+  const lista = ordenarJugadores(sala.yo, sala.jugadores);
+  const conEquipo = lista.map((j, i) => ({
+    ...j,
+    equipo: modoSala === 'equipos' ? equipoDeIndice(i, modoSala) : null,
+  }));
+  const yo = conEquipo.find((j) => String(j.id) === String(sala.id)) ?? {
+    ...sala.yo,
+    equipo: modoSala === 'equipos' ? equipoEnSala(sala.id) : null,
+  };
+  const otros = conEquipo.filter((j) => String(j.id) !== String(sala.id));
   menu.mostrarVestibulo({
     codigo: sala.codigo,
-    yo: sala.yo,
-    jugadores: sala.jugadores,
-    anfitrion: sala.anfitrion,
+    yo,
+    jugadores: otros,
+    anfitrion: conEquipo[0] ?? sala.anfitrion,
     esAnfitrion: sala.esAnfitrion,
+    modo: modoSala,
+    maxJugadores: MAX_JUGADORES_RED,
   });
+}
+
+function cambiarModoSala(nuevoModo) {
+  if (!sala || !sala.esAnfitrion) return false;
+  const modoSala = normalizarModoRed(nuevoModo);
+  const ok = sala.cambiarModo(modoSala);
+  if (!ok) return false;
+  refrescarVestibulo();
+  return true;
 }
 
 function conectarSala(codigo, nombre) {
@@ -1411,10 +1535,22 @@ function unirseSalaCon(nombre, codigo) {
   }, 2200);
 }
 
-function entrarArenaRed() {
+function entrarArenaRed(info = {}) {
   if (!sala) return;
   // Primero la entrada cinematográfica y después la ceremonia de despliegue;
   // el control se entrega al terminar ambas (o al saltarlas).
+  const modoSala = normalizarModoRed(
+    info.modo ?? partidaRed?.modo ?? snapshotRed?.modo ?? sala.modo ?? 'todos'
+  );
+  const limite = Math.max(
+    1,
+    Math.floor(
+      Number(info.limite) ||
+        (modoSala === 'equipos' ? LIMITE_EQUIPOS_RED : LIMITE_RED)
+    )
+  );
+  modoRedActual = modoSala;
+  limiteRedActual = limite;
   jugando = false;
   pantalla = 'arena';
   modo = 'red';
@@ -1428,8 +1564,21 @@ function entrarArenaRed() {
   hud.ocultarTablaRed();
   hud.mostrarPartida();
   hud.mostrarCruceta(false);
-  hud.mostrarMarcador(0, 0, LIMITE_RED, 'LÍDER');
-  hud.ponerObjetivo(`ELIMINACIÓN · PRIMERO A ${LIMITE_RED}`, `DISTRITO 09 · SALA ${sala.codigo}`);
+  if (modoSala === 'equipos') {
+    const miEquipo = equipoEnSala(sala.id);
+    const etiquetaCian = `${nombreEquipo(EQUIPO_CIAN)}${miEquipo === EQUIPO_CIAN ? ' · TÚ' : ''}`;
+    const etiquetaAmbar = `${nombreEquipo(EQUIPO_AMBAR)}${miEquipo === EQUIPO_AMBAR ? ' · TÚ' : ''}`;
+    hud.mostrarMarcador(0, 0, limite, etiquetaAmbar, etiquetaCian);
+    hud.mostrarTablaRed([], sala.id, { modo: modoSala });
+    hud.ponerObjetivo(
+      `DUELO POR EQUIPOS · PRIMERO A ${limite}`,
+      `DISTRITO 09 · SALA ${sala.codigo}`
+    );
+  } else {
+    hud.mostrarMarcador(0, 0, limite, 'LÍDER', 'TÚ');
+    hud.mostrarTablaRed([], sala.id, { modo: 'todos' });
+    hud.ponerObjetivo(`ELIMINACIÓN · PRIMERO A ${limite}`, `DISTRITO 09 · SALA ${sala.codigo}`);
+  }
   hud.actualizarTiempo(0);
   hud.ponerVida(jugador.vida, jugador.vidaMax);
   f3.mostrar(false);
@@ -1487,6 +1636,8 @@ function colorJugador(id) {
 
 function actualizarRemotos(dt) {
   const vistos = new Set();
+  const modoEquipos = normalizarModoRed(modoRedActual) === 'equipos';
+  const ordenSala = jugadoresDeSala();
   if (sala) {
     for (const jugadorRed of sala.jugadores) {
       if (!jugadorRed.enArena || !jugadorRed.pos) continue;
@@ -1499,6 +1650,8 @@ function actualizarRemotos(dt) {
           clase: jugadorRed.clase ?? 'asalto',
           camuflaje: jugadorRed.camuflaje ?? 'chispa',
           color: colorJugador(jugadorRed.id),
+          equipo: null,
+          acentoEquipo: null,
           vivo: true,
           estado: {
             x: jugadorRed.pos.x,
@@ -1511,9 +1664,13 @@ function actualizarRemotos(dt) {
         };
         remotosInfo.set(jugadorRed.id, remoto);
       }
+      const indice = ordenSala.findIndex((j) => String(j.id) === String(jugadorRed.id));
+      const equipo = modoEquipos ? equipoDeIndice(indice >= 0 ? indice : 0, 'equipos') : null;
       remoto.nombre = jugadorRed.nombre;
       remoto.clase = jugadorRed.clase ?? 'asalto';
       remoto.camuflaje = jugadorRed.camuflaje ?? 'chispa';
+      remoto.equipo = equipo;
+      remoto.acentoEquipo = equipo === EQUIPO_CIAN ? 0x29e6ff : equipo === EQUIPO_AMBAR ? 0xff9a52 : null;
       remoto.gesto = jugadorRed.pos.gesto ?? null;
       remoto.objetivo.x = jugadorRed.pos.x;
       remoto.objetivo.y = jugadorRed.pos.y;
@@ -1695,19 +1852,34 @@ function iniciarEntrada({
 
 function iniciarEntradaRed() {
   const otros = sala?.jugadores?.filter((j) => String(j.id) !== String(sala.id)) ?? [];
-  const rival =
-    otros.length === 1
-      ? otros[0].nombre
-      : otros.length > 1
-        ? `${otros.length} UNIDADES · TODOS CONTRA TODOS`
-        : null;
+  const modoSala = normalizarModoRed(modoRedActual);
+  let rival;
+  let titulo;
+  let objetivo;
+  let sistema = `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`;
+  if (modoSala === 'equipos') {
+    const miEquipo = equipoEnSala(sala?.id) ?? EQUIPO_CIAN;
+    rival = `EQUIPO ${nombreEquipo(1 - miEquipo)}`;
+    titulo = 'DUELO POR EQUIPOS';
+    objetivo = `PRIMERO A ${limiteRedActual} BAJAS DE EQUIPO`;
+    sistema += ` · EQUIPOS`;
+  } else {
+    rival =
+      otros.length === 1
+        ? otros[0].nombre
+        : otros.length > 1
+          ? `${otros.length} UNIDADES · TODOS CONTRA TODOS`
+          : null;
+    titulo = 'ELIMINACIÓN';
+    objetivo = `PRIMERO A ${LIMITE_RED} BAJAS`;
+  }
   iniciarEntrada({
     tipo: 'red',
-    clave: 'red',
-    sistema: `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`,
-    titulo: 'ELIMINACIÓN',
+    clave: modoSala === 'equipos' ? 'red-equipos' : 'red',
+    sistema,
+    titulo,
     lugar: ENTRADA_RED.lugar,
-    objetivo: `PRIMERO A ${LIMITE_RED} BAJAS`,
+    objetivo,
     rival,
     lineas: ENTRADA_RED.lineas,
     aparicion: spawnDeJugador(),
@@ -1840,22 +2012,45 @@ function entrarFaseDespliegue(fase) {
     redAcumulador = 0;
     hud.ocultarCuentaAtras();
     hud.mostrarPartida();
-    hud.ponerObjetivo(
-      `ELIMINACIÓN · PRIMERO A ${LIMITE_RED}`,
-      `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
-    );
-    hud.ponerVida(jugador.vida, jugador.vidaMax);
-    hud.actualizarTiempo(0);
-    if (sala?.esAnfitrion && partidaRed && partidaRed.estado === 'espera') {
-      iniciarPartidaRed(partidaRed, Date.now());
-      const snapshot = serializarPartidaRed(partidaRed);
-      snapshotRed = snapshot;
-      sala.enviarPartida(snapshot);
-    }
-    if (snapshotRed) actualizarHudRed(snapshotRed);
-    else {
-      hud.mostrarMarcador(0, 0, LIMITE_RED, 'LÍDER');
-      hud.mostrarTablaRed([], sala?.id);
+    if (modoRedActual === 'equipos') {
+      const miEquipo = equipoEnSala(sala?.id);
+      const etiquetaCian = `${nombreEquipo(EQUIPO_CIAN)}${miEquipo === EQUIPO_CIAN ? ' · TÚ' : ''}`;
+      const etiquetaAmbar = `${nombreEquipo(EQUIPO_AMBAR)}${miEquipo === EQUIPO_AMBAR ? ' · TÚ' : ''}`;
+      hud.ponerObjetivo(
+        `DUELO POR EQUIPOS · PRIMERO A ${limiteRedActual}`,
+        `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
+      );
+      hud.ponerVida(jugador.vida, jugador.vidaMax);
+      hud.actualizarTiempo(0);
+      if (sala?.esAnfitrion && partidaRed && partidaRed.estado === 'espera') {
+        iniciarPartidaRed(partidaRed, Date.now());
+        const snapshot = serializarPartidaRed(partidaRed);
+        snapshotRed = snapshot;
+        sala.enviarPartida(snapshot);
+      }
+      if (snapshotRed) actualizarHudRed(snapshotRed);
+      else {
+        hud.mostrarMarcador(0, 0, limiteRedActual, etiquetaAmbar, etiquetaCian);
+        hud.mostrarTablaRed([], sala?.id, { modo: 'equipos' });
+      }
+    } else {
+      hud.ponerObjetivo(
+        `ELIMINACIÓN · PRIMERO A ${LIMITE_RED}`,
+        `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
+      );
+      hud.ponerVida(jugador.vida, jugador.vidaMax);
+      hud.actualizarTiempo(0);
+      if (sala?.esAnfitrion && partidaRed && partidaRed.estado === 'espera') {
+        iniciarPartidaRed(partidaRed, Date.now());
+        const snapshot = serializarPartidaRed(partidaRed);
+        snapshotRed = snapshot;
+        sala.enviarPartida(snapshot);
+      }
+      if (snapshotRed) actualizarHudRed(snapshotRed);
+      else {
+        hud.mostrarMarcador(0, 0, LIMITE_RED, 'LÍDER', 'TÚ');
+        hud.mostrarTablaRed([], sala?.id, { modo: 'todos' });
+      }
     }
     f3.poner('anfitrion', sala?.anfitrion.nombre ?? '—');
   }
@@ -2546,6 +2741,13 @@ function bucle() {
       activa: !!municionPropia?.recargando,
       progreso: municionPropia ? progresoRecarga(municionPropia) : 0,
     },
+    pared: estado
+      ? {
+          activo: !!estado.enPared && !!estado.apoyando,
+          lado: estado.ladoPared || 0,
+          intensidad: estado.apoyoPared || 0,
+        }
+      : null,
   });
 
   const velocidadEfecto = enPrimeraPersona
@@ -2631,6 +2833,7 @@ const menu = crearMenu({
   alUnirse: unirseSalaCon,
   alEntrarArena: empezarPartidaRed,
   alSalirSala: salirDeSala,
+  alCambiarModo: cambiarModoSala,
   alElegirClase: elegirClase,
   alElegirCamuflaje: elegirCamuflaje,
   alElegirCalidad: cambiarCalidadGrafica,
@@ -2727,6 +2930,15 @@ window.juego = {
   get yoRed() { return sala ? sala.yo : null; },
   get anfitrionRed() { return sala ? sala.anfitrion.nombre : null; },
   get remotosRed() { return remotos.length; },
+  get modoSala() { return sala?.modo ?? null; },
+  get modoRed() { return normalizarModoRed(snapshotRed?.modo ?? partidaRed?.modo ?? modoRedActual); },
+  get puntosEquipoRed() { return snapshotRed?.puntosEquipo ?? partidaRed?.puntosEquipo ?? null; },
+  get maxJugadoresRed() { return MAX_JUGADORES_RED; },
+  get equipoRed() {
+    const lista = snapshotRed?.jugadores ?? [];
+    const yo = lista.find((j) => String(j.id) === String(sala?.id));
+    return yo?.equipo ?? equipoEnSala(sala?.id);
+  },
   get partidaRed() { return partidaRed ? serializarPartidaRed(partidaRed) : null; },
   get snapshotRed() { return snapshotRed; },
   get esAnfitrionRed() { return !!sala?.esAnfitrion; },
@@ -2814,14 +3026,16 @@ window.juego = {
   },
   entrarArena() {
     if (!sala) return;
+    const modoSala = normalizarModoRed(sala.modo);
     if (!partidaRed && sala.esAnfitrion) {
       partidaRed = crearPartidaRed({
-        limite: LIMITE_RED,
-        jugadores: [sala.yo, ...sala.jugadores],
+        limite: modoSala === 'equipos' ? LIMITE_EQUIPOS_RED : LIMITE_RED,
+        modo: modoSala,
+        jugadores: jugadoresDeSala(),
         ahora: Date.now(),
       });
     }
-    entrarArenaRed();
+    entrarArenaRed({ modo: modoSala });
   },
   iniciarPartidaRed() {
     empezarPartidaRed();
@@ -2848,7 +3062,34 @@ window.juego = {
     if (!sala?.esAnfitrion || !partidaRed || partidaRed.estado !== 'jugando') return;
     const yo = partidaRed.jugadores[sala.id];
     if (!yo) return;
-    yo.puntos = Math.min(partidaRed.limite, yo.puntos + Math.max(0, Math.floor(n)));
+    const suma = Math.max(0, Math.floor(n));
+    const modoPartida = normalizarModoRed(partidaRed.modo);
+    yo.puntos = Math.min(partidaRed.limite, yo.puntos + suma);
+    if (modoPartida === 'equipos') {
+      const equipo = yo.equipo === EQUIPO_AMBAR ? EQUIPO_AMBAR : EQUIPO_CIAN;
+      if (!Array.isArray(partidaRed.puntosEquipo)) partidaRed.puntosEquipo = [0, 0];
+      partidaRed.puntosEquipo[equipo] = Math.min(partidaRed.limite, partidaRed.puntosEquipo[equipo] + suma);
+      if (partidaRed.puntosEquipo[equipo] >= partidaRed.limite) {
+        partidaRed.estado = 'terminada';
+        partidaRed.ganador = {
+          id: null,
+          tipo: 'equipo',
+          equipo,
+          nombre: nombreEquipo(equipo),
+          puntos: partidaRed.puntosEquipo[equipo],
+        };
+        const snapshot = serializarPartidaRed(partidaRed);
+        snapshotRed = snapshot;
+        sala.enviarPartida(snapshot);
+        manejarEventoRed({ tipo: 'fin' });
+      } else {
+        const snapshot = serializarPartidaRed(partidaRed);
+        snapshotRed = snapshot;
+        sala.enviarPartida(snapshot);
+        actualizarHudRed(snapshot);
+      }
+      return;
+    }
     if (yo.puntos >= partidaRed.limite) {
       partidaRed.estado = 'terminada';
       partidaRed.ganador = { id: yo.id, nombre: yo.nombre, puntos: yo.puntos };

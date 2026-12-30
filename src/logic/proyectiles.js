@@ -63,7 +63,7 @@ function segmentoCaja(ax, ay, az, bx, by, bz, caja) {
 // activa `todosContraTodos` para que cualquier bala valide contra cualquier
 // jugador distinto de su dueño.
 export function avanzarProyectiles(proyectiles, mundo, dt, opciones = {}) {
-  const { todosContraTodos = false } = opciones;
+  const { todosContraTodos = false, puedeDaniar = null } = opciones;
   const vivos = [];
   const golpes = [];
 
@@ -91,6 +91,8 @@ export function avanzarProyectiles(proyectiles, mundo, dt, opciones = {}) {
       // En la campaña todos los bots disparan al jugador: una bala de bot no
       // puede dañar a otro bot (ni regalarle un punto al jugador).
       if (!todosContraTodos && p.dueno !== 'jugador' && e.id !== 'jugador') continue;
+      // En duelos por equipos la bala atraviesa a los compañeros sin dañarlos.
+      if (puedeDaniar && !puedeDaniar(p.dueno, e.id)) continue;
       const r = 0.45;
       const h = e.altura ?? 1.7;
       const caja = { min: [e.x - r, e.y, e.z - r], max: [e.x + r, e.y + h, e.z + r] };

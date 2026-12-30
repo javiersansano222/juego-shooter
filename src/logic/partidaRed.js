@@ -5,6 +5,19 @@ import { ARMAS, crearProyectil, avanzarProyectiles } from './proyectiles.js';
 import { resolverArmaRed } from './arsenal.js';
 import { APARICIONES_RED } from '../mundo/ciudad.js';
 import {
+  EQUIPO_AMBAR,
+  EQUIPO_CIAN,
+  LIMITE_EQUIPOS_RED,
+  LIMITE_RED,
+  MAX_JUGADORES_RED,
+  MODOS_RED,
+  equipoDeIndice,
+  limiteDeModo,
+  nombreEquipo,
+  normalizarModoRed,
+  siguienteAparicion,
+} from './modosRed.js';
+import {
   armaConClase,
   danoRecibidoClase,
   normalizarCamuflajeLibre,
@@ -12,24 +25,45 @@ import {
   vidaDeClase,
 } from './progresion.js';
 
-export const LIMITE_RED = 10;
+export {
+  EQUIPO_AMBAR,
+  EQUIPO_CIAN,
+  LIMITE_EQUIPOS_RED,
+  LIMITE_RED,
+  MAX_JUGADORES_RED,
+  MODOS_RED,
+  equipoDeIndice,
+  limiteDeModo,
+  nombreEquipo,
+  normalizarModoRed,
+  siguienteAparicion,
+} from './modosRed.js';
 export const VIDA_RED = 100;
 export const REAPARICION_RED = 2.5;
 export const PROTECCION_RED = 1.0;
 export const ALCANCE_ORIGEN_RED = 3;
 
-// Las apariciones viven en el mapa (mundo/ciudad.js): calles despejadas del
-// Distrito 09, repartidas por los cuatro lados de la plaza central.
+// Las apariciones viven en el mapa (mundo/ciudad.js): 30 puntos alrededor del
+// Distrito 09 ampliado, intercalados por equipo (par = Cian, impar = Ámbar).
 export { APARICIONES_RED };
 
-function crearJugador(id, nombre, indice, opciones = {}) {
+function crearJugador(id, nombre, indice, opciones = {}, modo = 'todos') {
   const clase = normalizarClase(opciones?.clase);
   const vida = vidaDeClase(clase);
+  const modoLimpio = normalizarModoRed(modo);
+  const n = Math.max(0, Math.floor(Number(indice) || 0));
+  const equipo =
+    modoLimpio === 'equipos'
+      ? opciones?.equipo === EQUIPO_CIAN || opciones?.equipo === EQUIPO_AMBAR
+        ? opciones.equipo
+        : equipoDeIndice(n, modoLimpio)
+      : null;
   return {
     id: String(id),
     nombre: String(nombre || 'UNIDAD').slice(0, 14),
     clase,
     camuflaje: normalizarCamuflajeLibre(opciones?.camuflaje),
+    equipo,
     puntos: 0,
     muertes: 0,
     vivo: true,
@@ -38,28 +72,41 @@ function crearJugador(id, nombre, indice, opciones = {}) {
     respawnEn: 0,
     disparoEn: -Infinity,
     ultimaPos: null,
-    aparicion: Math.abs(indice) % APARICIONES_RED.length,
+    aparicion: Math.abs(n) % APARICIONES_RED.length,
     proteccion: 0,
   };
 }
 
-export function crearPartidaRed({ limite = LIMITE_RED, jugadores = [], ahora = Date.now() } = {}) {
+export function crearPartidaRed({
+  limite = null,
+  modo = 'todos',
+  jugadores = [],
+  ahora = Date.now(),
+} = {}) {
+  const modoLimpio = normalizarModoRed(modo);
   const partida = {
     tipo: 'red',
-    limite: Math.max(1, Math.floor(Number(limite) || LIMITE_RED)),
+    modo: modoLimpio,
+    limite: Math.max(1, Math.floor(Number(limite) || limiteDeModo(modoLimpio))),
     estado: 'espera',
     tiempo: 0,
     inicio: null,
     ganador: null,
+    puntosEquipo: [0, 0],
     jugadores: {},
     proyectiles: [],
     siguienteBala: 1,
     actualizado: ahora,
   };
-  jugadores.forEach((j, i) => {
-    if (!j || j.id == null) return;
-    partida.jugadores[String(j.id)] = crearJugador(j.id, j.nombre, i, j);
-  });
+  let indice = 0;
+  for (const j of jugadores) {
+    if (!j || j.id == null) continue;
+    if (indice >= MAX_JUGADORES_RED) break;
+    const id = String(j.id);
+    if (partida.jugadores[id]) continue;
+    partida.jugadores[id] = crearJugador(id, j.nombre, indice, j, modoLimpio);
+    indice += 1;
+  }
   return partida;
 }
 
@@ -93,8 +140,9 @@ export function agregarJugadorRed(partida, jugador, ahora = Date.now()) {
     return existente;
   }
   if (partida.estado === 'terminada') return null;
+  if (Object.keys(partida.jugadores).length >= MAX_JUGADORES_RED) return null;
   const indice = Object.keys(partida.jugadores).length;
-  const nuevo = crearJugador(id, jugador.nombre, indice, jugador);
+  const nuevo = crearJugador(id, jugador.nombre, indice, jugador, partida.modo);
   partida.jugadores[id] = nuevo;
   partida.actualizado = ahora;
   return nuevo;
@@ -206,6 +254,7 @@ export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora
 
   for (const [id, pos] of Object.entries(posiciones)) actualizarPosicionRed(partida, id, pos);
 
+  const modo = normalizarModoRed(partida.modo);
   for (const jugador of Object.values(partida.jugadores)) {
     if (jugador.proteccion > 0) jugador.proteccion = Math.max(0, jugador.proteccion - dt);
     if (!jugador.vivo) {
@@ -216,8 +265,12 @@ export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora
         jugador.vivo = true;
         jugador.vida = jugador.vidaMax;
         jugador.proteccion = PROTECCION_RED;
-        jugador.aparicion = (jugador.aparicion + 1) % APARICIONES_RED.length;
-        eventos.renacimientos.push({ id: jugador.id, aparicion: jugador.aparicion });
+        jugador.aparicion = siguienteAparicion(jugador.aparicion, modo, APARICIONES_RED.length);
+        eventos.renacimientos.push({
+          id: jugador.id,
+          aparicion: jugador.aparicion,
+          equipo: jugador.equipo ?? null,
+        });
       }
     }
   }
@@ -233,11 +286,24 @@ export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora
       vivo: true,
     }));
 
+  // En equipos, una bala atraviesa a los compañeros de bando sin dañarlos.
+  const equipoPorId = new Map(Object.values(partida.jugadores).map((j) => [String(j.id), j.equipo]));
+  const puedeDaniar =
+    modo === 'equipos'
+      ? (dueno, objetivo) => {
+          if (String(dueno) === String(objetivo)) return false;
+          const ea = equipoPorId.get(String(dueno));
+          const eb = equipoPorId.get(String(objetivo));
+          if (ea == null || eb == null) return true;
+          return ea !== eb;
+        }
+      : null;
+
   const resultado = avanzarProyectiles(
     partida.proyectiles,
     { cajas, objetivos },
     dt,
-    { todosContraTodos: true }
+    { todosContraTodos: true, puedeDaniar }
   );
   partida.proyectiles = resultado.proyectiles;
 
@@ -260,7 +326,49 @@ export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora
 
     const atacante = partida.jugadores[golpe.dueno];
     if (!atacante || atacante.id === victima.id) continue;
+    // Salvaguarda extra: en equipos nunca se anota una baja a un compañero.
+    if (modo === 'equipos' && atacante.equipo === victima.equipo) continue;
     atacante.puntos += 1;
+    if (modo === 'equipos') {
+      const equipoAtacante = atacante.equipo === EQUIPO_AMBAR ? EQUIPO_AMBAR : EQUIPO_CIAN;
+      if (!Array.isArray(partida.puntosEquipo)) partida.puntosEquipo = [0, 0];
+      partida.puntosEquipo[equipoAtacante] += 1;
+      partida.puntosEquipo[1 - equipoAtacante] = partida.puntosEquipo[1 - equipoAtacante] || 0;
+      eventos.bajas.push({
+        atacante: atacante.id,
+        victima: victima.id,
+        nombreAtacante: atacante.nombre,
+        nombreVictima: victima.nombre,
+        puntos: atacante.puntos,
+        limite: partida.limite,
+        modo,
+        equipoAtacante,
+        equipoVictima: victima.equipo ?? null,
+        puntosEquipo: [...partida.puntosEquipo],
+        limiteEquipo: partida.limite,
+      });
+      if (partida.puntosEquipo[equipoAtacante] >= partida.limite) {
+        partida.estado = 'terminada';
+        partida.ganador = {
+          id: null,
+          tipo: 'equipo',
+          equipo: equipoAtacante,
+          nombre: nombreEquipo(equipoAtacante),
+          puntos: partida.puntosEquipo[equipoAtacante],
+        };
+        eventos.fin = {
+          ganador: { ...partida.ganador },
+          limite: partida.limite,
+          tiempo: partida.tiempo,
+          modo,
+          equipoGanador: equipoAtacante,
+          puntosEquipo: [...partida.puntosEquipo],
+        };
+        partida.proyectiles = [];
+        break;
+      }
+      continue;
+    }
     eventos.bajas.push({
       atacante: atacante.id,
       victima: victima.id,
@@ -268,6 +376,7 @@ export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora
       nombreVictima: victima.nombre,
       puntos: atacante.puntos,
       limite: partida.limite,
+      modo,
     });
     if (atacante.puntos >= partida.limite) {
       partida.estado = 'terminada';
@@ -280,6 +389,7 @@ export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora
         ganador: { ...partida.ganador },
         limite: partida.limite,
         tiempo: partida.tiempo,
+        modo,
       };
       partida.proyectiles = [];
       break;
@@ -292,14 +402,19 @@ export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora
 export function serializarPartidaRed(partida) {
   return {
     estado: partida.estado,
+    modo: normalizarModoRed(partida.modo),
     limite: partida.limite,
     tiempo: partida.tiempo,
     ganador: partida.ganador ? { ...partida.ganador } : null,
+    puntosEquipo: Array.isArray(partida.puntosEquipo)
+      ? [Number(partida.puntosEquipo[0]) || 0, Number(partida.puntosEquipo[1]) || 0]
+      : [0, 0],
     jugadores: Object.values(partida.jugadores).map((j) => ({
       id: j.id,
       nombre: j.nombre,
       clase: j.clase,
       camuflaje: j.camuflaje,
+      equipo: j.equipo ?? null,
       puntos: j.puntos,
       muertes: j.muertes,
       vivo: j.vivo,
@@ -315,13 +430,18 @@ export function serializarPartidaRed(partida) {
 }
 
 export function partidaDesdeSnapshotRed(snapshot, { ahora = Date.now() } = {}) {
+  const modo = normalizarModoRed(snapshot?.modo);
   const partida = {
     tipo: 'red',
-    limite: Math.max(1, Math.floor(Number(snapshot?.limite) || LIMITE_RED)),
+    modo,
+    limite: Math.max(1, Math.floor(Number(snapshot?.limite) || limiteDeModo(modo))),
     estado: snapshot?.estado ?? 'espera',
     tiempo: Number(snapshot?.tiempo) || 0,
     inicio: null,
     ganador: snapshot?.ganador ? { ...snapshot.ganador } : null,
+    puntosEquipo: Array.isArray(snapshot?.puntosEquipo)
+      ? [Math.max(0, Math.floor(Number(snapshot.puntosEquipo[0]) || 0)), Math.max(0, Math.floor(Number(snapshot.puntosEquipo[1]) || 0))]
+      : [0, 0],
     jugadores: {},
     proyectiles: [],
     siguienteBala: Number(snapshot?.siguienteBala) || 1,
@@ -329,10 +449,12 @@ export function partidaDesdeSnapshotRed(snapshot, { ahora = Date.now() } = {}) {
   };
   for (const j of snapshot?.jugadores ?? []) {
     if (!j || j.id == null) continue;
-    const base = crearJugador(j.id, j.nombre, Number(j.aparicion) || 0, {
+    const aparicion = Math.abs(Number(j.aparicion) || 0) % APARICIONES_RED.length;
+    const base = crearJugador(j.id, j.nombre, aparicion, {
       clase: j.clase,
       camuflaje: j.camuflaje,
-    });
+      equipo: j.equipo,
+    }, modo);
     partida.jugadores[String(j.id)] = {
       ...base,
       puntos: Math.max(0, Math.floor(Number(j.puntos) || 0)),
@@ -341,7 +463,10 @@ export function partidaDesdeSnapshotRed(snapshot, { ahora = Date.now() } = {}) {
       vida: Math.max(0, Number(j.vida) || 0),
       vidaMax: Math.max(1, Number(j.vidaMax) || base.vidaMax),
       respawnEn: Math.max(0, Number(j.respawnEn) || 0),
-      aparicion: Math.abs(Number(j.aparicion) || 0) % APARICIONES_RED.length,
+      aparicion,
+      equipo: modo === 'equipos'
+        ? (j.equipo === EQUIPO_CIAN || j.equipo === EQUIPO_AMBAR ? j.equipo : equipoDeIndice(aparicion, modo))
+        : null,
       proteccion: Math.max(0, Number(j.proteccion) || 0),
     };
   }
@@ -360,15 +485,23 @@ export function resumenJugadorRed(fuente, id) {
   );
   const indice = orden.findIndex((j) => String(j.id) === String(id));
   const propio = indice >= 0 ? orden[indice] : null;
+  const modo = normalizarModoRed(fuente?.modo);
+  const puntosEquipo = Array.isArray(fuente?.puntosEquipo)
+    ? [Number(fuente.puntosEquipo[0]) || 0, Number(fuente.puntosEquipo[1]) || 0]
+    : [0, 0];
   return {
     puesto: indice >= 0 ? indice + 1 : null,
     total: orden.length,
     puntos: propio?.puntos ?? 0,
     muertes: propio?.muertes ?? 0,
     tiempo: Number(fuente?.tiempo) || 0,
-    limite: Number(fuente?.limite) || LIMITE_RED,
+    limite: Number(fuente?.limite) || limiteDeModo(modo),
     ganador: fuente?.ganador ?? null,
     nombre: propio?.nombre ?? 'UNIDAD',
+    modo,
+    equipo: modo === 'equipos' ? (propio?.equipo ?? null) : null,
+    puntosEquipo,
+    equipoGanador: fuente?.ganador?.equipo ?? null,
   };
 }
 

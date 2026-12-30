@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { crearManos } from './manos.js';
+import { crearManos, crearManoApoyo } from './manos.js';
 import { construirModelo } from './armasModelos.js';
 import { cilindroSuave } from './geometria.js';
 import { presetCalidad } from './calidad.js';
@@ -100,6 +100,15 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
 
   const raiz = new THREE.Group();
   escena.add(raiz);
+
+  // Mano de apoyo para el wall-run: vive en la escena del arma (espacio de
+  // cámara) para plantarse en la pared sin atravesar el mundo.
+  const manoPared = crearManoApoyo();
+  manoPared.visible = false;
+  manoPared.scale.setScalar(1.12);
+  escena.add(manoPared);
+  let apoyoPared = 0;
+  let ladoPared = 1;
 
   // --- Texturas PBR reales del arma (1K por defecto, 2K en calidad alta) ----
   // Mapas CC0 de ambientCG: Metal009 (acero cepillado) y Plastic006 (polímero).
@@ -516,12 +525,37 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     c.malla.visible = true;
   }
 
-  function actualizar(dt, { velocidad = 0, enSuelo = true, apuntando = false, recarga = null } = {}) {
+  function actualizar(dt, { velocidad = 0, enSuelo = true, apuntando = false, recarga = null, pared = null } = {}) {
     if (!visible) return;
     t += dt;
     retroceso = Math.max(0, retroceso - dt * 7.2);
     retrocesoYaw += (0 - retrocesoYaw) * Math.min(1, dt * 14);
     fogonTiempo = Math.max(0, fogonTiempo - dt);
+
+    // --- Apoyo de mano en pared (wall-run) ---------------------------------
+    const enParedAhora = !!pared?.activo;
+    apoyoPared += ((enParedAhora ? 1 : 0) - apoyoPared) * Math.min(1, dt * 13);
+    if (pared?.lado === 1 || pared?.lado === -1) ladoPared = pared.lado;
+    const ladoSuave = ladoPared >= 0 ? 1 : -1;
+    const plantillaApoyo = Math.max(0, Math.min(1, Number(pared?.intensidad) || 0));
+    if (apoyoPared > 0.015) {
+      manoPared.visible = true;
+      const vibracion = Math.sin(t * 11.5) * (0.012 - 0.009 * plantillaApoyo);
+      manoPared.position.set(
+        ladoSuave * (0.34 + 0.07 * apoyoPared) + vibracion * ladoSuave,
+        -0.16 + 0.07 * plantillaApoyo * apoyoPared + Math.sin(t * 11.5) * 0.008,
+        -0.44 - 0.03 * apoyoPared
+      );
+      // La palma (normal local -Z) mira a la pared (±X); los dedos barren hacia
+      // delante y el antebrazo sale por abajo.
+      manoPared.rotation.set(
+        0.1 + 0.14 * plantillaApoyo,
+        -ladoSuave * Math.PI * 0.5,
+        ladoSuave * (0.42 + 0.08 * plantillaApoyo)
+      );
+    } else {
+      manoPared.visible = false;
+    }
 
     const rec = recarga && recarga.activa ? limitar(Number(recarga.progreso) || 0) : null;
     recargaActual = { activa: rec != null, progreso: rec ?? 0 };
@@ -577,6 +611,16 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     raiz.rotation.x += 0.3 * inclinar + 0.045 * asentar;
     raiz.rotation.y += -0.2 * inclinar;
     raiz.rotation.z += 0.58 * inclinar + 0.055 * asentar;
+    // Con la mano apoyada, el arma se aparta al lado contrario y baja.
+    if (apoyoPared > 0.001) {
+      const k = apoyoPared;
+      raiz.position.x += -ladoSuave * 0.17 * k;
+      raiz.position.y += -0.12 * k;
+      raiz.position.z += 0.035 * k;
+      raiz.rotation.x += 0.08 * k;
+      raiz.rotation.y += ladoSuave * 0.22 * k;
+      raiz.rotation.z += -ladoSuave * 0.3 * k;
+    }
     raiz.scale.setScalar(escalaBase + (escalaMira - escalaBase) * mira);
 
     fogon.visible = fogonTiempo > 0;
@@ -653,6 +697,8 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     get armaId() { return armaActual; },
     get recargando() { return recargaActual.activa; },
     get progresoRecarga() { return recargaActual.progreso; },
+    get apoyoPared() { return apoyoPared; },
+    get manoParedVisible() { return manoPared.visible; },
     get modeloGLB() { return !!(grupoModelo && grupoModelo.userData.esGLB); },
     aplicarCalidad(calidadId) {
       const preset = presetCalidad(calidadId);

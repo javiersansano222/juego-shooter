@@ -379,3 +379,54 @@ export function crearManos(padre) {
   agrupar(izquierda);
   return { derecha, izquierda };
 }
+
+// Mano abierta con antebrazo para el apoyo en pared (wall-run): palma plana,
+// dedos extendidos y manga que se pierde fuera de cuadro. Se construye una
+// sola vez y se reutiliza como viewmodel independiente del arma.
+export function crearManoApoyo() {
+  const m = materiales();
+  const mano = new THREE.Group();
+  mano.name = 'mano_apoyo';
+
+  const palma = superficie(mano, [
+    [0, -0.018, 0, 0.038, 0.022],
+    [0, 0.032, 0.004, 0.050, 0.027],
+    [0, 0.082, 0.006, 0.054, 0.026],
+    [0, 0.122, 0.004, 0.047, 0.020],
+  ], [1, 0, 0], m.tejido, 32, 20);
+  parche(mano, palma, 0.52, [0, 0, 1], 0.30, 0.82, m.cuero, m.borde, 0.002);
+  parche(mano, palma, 0.50, [0, 0, -1], 0.26, 0.72, m.goma, null, 0.0018);
+  costura(mano, palma, [0, 0, 1], 0.08, 0.8, m.hilo);
+
+  for (let i = 0; i < 4; i++) {
+    const x = -0.036 + i * 0.024;
+    const largo = [0.070, 0.082, 0.078, 0.060][i];
+    const r = 0.0125 - (i === 3 ? 0.001 : 0);
+    dedo(mano, [
+      [x, 0.118, 0.004, r, r],
+      [x * 1.06, 0.118 + largo * 0.45, 0.006, r * 0.98, r * 0.95],
+      [x * 1.12, 0.118 + largo * 0.8, 0.003, r * 0.9, r * 0.88],
+      [x * 1.15, 0.118 + largo, -0.003, r * 0.72, r * 0.7],
+      [x * 1.16, 0.118 + largo + 0.012, -0.003, 0.0015, 0.0015],
+    ], [1, 0, 0], [0, 0, 1], m);
+  }
+  dedo(mano, [
+    [-0.042, 0.045, 0.006, 0.017, 0.016],
+    [-0.066, 0.065, 0.010, 0.016, 0.015],
+    [-0.082, 0.090, 0.010, 0.014, 0.013],
+    [-0.090, 0.110, 0.006, 0.011, 0.010],
+    [-0.092, 0.122, 0.003, 0.0015, 0.0015],
+  ], [0, 0, 1], [-1, 0, 0.2], m);
+
+  manga(mano, [
+    [0, -0.02, 0, 0.040, 0.028],
+    [0, -0.07, 0.025, 0.048, 0.034],
+    [0, -0.14, 0.065, 0.058, 0.042],
+    [0, -0.24, 0.13, 0.069, 0.052],
+    [0, -0.38, 0.22, 0.080, 0.062],
+    [0, -0.5, 0.31, 0.09, 0.072],
+  ], [1, 0, 0], m);
+
+  agrupar(mano);
+  return mano;
+}

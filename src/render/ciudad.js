@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CIUDAD, APARICIONES_RED } from '../mundo/ciudad.js';
+import { CIUDAD, APARICIONES_RED, LIMITES_CIUDAD } from '../mundo/ciudad.js';
 import {
   texturaLetrero,
   texturaGlow,
@@ -20,6 +20,14 @@ const FACADAS_PBR = [
   { id: 'fachada-021a', tileAncho: 22.5, tileAlto: 40.3, metalMapa: true, metal: 1.0, env: 1.08, normal: 1.0, emisivo: 0.03 },
 ];
 const TILE_TECHO = 4.2;
+
+// Dimensiones del Distrito 09 ampliado (280×280, ±140 m). El mapa se divide
+// en el casco antiguo (±62) y un anillo exterior con avenida de
+// circunvalación entre ±62 y ±90; los límites jugables están en ±134.
+const ANCHO_MAPA = LIMITES_CIUDAD.ancho;
+const FONDO_MAPA = LIMITES_CIUDAD.fondo;
+const MITAD_MAPA = ANCHO_MAPA / 2;
+const BORDE_MAPA = MITAD_MAPA - 6;
 
 // Reescala las UV de una caja redondeada a unidades de mundo: las caras X/Z
 // usan la plantilla de fachada (ancho x alto en metros) y las caras Y la
@@ -57,6 +65,7 @@ export function crearCiudad({ calidad = 'media' } = {}) {
 
   const animados = {
     anillos: [],
+    anillosSpawn: [],
     letreros: [],
     balizas: [],
     esferas: [],
@@ -141,9 +150,9 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     clearcoatRoughness: 0.45,
     envMapIntensity: 1.3,
   });
-  registrarTextura(matAsfalto, 'map', 'asphalt_02-color', 18, 18, true);
-  registrarTextura(matAsfalto, 'normalMap', 'asphalt_02-normal', 18, 18);
-  registrarTextura(matAsfalto, 'roughnessMap', 'asphalt_02-roughness', 18, 18);
+  registrarTextura(matAsfalto, 'map', 'asphalt_02-color', 36, 36, true);
+  registrarTextura(matAsfalto, 'normalMap', 'asphalt_02-normal', 36, 36);
+  registrarTextura(matAsfalto, 'roughnessMap', 'asphalt_02-roughness', 36, 36);
   const matSuelo = new THREE.MeshPhysicalMaterial({
     color: 0x15171d,
     roughness: 0.9,
@@ -394,14 +403,14 @@ export function crearCiudad({ calidad = 'media' } = {}) {
   }
 
   // --- Suelo, calles y aceras --------------------------------------------
-  const suelo = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), matAsfalto);
+  const suelo = new THREE.Mesh(new THREE.PlaneGeometry(ANCHO_MAPA, FONDO_MAPA), matAsfalto);
   suelo.rotation.x = -Math.PI / 2;
   suelo.position.y = 0.006;
   suelo.receiveShadow = true;
   grupo.add(suelo);
 
   // Marco oscuro bajo el asfalto (se ve en los bordes del mapa).
-  const base = new THREE.Mesh(new THREE.BoxGeometry(140, 1.4, 140), matSuelo);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(ANCHO_MAPA, 1.4, FONDO_MAPA), matSuelo);
   base.position.y = -0.7;
   base.receiveShadow = true;
   grupo.add(base);
@@ -418,48 +427,98 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     registrarTextura(mat, 'roughnessMap', 'concrete_pavement_02-roughness', rx, ry);
     return mat;
   }
-  const matAcera = materialAcera(35, 1);
-  const matAceraCruzada = materialAcera(1, 35);
+  const matAcera = materialAcera(68, 1);
+  const matAceraCruzada = materialAcera(1, 68);
+  // Aceras de las dos avenidas (de -134 a 134, sin invadir el cruce central).
+  const TRAMOS_AVENIDA = [[-BORDE_MAPA, -14], [14, BORDE_MAPA]];
   for (const lado of [-1, 1]) {
-    grupo.add(caja(140, 0.05, 3.4, matAcera, 0, 0.03, lado * 12.1));
-    grupo.add(caja(3.4, 0.05, 140, matAceraCruzada, lado * 12.1, 0.03, 0));
-  }
-  // Guías de neón en los bordes de la calzada: dibujan las dos avenidas hasta
-  // la plaza y separan con claridad calle, acera y fachada.
-  for (const lado of [-1, 1]) {
-    for (const [desde, hasta] of [[-62, -14], [14, 62]]) {
+    for (const [desde, hasta] of TRAMOS_AVENIDA) {
       const largo = hasta - desde;
       const medio = (desde + hasta) / 2;
-      const guiaX = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.016, largo), lado < 0 ? neonSueloFrio : neonSueloCalido);
+      grupo.add(caja(largo, 0.05, 3.4, matAcera, medio, 0.03, lado * 12.1));
+      grupo.add(caja(3.4, 0.05, largo, matAceraCruzada, lado * 12.1, 0.03, medio));
+    }
+  }
+  // Acera perimetral del anillo exterior, junto a las fachadas del borde.
+  const ACERA_ANILLO = 88.8;
+  const TRAMOS_ANILLO = [[-132, -20], [20, 132]];
+  for (const lado of [-1, 1]) {
+    for (const [desde, hasta] of TRAMOS_ANILLO) {
+      const largo = hasta - desde;
+      const medio = (desde + hasta) / 2;
+      grupo.add(caja(largo, 0.05, 3.6, matAcera, medio, 0.03, lado * ACERA_ANILLO));
+      grupo.add(caja(3.6, 0.05, largo, matAceraCruzada, lado * ACERA_ANILLO, 0.03, medio));
+    }
+  }
+  // Guías de neón en los bordes de la calzada: dibujan las dos avenidas hasta
+  // la plaza, el anillo de circunvalación y separan calle, acera y fachada.
+  const TRAMOS_GUIA = [[-132, -14], [14, 132]];
+  const TRAMOS_ANILLO_GUIA = [[-130, -20], [20, 130]];
+  for (const lado of [-1, 1]) {
+    const neonLado = lado < 0 ? neonSueloFrio : neonSueloCalido;
+    for (const [desde, hasta] of TRAMOS_GUIA) {
+      const largo = hasta - desde;
+      const medio = (desde + hasta) / 2;
+      const guiaX = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.016, largo), neonLado);
       guiaX.position.set(lado * 10.35, 0.045, medio);
       grupo.add(guiaX);
-      const guiaZ = new THREE.Mesh(new THREE.BoxGeometry(largo, 0.016, 0.09), lado < 0 ? neonSueloFrio : neonSueloCalido);
+      const guiaZ = new THREE.Mesh(new THREE.BoxGeometry(largo, 0.016, 0.09), neonLado);
       guiaZ.position.set(medio, 0.045, lado * 10.35);
       grupo.add(guiaZ);
     }
-  }
-  // Cuñas de dirección hacia la plaza en el centro de cada avenida.
-  for (let z = -54; z <= 54; z += 9) {
-    if (Math.abs(z) < 13) continue;
-    for (const ox of [-0.9, 0.9]) {
-      const punta = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.3, 3), neonSueloCalido);
-      punta.rotation.x = z < 0 ? Math.PI / 2 : -Math.PI / 2;
-      punta.position.set(ox, 0.045, z);
-      grupo.add(punta);
+    // Anillo de circunvalación: un carril de neón por sentido a ±74 m.
+    for (const [desde, hasta] of TRAMOS_ANILLO_GUIA) {
+      const largo = hasta - desde;
+      const medio = (desde + hasta) / 2;
+      const guiaX = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.016, largo), neonLado);
+      guiaX.position.set(medio, 0.045, lado * 74);
+      grupo.add(guiaX);
+      const guiaZ = new THREE.Mesh(new THREE.BoxGeometry(largo, 0.016, 0.1), neonLado);
+      guiaZ.position.set(lado * 74, 0.045, medio);
+      grupo.add(guiaZ);
     }
   }
-  for (let x = -54; x <= 54; x += 9) {
-    if (Math.abs(x) < 13) continue;
-    for (const oz of [-0.9, 0.9]) {
-      const punta = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.3, 3), neonSueloFrio);
-      punta.rotation.z = x < 0 ? -Math.PI / 2 : Math.PI / 2;
-      punta.position.set(x, 0.045, oz);
-      grupo.add(punta);
+  // Cuñas de dirección hacia la plaza en el centro de cada avenida
+  // (instanciadas: dos draw calls para todo el mapa).
+  {
+    const geoPunta = new THREE.ConeGeometry(0.38, 1.3, 3);
+    const calidas = [];
+    const frias = [];
+    for (let z = -126; z <= 126; z += 9) {
+      if (Math.abs(z) < 13) continue;
+      for (const ox of [-0.9, 0.9]) {
+        calidas.push({ x: ox, z, rx: z < 0 ? Math.PI / 2 : -Math.PI / 2, rz: 0 });
+      }
     }
+    for (let x = -126; x <= 126; x += 9) {
+      if (Math.abs(x) < 13) continue;
+      for (const oz of [-0.9, 0.9]) {
+        frias.push({ x, z: oz, rx: 0, rz: x < 0 ? -Math.PI / 2 : Math.PI / 2 });
+      }
+    }
+    const pos = new THREE.Vector3();
+    const uno = new THREE.Vector3(1, 1, 1);
+    const euler = new THREE.Euler();
+    const cuaternion = new THREE.Quaternion();
+    const matriz = new THREE.Matrix4();
+    const lotePuntas = (lista, material) => {
+      const lote = new THREE.InstancedMesh(geoPunta, material, lista.length);
+      lista.forEach((p, i) => {
+        pos.set(p.x, 0.045, p.z);
+        euler.set(p.rx, 0, p.rz);
+        cuaternion.setFromEuler(euler);
+        matriz.compose(pos, cuaternion, uno);
+        lote.setMatrixAt(i, matriz);
+      });
+      lote.instanceMatrix.needsUpdate = true;
+      grupo.add(lote);
+    };
+    lotePuntas(calidas, neonSueloCalido);
+    lotePuntas(frias, neonSueloFrio);
   }
 
-  // Líneas discontinuas de las dos avenidas: pintura desgastada que recibe luz
-  // y sombra en vez de brillar plana.
+  // Líneas discontinuas de las avenidas y pasos de cebra: pintura desgastada
+  // que recibe luz y sombra, toda en un único lote instanciado.
   const matLinea = new THREE.MeshStandardMaterial({
     color: 0xb9b39d,
     roughness: 0.82,
@@ -468,49 +527,52 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  for (let z = -60; z <= 60; z += 8) {
-    if (Math.abs(z) < 12) continue;
-    const linea = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 3.4), matLinea);
-    linea.rotation.x = -Math.PI / 2;
-    linea.position.set(-0.9, 0.02, z);
-    linea.receiveShadow = true;
-    grupo.add(linea);
-    const linea2 = linea.clone();
-    linea2.position.x = 0.9;
-    grupo.add(linea2);
-  }
-  for (let x = -60; x <= 60; x += 8) {
-    if (Math.abs(x) < 12) continue;
-    const linea = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.3), matLinea);
-    linea.rotation.x = -Math.PI / 2;
-    linea.position.set(x, 0.02, 0.9);
-    linea.receiveShadow = true;
-    grupo.add(linea);
-    const linea2 = linea.clone();
-    linea2.position.z = -0.9;
-    grupo.add(linea2);
-  }
-
-  // Pasos de cebra en las cuatro bocacalles.
-  for (const [cx, cz, ejeX] of [
-    [0, -12.6, true],
-    [0, 12.6, true],
-    [-12.6, 0, false],
-    [12.6, 0, false],
-  ]) {
-    for (let i = -5; i <= 5; i++) {
-      const franja = new THREE.Mesh(
-        ejeX ? new THREE.PlaneGeometry(1.1, 3.2) : new THREE.PlaneGeometry(3.2, 1.1),
-        matLinea
-      );
-      franja.rotation.x = -Math.PI / 2;
-      franja.position.set(cx + (ejeX ? i * 2.1 : 0), 0.021, cz + (ejeX ? 0 : i * 2.1));
-      franja.receiveShadow = true;
-      grupo.add(franja);
+  {
+    const geoPlano = new THREE.PlaneGeometry(1, 1);
+    geoPlano.rotateX(-Math.PI / 2);
+    const marcas = [];
+    for (let z = -128; z <= 128; z += 8) {
+      if (Math.abs(z) < 12) continue;
+      for (const ox of [-0.9, 0.9]) marcas.push({ x: ox, z, sx: 0.3, sz: 3.4 });
     }
+    for (let x = -128; x <= 128; x += 8) {
+      if (Math.abs(x) < 12) continue;
+      for (const oz of [-0.9, 0.9]) marcas.push({ x, z: oz, sx: 3.4, sz: 0.3 });
+    }
+    // Pasos de cebra en las bocacalles del centro y del anillo exterior.
+    for (const [cx, cz, ejeX] of [
+      [0, -12.6, true],
+      [0, 12.6, true],
+      [-12.6, 0, false],
+      [12.6, 0, false],
+      [0, -76, true],
+      [0, 76, true],
+      [-76, 0, false],
+      [76, 0, false],
+    ]) {
+      for (let i = -5; i <= 5; i++) {
+        marcas.push({
+          x: cx + (ejeX ? i * 2.1 : 0),
+          z: cz + (ejeX ? 0 : i * 2.1),
+          sx: ejeX ? 1.1 : 3.2,
+          sz: ejeX ? 3.2 : 1.1,
+          y: 0.021,
+        });
+      }
+    }
+    const lote = new THREE.InstancedMesh(geoPlano, matLinea, marcas.length);
+    const matriz = new THREE.Matrix4();
+    marcas.forEach((m, i) => {
+      matriz.makeScale(m.sx, 1, m.sz);
+      matriz.setPosition(m.x, m.y ?? 0.02, m.z);
+      lote.setMatrixAt(i, matriz);
+    });
+    lote.instanceMatrix.needsUpdate = true;
+    lote.receiveShadow = true;
+    grupo.add(lote);
   }
 
-  // Tapas de alcantarilla y charcos.
+  // Tapas de alcantarilla y charcos repartidos por todo el distrito.
   const matCharca = new THREE.MeshPhysicalMaterial({
     color: 0x1b2732,
     roughness: 0.05,
@@ -524,24 +586,41 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   });
-  for (let i = 0; i < 14; i++) {
-    const charco = new THREE.Mesh(new THREE.CircleGeometry(0.55 + Math.random() * 1.5, 28), matCharca);
-    charco.rotation.x = -Math.PI / 2;
-    charco.scale.set(1 + Math.random() * 0.7, 0.7 + Math.random() * 0.5, 1);
-    charco.position.set(-11 + Math.random() * 22, 0.013, -11 + Math.random() * 22);
-    charco.renderOrder = 1;
-    grupo.add(charco);
+  const geoCharco = new THREE.CircleGeometry(1, 28);
+  geoCharco.rotateX(-Math.PI / 2);
+  {
+    const lote = new THREE.InstancedMesh(geoCharco, matCharca, 34);
+    const matriz = new THREE.Matrix4();
+    for (let i = 0; i < 34; i++) {
+      const r = 0.55 + Math.random() * 1.5;
+      matriz.makeScale(r * (1 + Math.random() * 0.7), 1, r * (0.7 + Math.random() * 0.5));
+      matriz.setPosition((Math.random() * 2 - 1) * 108, 0.013, (Math.random() * 2 - 1) * 108);
+      lote.setMatrixAt(i, matriz);
+    }
+    lote.instanceMatrix.needsUpdate = true;
+    lote.renderOrder = 1;
+    grupo.add(lote);
   }
-  for (let i = 0; i < 10; i++) {
-    const tapa = new THREE.Mesh(new THREE.CircleGeometry(0.52, 32), matMetalOscuro);
-    tapa.rotation.x = -Math.PI / 2;
-    tapa.position.set(-30 + Math.random() * 60, 0.016, -30 + Math.random() * 60);
-    tapa.receiveShadow = true;
-    grupo.add(tapa);
+  {
+    const geo = new THREE.CircleGeometry(0.52, 32);
+    geo.rotateX(-Math.PI / 2);
+    const lote = new THREE.InstancedMesh(geo, matMetalOscuro, 22);
+    const matriz = new THREE.Matrix4();
+    for (let i = 0; i < 22; i++) {
+      matriz.makeTranslation((Math.random() * 2 - 1) * 100, 0.016, (Math.random() * 2 - 1) * 100);
+      lote.setMatrixAt(i, matriz);
+    }
+    lote.instanceMatrix.needsUpdate = true;
+    lote.receiveShadow = true;
+    grupo.add(lote);
   }
 
   // --- Edificios y props --------------------------------------------------
   const torres = [];
+  // Rayas de neón de los carriles de wall-run: se acumulan aquí y se montan
+  // como dos lotes instanciados (frío/cálido) al final del distrito.
+  const rayasRutaFrias = [];
+  const rayasRutaCalidas = [];
 
   // Detalles arquitectónicos agrupados para reducir las llamadas de dibujo.
   const detallesArquitectonicos = new Map();
@@ -679,27 +758,31 @@ export function crearCiudad({ calidad = 'media' } = {}) {
       grupo.add(panel);
     }
 
-    // --- Carriles de wall-run en las fachadas que dan a las avenidas ------
+    // --- Carriles de wall-run en fachadas de avenidas y anillo exterior ----
+    // Se marcan las caras que dan a las avenidas centrales (x/z ≈ ±12..21) y
+    // al anillo de circunvalación (x/z ≈ ±89..95) para que el mapa ampliado
+    // conserve carriles de pared también en el casco exterior.
+    const esCaraLadoNeg = (v) => (v >= -21 && v <= -11.5) || (v >= -95 && v <= -88.5);
+    const esCaraLadoPos = (v) => (v >= 11.5 && v <= 21) || (v >= 88.5 && v <= 95);
     if (alto >= 8) {
       const caras = [];
-      if (c.max[0] >= -17 && c.max[0] <= -12) caras.push({ eje: 'x', pos: c.max[0] + 0.06, rotY: Math.PI / 2 });
-      if (c.min[0] >= 12 && c.min[0] <= 17) caras.push({ eje: 'x', pos: c.min[0] - 0.06, rotY: -Math.PI / 2 });
-      if (c.max[2] >= -17 && c.max[2] <= -12) caras.push({ eje: 'z', pos: c.max[2] + 0.06, rotY: 0 });
-      if (c.min[2] >= 12 && c.min[2] <= 17) caras.push({ eje: 'z', pos: c.min[2] - 0.06, rotY: Math.PI });
+      if (esCaraLadoNeg(c.max[0])) caras.push({ eje: 'x', pos: c.max[0] + 0.06, rotY: Math.PI / 2 });
+      if (esCaraLadoPos(c.min[0])) caras.push({ eje: 'x', pos: c.min[0] - 0.06, rotY: -Math.PI / 2 });
+      if (esCaraLadoNeg(c.max[2])) caras.push({ eje: 'z', pos: c.max[2] + 0.06, rotY: 0 });
+      if (esCaraLadoPos(c.min[2])) caras.push({ eje: 'z', pos: c.min[2] - 0.06, rotY: Math.PI });
       for (const cara of caras) {
         const desde = cara.eje === 'x' ? c.min[2] + 2.2 : c.min[0] + 2.2;
         const hasta = cara.eje === 'x' ? c.max[2] - 1.6 : c.max[0] - 1.6;
         let i = 0;
-        for (let p = desde; p <= hasta && i < 14; p += 3.2, i++) {
+        for (let p = desde; p <= hasta && i < 16; p += 3.2, i++) {
           for (const yy of [3.0, 4.15]) {
-            const raya = new THREE.Mesh(
-              new THREE.PlaneGeometry(2.2, 0.14),
-              i % 2 === 0 ? neonRuta : neonRutaCalida
-            );
-            if (cara.eje === 'x') raya.position.set(cara.pos, yy, p);
-            else raya.position.set(p, yy, cara.pos);
-            raya.rotation.y = cara.rotY;
-            grupo.add(raya);
+            const raya = {
+              x: cara.eje === 'x' ? cara.pos : p,
+              y: yy,
+              z: cara.eje === 'x' ? p : cara.pos,
+              rotY: cara.rotY,
+            };
+            (i % 2 === 0 ? rayasRutaFrias : rayasRutaCalidas).push(raya);
           }
         }
       }
@@ -738,12 +821,17 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     const mat = materialContenedor(color);
     grupo.add(caja(ancho, alto, fondo, mat, x, y, z));
     manchasCiudad.push({ x, z, ancho: ancho + 2, fondo: fondo + 2, y: 0.014 });
-    // Costillas y puertas.
+    // Costillas y puertas (sin sombra propia: la caja principal ya proyecta).
     for (let i = -2; i <= 2; i++) {
-      grupo.add(caja(ancho + 0.04, alto - 0.2, 0.06, matMetalOscuro, x, y, z + i * (fondo / 6)));
+      const costilla = caja(ancho + 0.04, alto - 0.2, 0.06, matMetalOscuro, x, y, z + i * (fondo / 6));
+      costilla.castShadow = false;
+      grupo.add(costilla);
     }
-    grupo.add(caja(0.08, alto - 0.28, fondo + 0.04, matMetalOscuro, x - ancho * 0.18, y, z));
+    const puerta = caja(0.08, alto - 0.28, fondo + 0.04, matMetalOscuro, x - ancho * 0.18, y, z);
+    puerta.castShadow = false;
+    grupo.add(puerta);
     const marca = caja(ancho * 0.55, 0.34, 0.04, matCinta, x, y + alto * 0.24, z + fondo / 2 + 0.04);
+    marca.castShadow = false;
     grupo.add(marca);
   }
 
@@ -770,14 +858,20 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     // Parabrisas y luneta inclinados y ventanillas laterales.
     const parabrisas = caja(anchoCab * 0.82, alto * 0.3, 0.05, matCristalCoche, x, baseY + alto * 0.76, zCab + largoCab * 0.49);
     parabrisas.rotation.x = -0.52;
+    parabrisas.castShadow = false;
     grupo.add(parabrisas);
     const luneta = caja(anchoCab * 0.82, alto * 0.26, 0.05, matCristalCoche, x, baseY + alto * 0.77, zCab - largoCab * 0.49);
     luneta.rotation.x = 0.5;
+    luneta.castShadow = false;
     grupo.add(luneta);
     for (const lado of [-1, 1]) {
-      grupo.add(caja(0.05, alto * 0.24, largoCab * 0.72, matCristalCoche, x + lado * (anchoCab / 2 + 0.015), baseY + alto * 0.76, zCab));
+      const ventanilla = caja(0.05, alto * 0.24, largoCab * 0.72, matCristalCoche, x + lado * (anchoCab / 2 + 0.015), baseY + alto * 0.76, zCab);
+      ventanilla.castShadow = false;
+      grupo.add(ventanilla);
       // Retrovisores.
-      grupo.add(caja(0.16, 0.07, 0.14, paint, x + lado * (ancho / 2 + 0.07), baseY + alto * 0.68, zCab + largoCab * 0.34));
+      const retrovisor = caja(0.16, 0.07, 0.14, paint, x + lado * (ancho / 2 + 0.07), baseY + alto * 0.68, zCab + largoCab * 0.34);
+      retrovisor.castShadow = false;
+      grupo.add(retrovisor);
     }
     // Ruedas con neumático y llanta.
     const radio = alto * 0.21;
@@ -796,15 +890,18 @@ export function crearCiudad({ calidad = 'media' } = {}) {
         grupo.add(llanta);
       }
     }
-    // Parachoques, faros y pilotos.
+    // Parachoques, faros y pilotos (detalles sin sombra propia).
     for (const delante of [-1, 1]) {
-      grupo.add(caja(ancho * 1.02, alto * 0.11, 0.14, matMetalOscuro, x, baseY + alto * 0.32, z + delante * (fondo / 2 + 0.02)));
+      const parachoques = caja(ancho * 1.02, alto * 0.11, 0.14, matMetalOscuro, x, baseY + alto * 0.32, z + delante * (fondo / 2 + 0.02));
+      parachoques.castShadow = false;
+      grupo.add(parachoques);
     }
     for (const lado of [-1, 1]) {
       const faro = caja(ancho * 0.2, alto * 0.1, 0.06, matLuzCalida, x + lado * ancho * 0.3, baseY + alto * 0.46, z + fondo / 2 + 0.06);
       faro.castShadow = false;
       grupo.add(faro);
       const piloto = caja(ancho * 0.18, alto * 0.08, 0.06, matPiloto, x + lado * ancho * 0.3, baseY + alto * 0.46, z - fondo / 2 - 0.06);
+      piloto.castShadow = false;
       grupo.add(piloto);
     }
     manchasCiudad.push({ x, z, ancho: ancho + 1.8, fondo: fondo + 1.8, y: 0.013 });
@@ -952,6 +1049,23 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     { x: -32.0, z: 12.15, escala: 0.94, tono: 2 },
     { x: 31.0, z: 12.15, escala: 0.98, tono: 4 },
     { x: 47.0, z: 12.15, escala: 1.05, tono: 0 },
+    // Anillo exterior: avenidas hasta ±132 y esquinas de la acera perimetral.
+    { x: -12.15, z: -98.0, escala: 1.0, tono: 1 },
+    { x: -12.15, z: -112.0, escala: 1.06, tono: 3 },
+    { x: -12.15, z: 84.0, escala: 0.94, tono: 2 },
+    { x: 12.15, z: -104.0, escala: 1.04, tono: 0 },
+    { x: 12.15, z: -88.0, escala: 0.92, tono: 4 },
+    { x: 12.15, z: 94.0, escala: 1.02, tono: 1 },
+    { x: 12.15, z: 112.0, escala: 0.98, tono: 3 },
+    { x: -96.0, z: -12.15, escala: 1.0, tono: 2 },
+    { x: -112.0, z: -12.15, escala: 1.05, tono: 0 },
+    { x: 86.0, z: -12.15, escala: 0.94, tono: 4 },
+    { x: 102.0, z: 12.15, escala: 1.0, tono: 1 },
+    { x: -104.0, z: 12.15, escala: 0.95, tono: 3 },
+    { x: -86.8, z: -86.8, escala: 0.96, tono: 0 },
+    { x: 86.8, z: -86.8, escala: 1.02, tono: 2 },
+    { x: 86.8, z: 86.8, escala: 0.94, tono: 4 },
+    { x: -86.8, z: 86.8, escala: 1.0, tono: 1 },
   ];
   const vegetacion = crearVegetacion({ arboles: ARBOLES_D09 });
   grupo.add(vegetacion.grupo);
@@ -1028,8 +1142,13 @@ export function crearCiudad({ calidad = 'media' } = {}) {
   const papeleras = [
     [-12.1, -27.5], [12.1, -24.5], [-12.1, 40.0], [12.1, 39.0],
     [-41.0, 12.15], [39.0, -12.15],
+    [-12.1, -84.0], [12.1, 90.0], [-12.1, 116.0], [12.1, -116.0],
+    [-96.0, 12.1], [98.0, -12.1],
   ];
-  const hidrantes = [[-10.8, -10.8], [10.8, 10.8], [12.1, -43.0], [-12.1, 44.0]];
+  const hidrantes = [
+    [-10.8, -10.8], [10.8, 10.8], [12.1, -43.0], [-12.1, 44.0],
+    [-10.8, 77.0], [10.8, -77.0], [77.0, 10.8], [-77.0, -10.8],
+  ];
   const gruposPapeleras = [];
   for (const [x, z] of papeleras) {
     const g = new THREE.Group();
@@ -1069,6 +1188,10 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     { x: 12.15, z: -14.6, giro: 0 },
     { x: -12.15, z: 42.6, giro: 0 },
     { x: 12.15, z: 39.5, giro: 0 },
+    { x: -12.15, z: -102.0, giro: 0 },
+    { x: 12.15, z: -98.0, giro: 0 },
+    { x: -12.15, z: 100.0, giro: 0 },
+    { x: 12.15, z: 104.0, giro: 0 },
   ];
   const gruposBancos = [];
   for (const banco of bancos) {
@@ -1185,6 +1308,12 @@ export function crearCiudad({ calidad = 'media' } = {}) {
   letrero('DISTRITO 09', 'ACCESO RESTRINGIDO', 39.88, 9.2, -22, 7.4, 1.85, '#ff6fae', -Math.PI / 2);
   letrero('SECTOR 7', null, -30, 6.2, -13.88, 4.8, 1.2, '#8ffcff', 0);
   letrero('MANTENIMIENTO', null, 14.12, 8.5, 24, 5.6, 1.4, '#ffb347', -Math.PI / 2);
+  // Carteles del anillo exterior, colgados de las fachadas que miran al centro.
+  letrero('ANILLO EXTERIOR', 'SECTOR 12', -39, 8.2, 95.88, 11.5, 1.7, '#ffb347', Math.PI);
+  letrero('ZONA INDUSTRIAL', 'ACCESO 30', 39, 8.8, -95.88, 10.5, 1.6, '#8ffcff', 0);
+  letrero('ZONA FRANCA', null, -91.88, 9.6, -41, 8.4, 1.6, '#ff6fae', Math.PI / 2);
+  letrero('MERCADO', 'ABIERTO 24H', 91.88, 7.2, 41, 8.4, 1.6, '#8ffcff', -Math.PI / 2);
+  letrero('SECTOR 9', null, -19.88, 7.5, -114, 7.2, 1.5, '#ffb347', Math.PI / 2);
 
   // --- Farolas ------------------------------------------------------------
   // Charco de luz cálida sobre el asfalto: ancla cada farola al suelo y da
@@ -1199,33 +1328,64 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     depthWrite: false,
     toneMapped: false,
   });
-  function farola(x, z, giro = 0) {
-    const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 6.2, 8), matMetalOscuro);
-    poste.position.set(x, 3.1, z);
-    poste.castShadow = true;
-    grupo.add(poste);
-    const brazo = caja(1.3, 0.12, 0.12, matMetalOscuro, x + Math.cos(giro) * 0.6, 6.1, z + Math.sin(giro) * 0.6);
-    brazo.rotation.y = giro;
-    grupo.add(brazo);
-    const lx = x + Math.cos(giro) * 1.15;
-    const lz = z + Math.sin(giro) * 1.15;
-    const bulbo = caja(0.34, 0.13, 0.2, matLuzCalida, lx, 6.02, lz);
-    grupo.add(bulbo);
-    glowSprite(texGlowCalido, 0xffd18a, 1.9, lx, 6.0, lz, 0.52);
-    const charcoLuz = new THREE.Mesh(geoCharcoLuz, matCharcoLuz);
-    charcoLuz.rotation.x = -Math.PI / 2;
-    charcoLuz.position.set(lx, 0.033, lz);
-    grupo.add(charcoLuz);
+  // Farolas de las avenidas (hasta ±124) y del anillo exterior. Postes,
+  // brazos, bulbos y charcos de luz van instanciados; solo los sprites de
+  // resplandor son individuales.
+  const farolasD09 = [];
+  for (let z = -124; z <= 124; z += 24) {
+    if (Math.abs(z) < 13) continue;
+    farolasD09.push([-13.4, z], [13.4, z]);
   }
-  for (let z = -56; z <= 56; z += 16) {
-    if (Math.abs(z) < 12) continue;
-    farola(-13.4, z, 0);
-    farola(13.4, z, Math.PI);
+  for (let x = -124; x <= 124; x += 24) {
+    if (Math.abs(x) < 13) continue;
+    farolasD09.push([x, -13.4], [x, 13.4]);
   }
-  for (let x = -56; x <= 56; x += 16) {
-    if (Math.abs(x) < 12) continue;
-    farola(x, -13.4, Math.PI / 2);
-    farola(x, 13.4, -Math.PI / 2);
+  for (const v of [-116, -68, 68, 116]) {
+    farolasD09.push([v, -88.5], [v, 88.5], [-88.5, v], [88.5, v]);
+  }
+  {
+    const datos = farolasD09.map(([x, z]) => {
+      const giro = Math.atan2(-z, -x);
+      return { x, z, giro, lx: x + Math.cos(giro) * 1.15, lz: z + Math.sin(giro) * 1.15 };
+    });
+    const geoPoste = new THREE.CylinderGeometry(0.09, 0.13, 6.2, 8);
+    const geoBrazo = new THREE.BoxGeometry(1.3, 0.12, 0.12);
+    const geoBulbo = new THREE.BoxGeometry(0.34, 0.13, 0.2);
+    const lotePostes = new THREE.InstancedMesh(geoPoste, matMetalOscuro, datos.length);
+    const loteBrazos = new THREE.InstancedMesh(geoBrazo, matMetalOscuro, datos.length);
+    const loteBulbos = new THREE.InstancedMesh(geoBulbo, matLuzCalida, datos.length);
+    const loteCharco = new THREE.InstancedMesh(geoCharcoLuz, matCharcoLuz, datos.length);
+    const matriz = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    const uno = new THREE.Vector3(1, 1, 1);
+    const cuaternion = new THREE.Quaternion();
+    const euler = new THREE.Euler();
+    const giroCuaterniones = (giro) => {
+      euler.set(0, -giro, 0);
+      return cuaternion.setFromEuler(euler);
+    };
+    datos.forEach((f, i) => {
+      matriz.makeTranslation(f.x, 3.1, f.z);
+      lotePostes.setMatrixAt(i, matriz);
+      pos.set(f.x + Math.cos(f.giro) * 0.6, 6.1, f.z + Math.sin(f.giro) * 0.6);
+      matriz.compose(pos, giroCuaterniones(f.giro), uno);
+      loteBrazos.setMatrixAt(i, matriz);
+      matriz.makeTranslation(f.lx, 6.02, f.lz);
+      loteBulbos.setMatrixAt(i, matriz);
+      // Charco de luz: disco tumbado (-PI/2 en X) y orientado hacia su bulbo.
+      pos.set(f.lx, 0.033, f.lz);
+      euler.set(-Math.PI / 2, 0, 0);
+      cuaternion.setFromEuler(euler);
+      matriz.compose(pos, cuaternion, uno);
+      loteCharco.setMatrixAt(i, matriz);
+      glowSprite(texGlowCalido, 0xffd18a, 1.9, f.lx, 6.0, f.lz, 0.52);
+    });
+    for (const lote of [lotePostes, loteBrazos, loteBulbos, loteCharco]) {
+      lote.instanceMatrix.needsUpdate = true;
+      grupo.add(lote);
+    }
+    lotePostes.castShadow = true;
+    loteCharco.renderOrder = 1;
   }
 
   // Semáforos en la intersección.
@@ -1243,8 +1403,14 @@ export function crearCiudad({ calidad = 'media' } = {}) {
   }
   semaforo(-13.2, -13.2, Math.PI / 4);
   semaforo(13.2, 13.2, -Math.PI / 4);
+  semaforo(-13.2, -77.4, Math.PI / 4);
+  semaforo(13.2, -77.4, (Math.PI * 3) / 4);
+  semaforo(-13.2, 77.4, -Math.PI / 4);
+  semaforo(13.2, 77.4, (-Math.PI * 3) / 4);
 
-  // --- Apariciones: anillos de energía y haces guía ----------------------
+  // --- Apariciones: 30 anillos de energía y haces guía instanciados ------
+  // CIAN (equipo 0) y ÁMBAR (equipo 1) tienen su propio lote; así 30 puntos
+  // de aparición cuestan 7 draw calls en vez de ~120.
   const geoHazSpawn = new THREE.CylinderGeometry(1.05, 1.35, 9, 16, 1, true);
   const matHazFrio = new THREE.MeshBasicMaterial({
     color: 0x7defff,
@@ -1265,6 +1431,7 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     toneMapped: false,
   });
   const geoDiscoSpawn = new THREE.CircleGeometry(2.2, 22);
+  geoDiscoSpawn.rotateX(-Math.PI / 2);
   const matDiscoSpawn = new THREE.MeshBasicMaterial({
     map: texGlowFrio,
     color: 0x8ffcff,
@@ -1274,31 +1441,82 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     depthWrite: false,
     toneMapped: false,
   });
-  APARICIONES_RED.forEach((a, i) => {
-    const calido = i % 2 === 1;
-    const anillo = new THREE.Mesh(
-      new THREE.TorusGeometry(0.95, 0.04, 6, 28),
-      new THREE.MeshBasicMaterial({
-        color: calido ? 0xffc46b : 0x8ffcff,
+  const matDiscoSpawnCalido = new THREE.MeshBasicMaterial({
+    map: texGlowCalido,
+    color: 0xffc46b,
+    transparent: true,
+    opacity: 0.45,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const geoAnilloSpawn = new THREE.TorusGeometry(0.95, 0.04, 6, 28);
+  const ANILLOS_SPAWN = [
+    {
+      equipo: 0,
+      color: 0x8ffcff,
+      matAnillo: new THREE.MeshBasicMaterial({
+        color: 0x8ffcff,
         transparent: true,
         opacity: 0.5,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         toneMapped: false,
-      })
-    );
-    anillo.rotation.x = -Math.PI / 2;
-    anillo.position.set(a.x, a.y + 0.045, a.z);
-    grupo.add(anillo);
-    animados.anillos.push(anillo);
-    const disco = new THREE.Mesh(geoDiscoSpawn, matDiscoSpawn);
-    disco.rotation.x = -Math.PI / 2;
-    disco.position.set(a.x, a.y + 0.03, a.z);
-    grupo.add(disco);
-    const haz = new THREE.Mesh(geoHazSpawn, calido ? matHazCalido : matHazFrio);
-    haz.position.set(a.x, a.y + 4.5, a.z);
-    grupo.add(haz);
-  });
+      }),
+      matDisco: matDiscoSpawn,
+      matHaz: matHazFrio,
+    },
+    {
+      equipo: 1,
+      color: 0xffc46b,
+      matAnillo: new THREE.MeshBasicMaterial({
+        color: 0xffc46b,
+        transparent: true,
+        opacity: 0.5,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+      matDisco: matDiscoSpawnCalido,
+      matHaz: matHazCalido,
+    },
+  ];
+  {
+    const matriz = new THREE.Matrix4();
+    const datosPorEquipo = [[], []];
+    APARICIONES_RED.forEach((a, i) => {
+      const equipo = a.equipo === 1 || (a.equipo == null && i % 2 === 1) ? 1 : 0;
+      datosPorEquipo[equipo].push({ x: a.x, y: a.y, z: a.z, fase: i * 0.7, vel: 0.12 + (i % 4) * 0.03 });
+    });
+    datosPorEquipo.forEach((datos, equipo) => {
+      const def = ANILLOS_SPAWN[equipo];
+      const n = datos.length;
+      // Discos y haces son estáticos: matriz fija.
+      const loteDiscos = new THREE.InstancedMesh(geoDiscoSpawn, def.matDisco, n);
+      const loteHaces = new THREE.InstancedMesh(geoHazSpawn, def.matHaz, n);
+      datos.forEach((d, i) => {
+        matriz.makeTranslation(d.x, d.y + 0.03, d.z);
+        loteDiscos.setMatrixAt(i, matriz);
+        matriz.makeTranslation(d.x, d.y + 4.5, d.z);
+        loteHaces.setMatrixAt(i, matriz);
+      });
+      loteDiscos.instanceMatrix.needsUpdate = true;
+      loteDiscos.renderOrder = 1;
+      loteHaces.instanceMatrix.needsUpdate = true;
+      grupo.add(loteDiscos, loteHaces);
+      // Anillos: giran y laten; se actualizan por instancia cada fotograma.
+      const loteAnillos = new THREE.InstancedMesh(geoAnilloSpawn, def.matAnillo, n);
+      loteAnillos.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      datos.forEach((d, i) => {
+        matriz.makeRotationX(-Math.PI / 2);
+        matriz.setPosition(d.x, d.y + 0.045, d.z);
+        loteAnillos.setMatrixAt(i, matriz);
+      });
+      loteAnillos.instanceMatrix.needsUpdate = true;
+      grupo.add(loteAnillos);
+      animados.anillosSpawn.push({ lote: loteAnillos, datos, material: def.matAnillo });
+    });
+  }
 
   // --- Antenas y balizas de azotea ---------------------------------------
   for (const t of torres) {
@@ -1325,22 +1543,23 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     opacity: 0.34,
     toneMapped: false,
   });
-  for (let i = 0; i < 40; i++) {
-    const ang = (i / 40) * Math.PI * 2 + Math.random() * 0.06;
-    const radio = 88 + Math.random() * 66;
-    const alto = 12 + Math.random() * 62;
-    const ancho = 6 + Math.random() * 14;
+  // El skyline queda fuera del mapa ampliado (±140): radio 172..270 m.
+  for (let i = 0; i < 48; i++) {
+    const ang = (i / 48) * Math.PI * 2 + Math.random() * 0.05;
+    const radio = 172 + Math.random() * 98;
+    const alto = 18 + Math.random() * 78;
+    const ancho = 8 + Math.random() * 16;
     const torre = new THREE.Mesh(new THREE.BoxGeometry(ancho, alto, ancho * 0.85), matLejano);
     torre.position.set(Math.cos(ang) * radio, alto / 2 - 1, Math.sin(ang) * radio);
     grupo.add(torre);
     if (Math.random() < 0.36) {
       const ventana = new THREE.Mesh(new THREE.PlaneGeometry(ancho * 0.55, 1.1), matVentanaLejana);
-      ventana.position.set(torre.position.x, alto * 0.35, torre.position.z + ancho * 0.43);
+      ventana.position.set(torre.position.x, alto * 0.35, torre.position.z + ancho * 0.45);
       ventana.rotation.y = Math.PI;
       grupo.add(ventana);
     }
-    if (i % 9 === 0) {
-      const baliza = caja(0.35, 0.35, 0.35, matBaliza, torre.position.x, alto + 0.3, torre.position.z);
+    if (i % 8 === 0) {
+      const baliza = caja(0.4, 0.4, 0.4, matBaliza, torre.position.x, alto + 0.3, torre.position.z);
       grupo.add(baliza);
       animados.balizas.push({ malla: baliza, fase: Math.random() * 6.28, tipo: 'roja' });
     }
@@ -1353,17 +1572,19 @@ export function crearCiudad({ calidad = 'media' } = {}) {
   grupo.add(hemi);
 
   const sol = new THREE.DirectionalLight(0xffd8ae, 2.65);
-  sol.position.set(-46, 44, -62);
+  // Misma dirección rasante noroeste, alejada para que la cámara de sombras
+  // cubra todo el Distrito 09 ampliado (±140 m).
+  sol.position.set(-108, 102, -146);
   sol.castShadow = true;
   sol.shadow.mapSize.set(presetActual.sombra, presetActual.sombra);
-  sol.shadow.camera.left = -66;
-  sol.shadow.camera.right = 66;
-  sol.shadow.camera.top = 66;
-  sol.shadow.camera.bottom = -66;
-  sol.shadow.camera.near = 1;
-  sol.shadow.camera.far = 220;
-  sol.shadow.bias = -0.00035;
-  sol.shadow.normalBias = 0.028;
+  sol.shadow.camera.left = -162;
+  sol.shadow.camera.right = 162;
+  sol.shadow.camera.top = 162;
+  sol.shadow.camera.bottom = -162;
+  sol.shadow.camera.near = 20;
+  sol.shadow.camera.far = 520;
+  sol.shadow.bias = -0.0005;
+  sol.shadow.normalBias = 0.05;
   sol.target.position.set(0, 2, 0);
   grupo.add(sol, sol.target);
 
@@ -1387,8 +1608,16 @@ export function crearCiudad({ calidad = 'media' } = {}) {
   luzEste.position.set(32, 8, 0);
   grupo.add(luzEste);
 
+  // Dos luces de relleno para el anillo exterior: cálida al sur, fría al norte.
+  const luzAnilloSur = new THREE.PointLight(0xffb067, 42, 95, 1.6);
+  luzAnilloSur.position.set(0, 12, 80);
+  grupo.add(luzAnilloSur);
+  const luzAnilloNorte = new THREE.PointLight(0x6ee8ff, 42, 95, 1.6);
+  luzAnilloNorte.position.set(0, 12, -80);
+  grupo.add(luzAnilloNorte);
+
   // --- Drones de tráfico aéreo -------------------------------------------
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 9; i++) {
     const sprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: texGlowCalido,
@@ -1404,10 +1633,10 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     grupo.add(sprite);
     animados.drones.push({
       sprite,
-      radio: 32 + Math.random() * 38,
-      altura: 18 + Math.random() * 20,
+      radio: 68 + Math.random() * 86,
+      altura: 22 + Math.random() * 28,
       fase: Math.random() * 6.28,
-      velocidad: 0.035 + Math.random() * 0.05,
+      velocidad: 0.03 + Math.random() * 0.04,
     });
   }
 
@@ -1420,9 +1649,44 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     lote.receiveShadow = true;
     grupo.add(lote);
   }
+  // Rayas de los carriles de wall-run: un lote por neón (2 draw calls).
+  {
+    const geoRaya = new THREE.PlaneGeometry(2.2, 0.14);
+    const pos = new THREE.Vector3();
+    const uno = new THREE.Vector3(1, 1, 1);
+    const euler = new THREE.Euler();
+    const cuaternion = new THREE.Quaternion();
+    const matriz = new THREE.Matrix4();
+    const loteRutas = (lista, material) => {
+      if (!lista.length) return;
+      const lote = new THREE.InstancedMesh(geoRaya, material, lista.length);
+      lista.forEach((r, i) => {
+        pos.set(r.x, r.y, r.z);
+        euler.set(0, r.rotY, 0);
+        cuaternion.setFromEuler(euler);
+        matriz.compose(pos, cuaternion, uno);
+        lote.setMatrixAt(i, matriz);
+      });
+      lote.instanceMatrix.needsUpdate = true;
+      grupo.add(lote);
+    };
+    loteRutas(rayasRutaFrias, neonRuta);
+    loteRutas(rayasRutaCalidas, neonRutaCalida);
+  }
+  const _dummyAnillo = new THREE.Object3D();
   function actualizar(dt) {
     t += dt;
     vegetacion.actualizar(dt, t);
+    for (const g of animados.anillosSpawn) {
+      g.datos.forEach((d, i) => {
+        _dummyAnillo.position.set(d.x, d.y + 0.045, d.z);
+        _dummyAnillo.rotation.set(-Math.PI / 2, 0, t * d.vel + d.fase);
+        _dummyAnillo.updateMatrix();
+        g.lote.setMatrixAt(i, _dummyAnillo.matrix);
+      });
+      g.lote.instanceMatrix.needsUpdate = true;
+      g.material.opacity = 0.36 + 0.16 * (0.5 + 0.5 * Math.sin(t * 2.4));
+    }
     for (let i = 0; i < animados.anillos.length; i++) {
       const a = animados.anillos[i];
       a.rotation.z = t * (0.12 + (i % 4) * 0.03) + i;
@@ -1457,6 +1721,8 @@ export function crearCiudad({ calidad = 'media' } = {}) {
     luzPlaza.intensity = 20 + Math.sin(t * 1.7) * 5;
     luzEste.intensity = 22 + Math.sin(t * 1.25 + 1.2) * 6;
     luzNorte.intensity = 22 + Math.sin(t * 1.4 + 2.4) * 6;
+    luzAnilloSur.intensity = 36 + Math.sin(t * 1.3 + 0.6) * 8;
+    luzAnilloNorte.intensity = 36 + Math.sin(t * 1.15 + 2.0) * 8;
     neonRuta.opacity = 0.34 + 0.14 * Math.sin(t * 2.6);
     neonRutaCalida.opacity = 0.34 + 0.14 * Math.sin(t * 2.6 + 1.7);
     matHazFrio.opacity = 0.07 + 0.035 * (0.5 + 0.5 * Math.sin(t * 2.1));

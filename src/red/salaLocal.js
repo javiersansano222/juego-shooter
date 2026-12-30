@@ -3,6 +3,7 @@
 // entrar / mover / irALaArena / disparar / enviarPartida / salir.
 import { crearListaJugadores, normalizarCodigo, validarCodigo } from '../logic/salas.js';
 import { normalizarCamuflajeLibre, normalizarClase } from '../logic/progresion.js';
+import { normalizarModoRed } from '../logic/modosRed.js';
 
 const PREFIJO = 'vatio:sala:';
 
@@ -11,7 +12,15 @@ function nuevoId() {
   return `j${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
 }
 
-export function crearSalaLocal({ codigo, nombre, clase = null, camuflaje = null, alCambiar = null, alEvento = null }) {
+export function crearSalaLocal({
+  codigo,
+  nombre,
+  clase = null,
+  camuflaje = null,
+  modo = 'todos',
+  alCambiar = null,
+  alEvento = null,
+}) {
   const codigoLimpio = normalizarCodigo(codigo);
   if (!validarCodigo(codigoLimpio)) throw new Error('Código de sala no válido');
 
@@ -23,6 +32,7 @@ export function crearSalaLocal({ codigo, nombre, clase = null, camuflaje = null,
   let nombreActual = String(nombre || 'UNIDAD').trim() || 'UNIDAD';
   let claseActual = normalizarClase(clase);
   let camuflajeActual = normalizarCamuflajeLibre(camuflaje);
+  let modoActual = normalizarModoRed(modo);
   let enArena = false;
   let cerrada = false;
   let ultimaPartida = null;
@@ -30,7 +40,7 @@ export function crearSalaLocal({ codigo, nombre, clase = null, camuflaje = null,
 
   function enviar(tipo, extra = {}) {
     if (cerrada) return;
-    canal.postMessage({
+    const mensaje = {
       tipo,
       id,
       nombre: nombreActual,
@@ -40,7 +50,10 @@ export function crearSalaLocal({ codigo, nombre, clase = null, camuflaje = null,
       enArena,
       pos: posicion,
       ...extra,
-    });
+    };
+    // Solo el anfitrión publica el modo de partida en su latido.
+    if (anfitrion()?.id === id) mensaje.modo = modoActual;
+    canal.postMessage(mensaje);
   }
 
   function anfitrion() {
@@ -98,13 +111,29 @@ export function crearSalaLocal({ codigo, nombre, clase = null, camuflaje = null,
       // Al recibir un saludo se responde para que el recién llegado nos vea.
       if (datos.tipo === 'hola' && eraNuevo) enviar('hola');
 
+      const cambioModo = datos.modo != null && datos.id === anfitrion()?.id
+        ? normalizarModoRed(datos.modo) !== modoActual
+        : false;
+      if (cambioModo) modoActual = normalizarModoRed(datos.modo);
+
       const cambioVisible =
         eraNuevo ||
+        cambioModo ||
         previo.enArena !== !!datos.enArena ||
         previo.nombre !== datos.nombre ||
         previo.clase !== clase ||
         previo.camuflaje !== camuflaje;
       if (cambioVisible) notificar();
+      return;
+    }
+
+    if (datos.tipo === 'modo') {
+      if (!esDelAnfitrion(datos)) return;
+      const nuevo = normalizarModoRed(datos.modo);
+      if (nuevo !== modoActual) {
+        modoActual = nuevo;
+        notificar();
+      }
       return;
     }
 
@@ -185,8 +214,20 @@ export function crearSalaLocal({ codigo, nombre, clase = null, camuflaje = null,
       enviar('estado');
       notificar();
     },
-    iniciarPartida({ limite = 10, inicio = Date.now() + 3350 } = {}) {
-      enviar('empezar', { limite, inicio });
+    iniciarPartida({ limite = 10, inicio = Date.now() + 3350, modo = modoActual } = {}) {
+      enviar('empezar', { limite, inicio, modo: normalizarModoRed(modo) });
+    },
+    cambiarModo(nuevo) {
+      if (cerrada || anfitrion()?.id !== id) return false;
+      const limpio = normalizarModoRed(nuevo);
+      if (limpio === modoActual) return true;
+      modoActual = limpio;
+      enviar('modo', { modo: limpio });
+      notificar();
+      return true;
+    },
+    get modo() {
+      return modoActual;
     },
     enviarDisparo(disparo) {
       enviar('disparo', { disparo });

@@ -4,6 +4,62 @@ Todas las versiones relevantes del proyecto. El detalle de sesiones y fases vive
 [README.md](README.md) y [diseno.md](diseno.md); el manual de juego está en
 [docs/MANUAL.md](docs/MANUAL.md) y la guía de exposición en [docs/DEFENSA.md](docs/DEFENSA.md).
 
+## [1.1.0] — 2026-12-30 — «Duelo en el Distrito 09»
+
+Ampliación multijugador y de movimiento: mapa para **30 operativos**, **duelo por equipos** y **apoyo de mano**
+en el wall-run.
+
+### Multijugador y mapa
+
+- **Distrito 09 ampliado a 280×280 m** (`LIMITES_CIUDAD`): se conserva el casco antiguo y se añade un anillo
+  exterior con 16 edificios, avenida de circunvalación con carriles de neón, dos pasarelas, dos escalerillas
+  a azoteas, contenedores, coches, barreras y tejados.
+- **30 apariciones únicas y libres** (`APARICIONES_RED`): 15 del equipo CIAN (sur/este) y 15 del equipo ÁMBAR
+  (norte/oeste), alternadas por índice y mirando al centro.
+- **Lógica pura de modos** (`src/logic/modosRed.js`): `MAX_JUGADORES_RED = 30`, `LIMITE_RED = 10`,
+  `LIMITE_EQUIPOS_RED = 20`, `MODOS_RED`, `normalizarModoRed`, `equipoDeIndice`, `siguienteAparicion` y
+  `nombreEquipo`.
+- **Duelo por equipos (CIAN vs ÁMBAR):** equipos alternos por índice ordenado de sala, tope de 30 jugadores,
+  sin fuego amigo (`puedeDaniar` en `avanzarProyectiles`), victoria por 20 bajas de equipo, respawn que
+  conserva el bando y avanza `+2` módulo 30, eventos y snapshots con `modo`, `equipo` y `puntosEquipo`.
+- **Vestíbulo:** selector de modo (solo el anfitrión), aforo `x / 30 OPERATIVOS`, distintivos CIAN/ÁMBAR,
+  botón «EMPEZAR DUELO» y sincronización del modo por latido y evento `modo` en `salaLocal`.
+- **HUD y resultado:** marcador CIAN/ÁMBAR con `· TÚ`, «PRIMERO A 20», tabla desplazable de hasta 30 filas
+  ordenada por bandos, resultado con ganador de equipo, marcador, clasificación con distintivos y avisos de
+  baja propios/rivales. `window.juego` expone `modoSala`, `modoRed`, `equipoRed`, `puntosEquipoRed` y
+  `maxJugadoresRed`.
+- **Render del mapa ampliado:** suelo, aceras, guías, líneas, pasos de cebra, charcos y horizonte escalados
+  al mapa de 280 m; farolas, árboles, mobiliario y carteles repartidos por el anillo; sombra direccional y
+  skyline ampliados. Instanciado de las 30 balizas de aparición (anillos animados por instancia, discos y
+  haces por equipo), carriles de wall-run, cuñas, líneas, farolas y recorte de sombras de piezas pequeñas de
+  coches y contenedores. Los avatares remotos llevan el acento de neón de su equipo.
+
+### Movimiento y primera persona
+
+- **Apoyo de mano en pared:** nuevos campos de estado `apoyando`, `apoyoPared`, `ladoPared` y `tiempoApoyo`;
+  ventana inicial de agarre de 0,36 s con más pegamento, gravedad reducida y tangente extra. El lado se
+  calcula respecto a la vista y el salto de pared recarga un 45 % del tiempo de pared para encadenar.
+- **Corrección de pared nula:** el wall-run usa `paredCercaAhora` en lugar de acceder a `e.pared` después de
+  limpiarlo.
+- **Primera persona:** `crearManoApoyo()` en `src/render/manos.js` (mano abierta enguantada con antebrazo),
+  plantada en el lado de la pared en `src/render/arma.js`; el arma se aparta e inclina según el apoyo y
+  `src/main.js` pasa `pared: { activo, lado, intensidad }` a `arma.actualizar`.
+
+### Pruebas, rendimiento y publicación
+
+- **Pruebas puras:** 93 comprobaciones (8 suites): +2 en movimiento (apoyo/lado/limpieza y freno de caída +
+  encadenado) y +5 en red (30 apariciones libres y 15/15, tope de 30 y rechazo del 31, sin fuego amigo con
+  puntuación/victoria/respawn +2, snapshots de equipos y propagación de modo en la sala local).
+- **Humo:** 110 comprobaciones en navegador real, con selector de modo, aforo 30, cambio sincronizado de
+  bando, entrada «DUELO POR EQUIPOS», HUD/marcador/tabla por equipos, marcador 19-0, victoria/derrota por
+  equipos y vuelta al vestíbulo conservando el modo. Nuevas capturas `sesion-09-*`.
+- **Rendimiento medido (1920×1080, Chrome con GPU):** 75 fps estables con vsync (13,3 ms) en el mapa
+  ampliado; sin límite, 90–137 fps en calidad media según la vista (101 fps en alta y 128 fps en baja),
+  ~960–1.800 llamadas y ~0,75–1,10 M triángulos.
+- **Publicación:** versión **1.1.0** en `package.json`, `package-lock.json`, `src/version.js`, `index.html`,
+  API y menú; documentación actualizada (`README.md`, `docs/MANUAL.md`, `docs/DEFENSA.md`, este historial);
+  `prueba-release` actualizada; tag `v1.1.0` y release de GitHub con `iron-veil-1.1.0-web.zip`.
+
 ## [1.0.0] — 2026-12-29 — «Archivos de la ciudad»
 
 Primera publicación final de **IRON VEIL**: juego completo, documentado, verificado y empaquetado.
@@ -76,4 +132,5 @@ Primera publicación final de **IRON VEIL**: juego completo, documentado, verifi
   anfitrión, ranking local, adaptador Supabase + SQL con RLS, rediseño visual, audio procedural con voz,
   perfil con XP/niveles, tres clases, diez camuflajes, mira, gestos/bailes y muerte animada.
 
+[1.1.0]: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0
 [1.0.0]: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0

@@ -79,8 +79,8 @@ try {
     'la portada da paso al menú principal de IRON VEIL con el botón Jugar'
   );
   afirmar(
-    titulo.version === versionPaquete && versionPaquete === '1.0.0' &&
-      titulo.pie.includes('v1.0.0') && titulo.versionMenu.includes('v1.0.0'),
+    titulo.version === versionPaquete && versionPaquete === '1.1.0' &&
+      titulo.pie.includes('v1.1.0') && titulo.versionMenu.includes('v1.1.0'),
     `la versión de publicación coincide en paquete, API y menú (v${titulo.version})`
   );
   await pagina.screenshot({ path: 'capturas/sesion-06-titulo.png' });
@@ -1083,6 +1083,62 @@ try {
   );
   await pagina.screenshot({ path: 'capturas/sesion-06-vestibulo.png' });
 
+  const lobbyModos = await pagina.evaluate(`({
+    botones: [...document.querySelectorAll('.lobby-modo-btn')].map((b) => b.dataset.modo),
+    activo: document.querySelector('.lobby-modo-btn.activa')?.dataset.modo,
+    capacidad: document.querySelector('.lobby-capacidad')?.textContent ?? '',
+    max: juego.maxJugadoresRed,
+    nota: document.querySelector('.lobby-modo-nota')?.textContent ?? '',
+  })`);
+  const lobbyModosB = await paginaB.evaluate(`({
+    deshabilitados: [...document.querySelectorAll('.lobby-modo-btn')].every((b) => b.disabled),
+    activo: document.querySelector('.lobby-modo-btn.activa')?.dataset.modo,
+  })`);
+  afirmar(
+    lobbyModos.botones.join(',') === 'todos,equipos' && lobbyModos.activo === 'todos' &&
+      lobbyModos.capacidad.includes('2 / 30') && lobbyModos.max === 30 && lobbyModos.nota.length > 20 &&
+      lobbyModosB.deshabilitados && lobbyModosB.activo === 'todos',
+    'el vestíbulo ofrece los dos modos, el aforo de 30 y solo el anfitrión puede cambiarlos'
+  );
+
+  await pagina.evaluate(`document.querySelector('.lobby-modo-btn[data-modo="equipos"]').click()`);
+  await esperar(300);
+  const equiposHost = await pagina.evaluate(`({
+    modo: juego.modoSala,
+    activo: document.querySelector('.lobby-modo-btn.activa')?.dataset.modo,
+    boton: document.querySelector('.menu-a-arena').textContent,
+    equipos: [...document.querySelectorAll('.menu-lista .equipo')].map((e) => e.textContent),
+    nota: document.querySelector('.lobby-modo-nota').textContent,
+  })`);
+  const equiposInv = await paginaB.evaluate(`({
+    modo: juego.modoSala,
+    activo: document.querySelector('.lobby-modo-btn.activa')?.dataset.modo,
+    equipos: [...document.querySelectorAll('.menu-lista .equipo')].map((e) => e.textContent),
+  })`);
+  afirmar(
+    equiposHost.modo === 'equipos' && equiposHost.activo === 'equipos' &&
+      equiposHost.boton === 'EMPEZAR DUELO' && equiposInv.modo === 'equipos' &&
+      equiposInv.activo === 'equipos' &&
+      equiposHost.equipos.join(',') === 'CIAN,ÁMBAR' && equiposInv.equipos.join(',') === 'ÁMBAR,CIAN' &&
+      equiposHost.nota.toLowerCase().includes('20'),
+    'el anfitrión cambia a duelo por equipos y el invitado ve su bando CIAN/ÁMBAR'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-09-vestibulo-equipos.png' });
+
+  await pagina.evaluate(`document.querySelector('.lobby-modo-btn[data-modo="todos"]').click()`);
+  await esperar(300);
+  const vueltaTodos = await pagina.evaluate(`({
+    modo: juego.modoSala,
+    boton: document.querySelector('.menu-a-arena').textContent,
+    equipos: document.querySelectorAll('.menu-lista .equipo').length,
+  })`);
+  const vueltaTodosB = await paginaB.evaluate(`juego.modoSala`);
+  afirmar(
+    vueltaTodos.modo === 'todos' && vueltaTodos.boton === 'EMPEZAR PARTIDA' &&
+      vueltaTodos.equipos === 0 && vueltaTodosB === 'todos',
+    'volver a todos contra todos limpia los bandos del vestíbulo'
+  );
+
   await pagina.evaluate(`document.querySelector('.menu-a-arena').click()`);
   await esperar(700);
   const arenaA = await pagina.evaluate(`({
@@ -1402,6 +1458,130 @@ try {
     `el ganador encabeza el ranking con 10 puntos (${JSON.stringify(rankingVisible.entradas)})`
   );
   await pagina.screenshot({ path: 'capturas/sesion-06-ranking.png' });
+
+  // --- Multijugador III: duelo por equipos (CIAN vs ÁMBAR) ---
+  await paginaB.evaluate('juego.salirDeSala()');
+  await esperar(350);
+  await pagina.evaluate(`document.querySelector('.menu-crear').click()`);
+  await esperar(400);
+  const codigoEquipos = await pagina.evaluate('juego.codigoSala');
+  await pagina.evaluate(`document.querySelector('.lobby-modo-btn[data-modo="equipos"]').click()`);
+  await esperar(250);
+  await paginaB.bringToFront();
+  await paginaB.evaluate(`document.querySelector('.menu-codigo').value = ''`);
+  await paginaB.type('.menu-codigo', codigoEquipos);
+  await paginaB.evaluate(`document.querySelector('.menu-unirse').click()`);
+  await esperar(650);
+  const equiposSala = await pagina.evaluate(`({
+    modo: juego.modoSala,
+    cap: document.querySelector('.lobby-capacidad').textContent,
+    boton: document.querySelector('.menu-a-arena').textContent,
+  })`);
+  const equiposSalaB = await paginaB.evaluate(`({
+    modo: juego.modoSala,
+    cap: document.querySelector('.lobby-capacidad').textContent,
+    lista: [...document.querySelectorAll('.menu-lista li')].map((li) => li.textContent).join('|'),
+  })`);
+  afirmar(
+    equiposSala.modo === 'equipos' && equiposSala.cap.includes('2 / 30') && equiposSala.boton === 'EMPEZAR DUELO' &&
+      equiposSalaB.modo === 'equipos' && equiposSalaB.cap.includes('2 / 30') &&
+      equiposSalaB.lista.includes('CIAN') && equiposSalaB.lista.includes('ÁMBAR'),
+    'la sala de duelo por equipos reúne a dos operativos con bando y aforo de 30'
+  );
+
+  await pagina.evaluate(`document.querySelector('.menu-a-arena').click()`);
+  await esperar(900);
+  const entradaEquipos = await pagina.evaluate(`({
+    titulo: document.querySelector('#entrada .titulo').textContent,
+    rival: document.querySelector('#entrada .ficha.rival b').textContent,
+  })`);
+  afirmar(
+    entradaEquipos.titulo === 'DUELO POR EQUIPOS' && entradaEquipos.rival === 'EQUIPO ÁMBAR',
+    'la entrada del duelo presenta al equipo rival'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-09-entrada-equipos.png' });
+  await pagina.evaluate('juego.saltarCuentaAtrasRed()');
+  await paginaB.evaluate('juego.saltarCuentaAtrasRed()');
+  await esperar(1400);
+  await pagina.bringToFront();
+  await pagina.waitForFunction('juego.jugando === true', { timeout: 6000, polling: 100 }).catch(() => {});
+  await paginaB.waitForFunction('juego.jugando === true', { timeout: 6000, polling: 100 }).catch(() => {});
+  await pagina.bringToFront();
+  await esperar(500);
+  const arenaEquiposA = await pagina.evaluate(`({
+    modo: juego.modoRed,
+    equipo: juego.equipoRed,
+    puntos: juego.puntosEquipoRed,
+    limite: juego.partidaRed?.limite,
+    marcador: document.getElementById('hud-marcador').innerText.replace(/\\s+/g, ' ').trim(),
+    marcadorVisible: !document.getElementById('hud-marcador').classList.contains('oculto'),
+    tabla: [...document.querySelectorAll('#hud-tabla .fila')].map((f) => f.innerText.replace(/\\s+/g, ' ').trim()),
+    tablaVisible: !document.getElementById('hud-tabla').classList.contains('oculto'),
+    objetivo: document.getElementById('hud-objetivo').innerText.replace(/\\s+/g, ' ').trim(),
+  })`);
+  const arenaEquiposB = await paginaB.evaluate(`({
+    modo: juego.modoRed,
+    equipo: juego.equipoRed,
+    marcador: document.getElementById('hud-marcador').innerText.replace(/\\s+/g, ' ').trim(),
+  })`);
+  afirmar(
+    arenaEquiposA.modo === 'equipos' && arenaEquiposA.equipo === 0 && arenaEquiposA.limite === 20 &&
+      arenaEquiposA.marcadorVisible && arenaEquiposA.marcador.includes('CIAN') &&
+      arenaEquiposA.marcador.includes('ÁMBAR') && arenaEquiposA.marcador.includes('TÚ') &&
+      arenaEquiposA.marcador.includes('20') && arenaEquiposA.tablaVisible &&
+      arenaEquiposA.tabla.length === 2 && arenaEquiposA.tabla[0].includes('CIAN') &&
+      arenaEquiposA.tabla[1].includes('ÁMBAR') && arenaEquiposA.objetivo.includes('DUELO POR EQUIPOS') &&
+      arenaEquiposB.modo === 'equipos' && arenaEquiposB.equipo === 1 &&
+      arenaEquiposB.marcador.includes('ÁMBAR · TÚ'),
+    'el duelo por equipos arranca a 20 con marcador, tabla y bando en el HUD'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-09-equipos.png' });
+
+  await pagina.evaluate('juego.anotarPuntosRed(19)');
+  await esperar(450);
+  const marcador19 = await pagina.evaluate(`({
+    puntos: juego.puntosEquipoRed,
+    marcador: document.getElementById('hud-marcador').innerText.replace(/\\s+/g, ' ').trim(),
+  })`);
+  await pagina.evaluate('juego.anotarPuntosRed(1)');
+  await esperar(700);
+  const resultadoEquiposA = await pagina.evaluate(`({
+    pantalla: juego.pantalla,
+    titulo: document.querySelector('.resultado h1').textContent,
+    datos: document.querySelector('.resultado').innerText.replace(/\\s+/g, ' ').trim(),
+    filas: document.querySelectorAll('.resultado .ranking .fila').length,
+    equipos: [...document.querySelectorAll('.resultado .ranking .equipo')].map((e) => e.textContent),
+  })`);
+  const resultadoEquiposB = await paginaB.evaluate(`({
+    pantalla: juego.pantalla,
+    titulo: document.querySelector('.resultado h1').textContent,
+  })`);
+  afirmar(
+    marcador19.puntos?.[0] === 19 && marcador19.puntos?.[1] === 0 && marcador19.marcador.includes('19'),
+    'las bajas de equipo actualizan el marcador compartido (19-0)'
+  );
+  afirmar(
+    resultadoEquiposA.pantalla === 'resultadoRed' && resultadoEquiposA.titulo === 'Victoria' &&
+      resultadoEquiposB.pantalla === 'resultadoRed' && resultadoEquiposB.titulo === 'Derrota' &&
+      resultadoEquiposA.datos.includes('CIAN 20') && resultadoEquiposA.datos.includes('EQUIPO CIAN') &&
+      resultadoEquiposA.filas === 2 && resultadoEquiposA.equipos.includes('CIAN') &&
+      resultadoEquiposA.equipos.includes('ÁMBAR'),
+    'la victoria de equipo decide la partida por 20 con clasificación por bandos'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-09-resultado-equipos.png' });
+  await pagina.evaluate(`document.querySelector('.resultado button').click()`);
+  await esperar(400);
+  const lobbyEquiposVuelta = await pagina.evaluate(`({
+    pantalla: juego.pantalla,
+    modo: juego.modoSala,
+    boton: document.querySelector('.menu-a-arena').textContent,
+    cap: document.querySelector('.lobby-capacidad').textContent,
+  })`);
+  afirmar(
+    lobbyEquiposVuelta.pantalla === 'sala' && lobbyEquiposVuelta.modo === 'equipos' &&
+      lobbyEquiposVuelta.boton === 'EMPEZAR DUELO' && lobbyEquiposVuelta.cap.includes('2 / 30'),
+    'volver al vestíbulo conserva el modo de equipos para la revancha'
+  );
 
   await paginaB.close();
   afirmar(errores.length === 0, errores.length ? 'errores en consola: ' + errores.join(' | ') : 'sin errores en consola (A)');

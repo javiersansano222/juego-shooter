@@ -173,7 +173,8 @@ export function crearHUD({ alMenu = null } = {}) {
     #hud-marcador .guion { color: #6c5c8f; font-size: 18px; }
     #hud-marcador .meta { margin-top: 4px; font-size: 8px; letter-spacing: 0.2em; color: var(--v-ambar); }
 
-    #hud-tabla { position: fixed; top: 112px; right: 18px; z-index: 15; width: 232px; box-sizing: border-box;
+    #hud-tabla { position: fixed; top: 112px; right: 18px; z-index: 15; width: 248px; box-sizing: border-box;
+                 max-height: 44vh; overflow-y: auto;
                  padding: 10px 12px 9px; color: #eaf4ff; font-family: var(--v-mono); text-shadow: 0 1px 3px #000;
                  background: linear-gradient(160deg, rgba(11, 15, 38, 0.88), rgba(6, 7, 20, 0.68));
                  border: 1px solid rgba(125, 239, 255, 0.2);
@@ -189,6 +190,14 @@ export function crearHUD({ alMenu = null } = {}) {
     #hud-tabla .fila.yo { background: rgba(125, 239, 255, 0.1); }
     #hud-tabla .fila.yo .quien { color: #9ffcff; }
     #hud-tabla .fila:first-child .puesto { color: var(--v-ambar); }
+    #hud-tabla .equipo, .resultado .ranking .equipo,
+    .resultado .equipo {
+      padding: 1px 5px; font-size: 7.5px; font-weight: 700; letter-spacing: 0.08em; white-space: nowrap; }
+    #hud-tabla .equipo.cian, .resultado .ranking .equipo.cian, .resultado .equipo.cian {
+      color: #9ffcff; border: 1px solid rgba(125, 239, 255, 0.36); background: rgba(41, 230, 255, 0.12); }
+    #hud-tabla .equipo.ambar, .resultado .ranking .equipo.ambar, .resultado .equipo.ambar {
+      color: #ffc38a; border: 1px solid rgba(255, 154, 82, 0.42); background: rgba(255, 154, 82, 0.13); }
+    #hud-tabla .puntos.equipo-total { color: #9ffcff; }
 
     /* --- Cuenta atrás ---------------------------------------------------- */
     #cuenta { position: fixed; inset: 0; z-index: 19; display: flex; align-items: center; justify-content: center;
@@ -461,13 +470,14 @@ export function crearHUD({ alMenu = null } = {}) {
   marcador.className = 'oculto';
   marcador.innerHTML = `
     <div class="fila">
-      <div class="lado"><span class="e">TÚ</span><span class="n jugador">0</span></div>
+      <div class="lado"><span class="e jugador-e">TÚ</span><span class="n jugador">0</span></div>
       <span class="guion">:</span>
       <div class="lado rival"><span class="e rival-e">RIVAL</span><span class="n rival-n">0</span></div>
     </div>
     <div class="meta"></div>`;
   document.body.appendChild(marcador);
   const mJugador = marcador.querySelector('.jugador');
+  const mJugadorEtiqueta = marcador.querySelector('.jugador-e');
   const mRival = marcador.querySelector('.rival-n');
   const mRivalEtiqueta = marcador.querySelector('.rival-e');
   const mMeta = marcador.querySelector('.meta');
@@ -792,28 +802,35 @@ export function crearHUD({ alMenu = null } = {}) {
       pistas.classList.add('oculto', 'apagada');
       clearTimeout(pistasTimer);
     },
-    mostrarMarcador(jugador, rival, limite, etiquetaRival = 'RIVAL') {
+    mostrarMarcador(jugador, rival, limite, etiquetaRival = 'RIVAL', etiquetaJugador = 'TÚ') {
       mJugador.textContent = String(jugador);
       mRival.textContent = String(rival);
+      mJugadorEtiqueta.textContent = etiquetaJugador;
       mRivalEtiqueta.textContent = etiquetaRival;
       mMeta.textContent = `PRIMERO A ${limite}`;
       marcador.classList.remove('oculto');
     },
-    ponerMarcador(jugador, rival) {
+    ponerMarcador(jugador, rival, limite = null, etiquetaRival = null, etiquetaJugador = null) {
       mJugador.textContent = String(jugador);
       mRival.textContent = String(rival);
+      if (limite != null) mMeta.textContent = `PRIMERO A ${limite}`;
+      if (etiquetaRival != null) mRivalEtiqueta.textContent = String(etiquetaRival);
+      if (etiquetaJugador != null) mJugadorEtiqueta.textContent = String(etiquetaJugador);
+      marcador.classList.remove('oculto');
     },
     ocultarMarcador() {
       marcador.classList.add('oculto');
     },
-    mostrarTablaRed(jugadores = [], yoId = null) {
+    mostrarTablaRed(jugadores = [], yoId = null, opciones = {}) {
+      const modo = opciones?.modo === 'equipos' ? 'equipos' : 'todos';
       tabla.innerHTML = '';
       const titulo = document.createElement('div');
       titulo.className = 'tabla-titulo';
-      titulo.textContent = 'TABLA · DISTRITO 09';
+      titulo.textContent = modo === 'equipos' ? 'TABLA · DUELO POR EQUIPOS' : 'TABLA · DISTRITO 09';
       tabla.appendChild(titulo);
       const orden = [...jugadores].sort(
         (a, b) =>
+          (modo === 'equipos' ? (a.equipo ?? 0) - (b.equipo ?? 0) : 0) ||
           (b.puntos ?? 0) - (a.puntos ?? 0) ||
           (a.muertes ?? 0) - (b.muertes ?? 0) ||
           String(a.nombre).localeCompare(String(b.nombre))
@@ -827,10 +844,17 @@ export function crearHUD({ alMenu = null } = {}) {
         const quien = document.createElement('span');
         quien.className = 'quien';
         quien.textContent = j.nombre;
+        fila.append(puesto, quien);
+        if (modo === 'equipos' && (j.equipo === 0 || j.equipo === 1)) {
+          const equipo = document.createElement('span');
+          equipo.className = `equipo ${j.equipo === 0 ? 'cian' : 'ambar'}`;
+          equipo.textContent = j.equipo === 0 ? 'CIAN' : 'ÁMBAR';
+          fila.appendChild(equipo);
+        }
         const puntos = document.createElement('span');
         puntos.className = 'puntos';
         puntos.textContent = String(j.puntos ?? 0);
-        fila.append(puesto, quien, puntos);
+        fila.appendChild(puntos);
         tabla.appendChild(fila);
       });
       tabla.classList.remove('oculto');
@@ -887,10 +911,17 @@ export function crearHUD({ alMenu = null } = {}) {
           const quien = document.createElement('span');
           quien.className = 'quien';
           quien.textContent = j.nombre;
+          fila.append(puesto, quien);
+          if (j.equipo === 0 || j.equipo === 1) {
+            const equipo = document.createElement('span');
+            equipo.className = `equipo ${j.equipo === 0 ? 'cian' : 'ambar'}`;
+            equipo.textContent = j.equipo === 0 ? 'CIAN' : 'ÁMBAR';
+            fila.appendChild(equipo);
+          }
           const puntos = document.createElement('span');
           puntos.className = 'puntos';
           puntos.textContent = `${j.puntos} pts`;
-          fila.append(puesto, quien, puntos);
+          fila.append(puntos);
           rRanking.appendChild(fila);
         });
       }

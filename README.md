@@ -1,12 +1,12 @@
 # IRON VEIL
 
-FPS 3D con wall-run: campaña en una arena neón de atardecer espacial y multijugador en el Distrito 09, una ciudad de calles, azoteas y pasarelas. Incluye salas por código e historia corta contra bots.
+FPS 3D con wall-run y apoyo de mano: campaña en una arena neón de atardecer espacial y multijugador en el Distrito 09 ampliado, una ciudad de 280×280 m con calles, azoteas, pasarelas y un anillo exterior para **30 operativos**. Incluye salas por código, **todos contra todos** y **duelo por equipos** (CIAN vs ÁMBAR) e historia corta contra bots.
 
-Mundo de Chispa. **Versión 1.0.0 — publicación final (8 de 8 sesiones).** Campaña, multijugador local, PBR realista, pausa, ajustes, ayuda y briefings de expediente. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
+Mundo de Chispa. **Versión 1.1.0 — ampliación multijugador (sesión 9).** Distrito 09 ampliado para 30 jugadores, duelo por equipos 15 vs 15 sin fuego amigo, apoyo de mano en pared (wall-run) y render instanciado para mantener el rendimiento. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
 
 El diseño completo (qué entra, qué queda fuera y el guion de la historia): **[diseno.md](diseno.md)**.
 
-**Publicación:** [release v1.0.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
+**Publicación:** [release v1.1.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
 
 **Motor:** Three.js 0.187 sobre WebGL2 (renderer PBR con tone mapping ACES Filmic, sombras PCF suaves y
 posprocesado propio), empaquetado con Vite 8. La interfaz y el HUD son DOM/CSS, el audio es Web Audio procedural
@@ -18,8 +18,8 @@ y toda la lógica de juego (movimiento, bots, proyectiles, red, ranking) es Java
 npm install
 npm start          # arranca el juego en http://127.0.0.1:5173 y lo abre en el navegador
 npm run dev        # servidor de desarrollo en http://127.0.0.1:5173 (sin abrir el navegador)
-npm run pruebas    # lógica pura en node, sin navegador (8 suites, 86 comprobaciones)
-npm run humo       # navegador real: menú, ajustes/ayuda, pausa, campaña, arsenal y red (101 comprobaciones)
+npm run pruebas    # lógica pura en node, sin navegador (8 suites, 93 comprobaciones)
+npm run humo       # navegador real: menú, ajustes/ayuda, pausa, campaña, arsenal, red y equipos (110 comprobaciones)
 npm run simular    # 450 partidas por misión: balance de las misiones 3, 4 y 5
 npm run captura    # captura sin pantalla → capturas/actual.png
 npm run preview    # sirve el build de producción (dist/) en localhost
@@ -28,22 +28,23 @@ npm run build      # build de producción en dist/
 python Vatio       # lanzador opcional: sirve dist/ y abre el navegador (requiere Python 3)
 ```
 
-## Publicación 1.0.0
+## Publicación 1.1.0
 
-La versión **1.0.0** está publicada en GitHub Releases con el tag `v1.0.0` y el paquete jugable
-[`iron-veil-1.0.0-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0), que
+La versión **1.1.0** está publicada en GitHub Releases con el tag `v1.1.0` y el paquete jugable
+[`iron-veil-1.1.0-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0), que
 contiene el build de producción (`dist/`), el lanzador `Vatio`, un `LEEME.txt` con instrucciones y los
-créditos. Para jugar sin instalar Node: descomprimir el ZIP y ejecutar `python Vatio` (Python 3), o servir
-`dist/` con cualquier servidor estático. Requisitos: navegador de escritorio con WebGL2; el multijugador
-local usa dos o más pestañas del mismo navegador.
+créditos. La release **1.0.0** permanece disponible como hito anterior. Para jugar sin instalar Node:
+descomprimir el ZIP y ejecutar `python Vatio` (Python 3), o servir `dist/` con cualquier servidor estático.
+Requisitos: navegador de escritorio con WebGL2; el multijugador local usa dos o más pestañas del mismo
+navegador (hasta 30 operativos).
 
 - **Manual de juego:** [docs/MANUAL.md](docs/MANUAL.md) — arranque, controles, estados, campaña, clases,
-  camuflajes, multijugador, ajustes, solución de problemas y créditos.
+  camuflajes, multijugador (todos contra todos y duelo por equipos), ajustes, solución de problemas y créditos.
 - **Guía de defensa:** [docs/DEFENSA.md](docs/DEFENSA.md) — resumen ejecutivo, guion de demo de 8–10
   minutos, arquitectura, decisiones, evidencia de calidad, preguntas frecuentes y postmortem.
-- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.0.0, 0.7.0 y resumen de sesiones 1–6.
-- **Verificación de la release:** `npm run pruebas` (8 suites puras, 86 comprobaciones), `npm run humo`
-  (101 comprobaciones en navegador real), `npm run build` y comprobación del build en `vite preview`.
+- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.1.0, 1.0.0, 0.7.0 y resumen de sesiones 1–6.
+- **Verificación de la release:** `npm run pruebas` (8 suites puras, 93 comprobaciones), `npm run humo`
+  (110 comprobaciones en navegador real), `npm run build` y comprobación del build en `vite preview`.
   La suite `tools/prueba-release.mjs` valida versión, scripts, documentación, recursos críticos, lanzador
   y limpieza del árbol antes de publicar.
 
@@ -52,18 +53,19 @@ local usa dos o más pestañas del mismo navegador.
 ```
 Arranque → portada animada IRON VEIL (pantalla de título) → menú principal
                                              ├─ Campaña   → prólogo → m1…m5 → epílogo → menú
-                                             └─ Multijugador → crear sala / unirse con código
-                                                               → vestíbulo → el host inicia
-                                                               → eliminación a 10 → resultado
-                                                               → volver al vestíbulo (revancha)
+                                             └─ Multijugador → crear sala / unirse con código (hasta 30)
+                                                               → vestíbulo → el host elige modo e inicia
+                                                                  ├─ Todos contra todos (a 10 bajas)
+                                                                  └─ Duelo por equipos (CIAN vs ÁMBAR, a 20)
+                                                               → resultado → volver al vestíbulo (revancha)
 ```
 
 - **Portada IRON VEIL:** pantalla de título animada con logotipo metálico, subtítulo «Archivos de la ciudad», luz y marco animados y botón **CONTINUAR**. Se cierra con clic, **Enter**, **Espacio** o **Escape**, o automáticamente a los 5,2 s de que el juego dibuje su primer fotograma (1,8 s con `prefers-reduced-motion`), de modo que un arranque lento nunca se coma la portada. Da paso al menú.
-- **Crear sala** genera un código de 4 letras (sin I ni O, para leerlo en voz alta).
+- **Crear sala** genera un código de 4 letras (sin I ni O, para leerlo en voz alta). La sala admite **hasta 30 operativos** (`x / 30 OPERATIVOS`).
 - **Unirse** pide ese código. Si nadie contesta en 2,2 s, avisa de que la sala no existe.
-- El vestíbulo muestra el código, la lista de jugadores y quién es el **anfitrión** (el más antiguo).
-- Solo el anfitrión puede pulsar **EMPEZAR PARTIDA**; los demás ven «esperando a que el anfitrión empiece».
-- La partida es **todos contra todos, primero a 10 bajas**. La vida depende de la clase (85/100/140), cada clase lleva su **primaria y secundaria propias** y el respawn es a los 2,5 s con cuenta atrás 3-2-1. Clase y camuflaje se comparten al entrar en la sala y en cada snapshot.
+- El vestíbulo muestra el código, la lista de jugadores, su bando cuando hay equipos y quién es el **anfitrión** (el más antiguo).
+- Solo el anfitrión puede pulsar **EMPEZAR PARTIDA** y cambiar el **MODO DE PARTIDA**; los demás ven «esperando a que el anfitrión empiece» y el modo se sincroniza en su vestíbulo.
+- **Dos modos:** **todos contra todos** (FFA, primero a **10 bajas**) y **duelo por equipos** (CIAN vs ÁMBAR, primero a **20 bajas de equipo**, sin fuego amigo: las balas atraviesan a los compañeros; 15 apariciones por bando, respawn conservando el equipo). Los equipos se reparten alternando por índice ordenado de sala (anfitrión incluido). La vida depende de la clase (85/100/140), cada clase lleva su **primaria y secundaria propias** y el respawn es a los 2,5 s con cuenta atrás 3-2-1. Clase y camuflaje se comparten al entrar en la sala y en cada snapshot.
 - El **host valida los disparos** y simula las balas; los clientes predicen su movimiento y pintan los avatares. Cada disparo viaja con su `armaId` y el host lo valida contra la dotación de la clase.
 - Si el anfitrión sale a mitad de partida, **el siguiente jugador hereda** el último estado y la partida continúa.
 - Al terminar, el resultado muestra la **clasificación de la partida**, el anfitrión guarda los resultados en el ranking local y todos pueden volver al vestíbulo para la revancha.
@@ -111,9 +113,13 @@ node tools/captura.mjs http://127.0.0.1:5173/ capturas/loquesea.png
 La campaña ocurre en una estación de neón en un atardecer espacial: cielo con degradado, estrellas, un planeta
 anillado, ciudad lejana, rejilla de energía, haces de luz, carteles y cristales flotantes.
 
-El multijugador se juega en el **Distrito 09**: cuatro manzanas de edificios alrededor de dos avenidas en cruz,
-una plaza central con un faro holográfico, callejones para wall-run, escalerillas a las azoteas, una pasarela
-elevada, contenedores, coches y farolas. El horizonte lo cierra una silueta de rascacielos con ventanas encendidas.
+El multijugador se juega en el **Distrito 09 ampliado (280×280 m, ±140)**: el casco antiguo de cuatro manzanas
+alrededor de dos avenidas en cruz y una plaza central con faro holográfico se rodea de un **anillo exterior** con
+16 edificios más, una avenida de circunvalación con carriles de neón, dos pasarelas elevadas, dos escalerillas
+exteriores a azoteas, contenedores, coches, barreras y tejados. Las avenidas y el anillo llevan 30 balizas de
+aparición instanciadas (15 CIAN y 15 ÁMBAR), farolas, árboles, bancos, papeleras, hidrantes y carteles. El
+horizonte lo cierra una silueta de rascacielos (48 torres, radio 172–270 m) con ventanas encendidas; el sol y la
+cámara de sombras cubren todo el mapa.
 
 El cielo es una bóveda procedural (`ShaderMaterial` en `src/render/escena.js`) que acompaña siempre a la cámara y se
 dibuja a doble cara, de modo que mirar hacia arriba o girar la vista nunca descubre un hueco negro. En la estación
@@ -371,6 +377,18 @@ urbanos PBR (ambientCG/Poly Haven); HDRI 4K opcional y texturas en KTX2/WebP si 
 - **Manos y arma:** `src/render/manos.js` extrae manos y mangas en primera persona con geometría fusionada y
   materiales propios; el arma usa material PBR con mapa de entorno.
 
+## Sesión 9: Distrito 09 ampliado, duelo por equipos y apoyo de mano (1.1.0)
+
+- **Mapa para 30 jugadores:** `src/mundo/ciudad.js` amplía el Distrito 09 de 140×140 a **280×280 m** (`LIMITES_CIUDAD`, muros en ±134) conservando el casco antiguo y añadiendo el anillo exterior con 16 edificios, dos pasarelas, dos escalerillas, cobertura, coches, barreras y tejados. `APARICIONES_RED` tiene **30 puntos únicos y libres** (15 CIAN al sur/este y 15 ÁMBAR al norte/oeste, alternados por índice y mirando al centro).
+- **Lógica de modos pura:** `src/logic/modosRed.js` define `MAX_JUGADORES_RED = 30`, `LIMITE_RED = 10`, `LIMITE_EQUIPOS_RED = 20`, `MODOS_RED`, `normalizarModoRed`, `equipoDeIndice`, `siguienteAparicion`, `nombreEquipo` y el tope de aforo. `src/logic/partidaRed.js` admite modo, equipos alternos, tope de 30, `puntosEquipo`, victoria por equipo, respawn que avanza `+2` módulo 30 conservando el bando y snapshots con `modo`/`equipo`/`puntosEquipo`. En equipos, `avanzarProyectiles` recibe `puedeDaniar(dueno, objetivo)` para que las balas **atraviesen a los compañeros sin dañarlos**; en FFA se conserva el comportamiento anterior.
+- **Duelo por equipos en la sala local:** `src/red/salaLocal.js` sincroniza el modo por latido y evento `modo`; solo el anfitrión lo cambia (`cambiarModo`). El vestíbulo (`.lobby-modo`, botones `data-modo="todos"|"equipos"`, aforo `x / 30`, distintivos CIAN/ÁMBAR) se renderiza en `src/ui/menu.js`. Al empezar, el evento `empezar` viaja con modo y límite; cada jugador recibe su bando y su aparición.
+- **HUD y resultado:** `src/ui/hud.js` y `src/main.js` muestran el marcador de equipos (CIAN izquierda, ÁMBAR derecha, con `· TÚ` en el bando propio y «PRIMERO A 20»), la tabla desplazable de hasta 30 filas ordenada por bando y el resultado con ganador de equipo, marcador, clasificación con distintivos y XP. Los avisos de baja indican si la baja es del equipo propio o rival. `window.juego` expone `modoSala`, `modoRed`, `equipoRed`, `puntosEquipoRed` y `maxJugadoresRed = 30`.
+- **Apoyo de mano en pared:** `src/logic/movimiento.js` añade al estado `apoyando`, `apoyoPared`, `ladoPared` y `tiempoApoyo`. En los primeros 0,36 s de wall-run (`WALL_APOYO_TIEMPO`) la mano agarra con más pegamento (`WALL_APOYO_PEGAMENTO`), gravedad reducida (`WALL_APOYO_GRAVEDAD`) y tangente extra (`WALL_APOYO_TANGENTE`); el lado se calcula respecto a la vista y el salto de pared recarga un 45 % del tiempo de pared (`WALL_RECARGA_SALTO`) para encadenar paredes en el aire. Corregido el acceso a `e.pared` nulo con `paredCercaAhora`.
+- **Primera persona:** `crearManoApoyo()` en `src/render/manos.js` construye una mano abierta enguantada con antebrazo; `src/render/arma.js` la planta en el lado de la pared (`estado.ladoPared`), inclina/oculta parcialmente el arma y adapta la pose según `estado.apoyoPared`. `src/main.js` pasa `pared: { activo, lado, intensidad }` a `arma.actualizar`.
+- **Render del mapa ampliado con instanciado:** `src/render/ciudad.js` escala suelo, base, aceras, guías de neón, líneas, pasos de cebra, charcos y tapas al mapa de 280 m; reparte farolas, árboles, mobiliario y carteles por el anillo; amplía la cámara de sombras y el skyline. Para contener las llamadas de dibujo se instancian las 30 balizas de aparición (anillos animados, discos y haces por equipo), los carriles de wall-run, las cuñas, las líneas de calzada, las farolas (postes, brazos, bulbos y charcos) y se recortan las sombras de piezas pequeñas de coches y contenedores. Los avatares remotos llevan el acento de neón de su equipo en equipos.
+- **Pruebas:** `tools/prueba-red.mjs` suma 5 pruebas (30 apariciones libres y 15 por equipo, tope de 30 y rechazo del 31, fuego amigo desactivado/puntuación/victoria/respawn +2, snapshots de equipos y sincronización de modo en la sala local) y `tools/prueba-movimiento.mjs` suma 2 (apoyo/lado/limpieza y apoyo que frena la caída + encadenado). `npm run pruebas`: **8 suites, 93 comprobaciones**. `npm run humo`: **110 comprobaciones** (añade selector de modo, aforo 30, cambio sincronizado de bando, entrada «DUELO POR EQUIPOS», HUD/marcador/tabla por equipos, marcador 19-0, victoria de equipo, derrota rival y vuelta al vestíbulo conservando el modo).
+- **Rendimiento medido (1920×1080, Chrome con GPU):** 75 fps estables con vsync (13,3 ms) en el Distrito 09 ampliado; sin límite de fotogramas, **90–137 fps** en calidad media según la vista (101 fps en alta y 128 fps en baja en la esquina del anillo), con **~960–1.800 llamadas** de dibujo y **~0,75–1,10 M triángulos**. La instanciación de balizas, carriles, cuñas, líneas y farolas evita que 30 puntos de aparición y el anillo exterior multipliquen las llamadas.
+
 ## Sonido
 
 El audio combina Web Audio procedural con clips generados para el proyecto en `public/audio/`, sin servicios externos.
@@ -567,18 +585,20 @@ además su color de bala y su acento de camuflaje.
 
 | Pieza | Valor |
 |---|---|
-| Mapa | Distrito 09 (ciudad, calles en cruz, azoteas y pasarela) |
-| Modo | Todos contra todos |
-| Victoria | Primero a 10 bajas |
+| Mapa | Distrito 09 ampliado: 280×280 m, casco antiguo, anillo exterior, pasarelas, dos escalerillas y 30 apariciones |
+| Aforo | Hasta 30 operativos por sala (tope duro en lógica y vestíbulo) |
+| Modos | Todos contra todos (`todos`) y duelo por equipos (`equipos`); solo el anfitrión cambia el modo en el vestíbulo |
+| Equipos | CIAN (15 apariciones al sur/este) vs ÁMBAR (15 al norte/oeste), alternos por índice ordenado; respawn conservando bando (+2 en el anillo) |
+| Victoria | Todos contra todos: primero a 10 bajas. Equipos: primero a 20 bajas de equipo; el fuego amigo se desactiva (la bala atraviesa compañeros) |
 | Vida | Según clase: 85 (Explorador) / 100 (Asalto) / 140 (Pesada) |
 | Armas | Primaria + secundaria propias de cada clase (6 armas); el host resuelve `armaId` contra la dotación |
 | Daño | Estadística base del arma activa (15–58) × multiplicador de clase; el blindaje de la víctima reduce lo recibido |
-| Respawn | 2,5 s, con 1 s de protección |
+| Respawn | 2,5 s, con 1 s de protección; conserva el equipo en duelo por equipos |
 | Cuenta atrás | 3,35 s (3-2-1-¡YA!) |
 | Posiciones | 15 Hz por `BroadcastChannel` |
-| Estado del host | 5 Hz (snapshots) |
-| Balas | Simuladas por el host con el arma resuelta (`bala.armaId`); el cliente pinta su trazadora y predice su movimiento |
-| Herencia | El siguiente más antiguo adopta el último snapshot y sigue |
+| Estado del host | 5 Hz (snapshots) con `modo`, `equipo`, `puntosEquipo` y `aparicion` |
+| Balas | Simuladas por el host con el arma resuelta (`bala.armaId`) y `puedeDaniar` en equipos; el cliente pinta su trazadora y predice su movimiento |
+| Herencia | El siguiente más antiguo adopta el último snapshot (con modo, puntos de equipo y bandos) y sigue |
 | Ranking | `localStorage` (`vatio:ranking:v1`, lo escribe el host con todos los jugadores); adaptador Supabase + SQL con RLS preparados |
 
 El host comprueba que el disparo venga de un jugador vivo, con cadencia válida y desde cerca de su
@@ -617,6 +637,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - [x] **Sesión 6** — multijugador II: partidas a 10 en red, host autoritativo, disparos validados, respawn, herencia de anfitrión, ranking local y adaptador Supabase + SQL con RLS. Incluye el **rediseño visual**: arena neón para la campaña, Distrito 09 para el multijugador, operativos humanos con implantes y blindaje subdérmico, arma VK-7 detallada en primera persona, sangre y despojos, balas visibles, música procedural, mira y gestos/bailes. **Ampliación:** perfil con XP/niveles, tres clases jugables, diez camuflajes desbloqueables y muerte animada por fases. **Ampliación 0.6.0:** rebrand **IRON VEIL** con portada animada y nueva historia; habilidades de clase con **E**; arsenal único por clase (seis armas con modelos procedurales), munición, recarga animada con **R** y cambio con **X**; posprocesado, entornos HDR, materiales PBR de Poly Haven, manos en primera persona y audio propio con voz
 - [x] **Sesión 7** — juego completo: pausa en campaña con reanudar/reiniciar/salir, ajustes de audio, controles, cámara, FOV y gráficos persistidos en caliente, ayuda con controles/movimiento/clases/modos, y briefings de expediente con dotación y consejo de campo. **Versión 0.7.0**
 - [x] **Sesión 8** — release y defensa: versión **1.0.0** en paquete, API y menú; documentación de publicación ([manual](docs/MANUAL.md), [defensa](docs/DEFENSA.md), [changelog](CHANGELOG.md)); suite `prueba-release`; build de producción verificado en `vite preview`; tag `v1.0.0` y release de GitHub con el paquete jugable
+- [x] **Sesión 9** — ampliación **1.1.0**: Distrito 09 de **280×280 m** para **30 operativos** con anillo exterior; **duelo por equipos** CIAN vs ÁMBAR a 20 bajas sin fuego amigo; **apoyo de mano** en pared con agarre inicial y encadenado; vestíbulo con selector de modo y aforo, HUD/tabla/resultado por equipos; render instanciado del mapa ampliado; 93 comprobaciones puras y 110 de humo; tag `v1.1.0` y release de GitHub con `iron-veil-1.1.0-web.zip`
 
 ## Evidencia visual
 
@@ -643,9 +664,17 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - `capturas/sesion-07-ayuda.png` — manual de campo con controles, movimiento, modos y clases
 - `capturas/sesion-07-briefing.png` — briefing de expediente con objetivo, lugar, modalidad, dotación y consejo
 - `capturas/sesion-07-pausa.png` — estado de pausa en campaña con reanudar, reiniciar, ajustes, ayuda y salir
+- `capturas/sesion-09-vestibulo-equipos.png` / `sesion-09-vestibulo-equipos-2.png` — vestíbulo con selector de modo, aforo `x / 30` y distintivos CIAN/ÁMBAR
+- `capturas/sesion-09-entrada-equipos.png` — entrada del duelo por equipos con el rival y «PRIMERO A 20 BAJAS DE EQUIPO»
+- `capturas/sesion-09-equipos.png` — partida por equipos con marcador CIAN/ÁMBAR, tabla por bandos y balizas del mapa ampliado
+- `capturas/sesion-09-resultado-equipos.png` — resultado de equipo con marcador 20-0, ganador y clasificación con distintivos
+- `capturas/sesion-09-avenida-sur.png`, `sesion-09-anillo-sur.png`, `sesion-09-anillo-este.png`, `sesion-09-centro.png` — Distrito 09 ampliado: avenidas exteriores, anillo de circunvalación y skyline
+- `capturas/sesion-09-wallrun-mano-izq.png` / `sesion-09-wallrun-mano-der.png` — apoyo de mano en pared (lado izquierdo y derecho) con el arma apartada
 - `capturas/sesion-05-*.png` — título, menú, multijugador, vestíbulo y arena de la sesión 5
 - `capturas/sesion-04-*.png` — campaña completa: prólogo, cuenta atrás, torneo, derrota, final y epílogo
 
-Las capturas `sesion-06-*`, `sesion-07-*` y las de `visual-emote.png` / `visual-mira.png` se regeneran al
-ejecutar `npm run humo`; el resto de `visual-*` se hicieron con `tools/captura.mjs` (algunas con
+Las capturas `sesion-06-*`, `sesion-07-*`, `sesion-09-entrada-equipos.png`, `sesion-09-equipos.png`,
+`sesion-09-resultado-equipos.png` y `sesion-09-vestibulo-equipos.png`, y las de `visual-emote.png` /
+`visual-mira.png` se regeneran al ejecutar `npm run humo`; el resto de `visual-*` y las vistas del mapa
+ampliado y del apoyo de mano se hicieron con scripts de captura (equivalentes a `tools/captura.mjs` con
 `CAPTURA_EVAL` para colocar la cámara o congelar un fotograma).
