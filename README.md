@@ -2,11 +2,11 @@
 
 FPS 3D con wall-run y apoyo de mano: campaña en una arena neón de atardecer espacial y multijugador en el Distrito 09 ampliado, una ciudad de 280×280 m con calles, azoteas, pasarelas y un anillo exterior para **30 operativos**. Incluye salas por código, **todos contra todos** y **duelo por equipos** (CIAN vs ÁMBAR) e historia corta contra bots.
 
-Mundo de Chispa. **Versión 1.1.0 — ampliación multijugador (sesión 9).** Distrito 09 ampliado para 30 jugadores, duelo por equipos 15 vs 15 sin fuego amigo, apoyo de mano en pared (wall-run) y render instanciado para mantener el rendimiento. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
+Mundo de Chispa. **Versión 1.2.0 — arsenal realista (sesión 10).** Las seis armas se reconstruyen con geometría de alta fidelidad (perfiles biselados, piezas torneadas, raíles con dientes, tornillería, calados, ópticas funcionales y rótulos grabados), materiales PBR de acabado real (anodizado, pavonado, polímero texturizado y FDE) e iluminación de estudio sin neones; se suman el Distrito 09 ampliado para 30 jugadores, el duelo por equipos y el apoyo de mano en pared de la 1.1.0. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
 
 El diseño completo (qué entra, qué queda fuera y el guion de la historia): **[diseno.md](diseno.md)**.
 
-**Publicación:** [release v1.1.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
+**Publicación:** [release v1.2.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.2.0) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
 
 **Motor:** Three.js 0.187 sobre WebGL2 (renderer PBR con tone mapping ACES Filmic, sombras PCF suaves y
 posprocesado propio), empaquetado con Vite 8. La interfaz y el HUD son DOM/CSS, el audio es Web Audio procedural
@@ -28,21 +28,21 @@ npm run build      # build de producción en dist/
 python Vatio       # lanzador opcional: sirve dist/ y abre el navegador (requiere Python 3)
 ```
 
-## Publicación 1.1.0
+## Publicación 1.2.0
 
-La versión **1.1.0** está publicada en GitHub Releases con el tag `v1.1.0` y el paquete jugable
-[`iron-veil-1.1.0-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0), que
+La versión **1.2.0** está publicada en GitHub Releases con el tag `v1.2.0` y el paquete jugable
+[`iron-veil-1.2.0-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.2.0), que
 contiene el build de producción (`dist/`), el lanzador `Vatio`, un `LEEME.txt` con instrucciones y los
-créditos. La release **1.0.0** permanece disponible como hito anterior. Para jugar sin instalar Node:
-descomprimir el ZIP y ejecutar `python Vatio` (Python 3), o servir `dist/` con cualquier servidor estático.
-Requisitos: navegador de escritorio con WebGL2; el multijugador local usa dos o más pestañas del mismo
-navegador (hasta 30 operativos).
+créditos. Las releases **1.1.0** y **1.0.0** permanecen disponibles como hitos anteriores. Para jugar sin
+instalar Node: descomprimir el ZIP y ejecutar `python Vatio` (Python 3), o servir `dist/` con cualquier
+servidor estático. Requisitos: navegador de escritorio con WebGL2; el multijugador local usa dos o más
+pestañas del mismo navegador (hasta 30 operativos).
 
 - **Manual de juego:** [docs/MANUAL.md](docs/MANUAL.md) — arranque, controles, estados, campaña, clases,
   camuflajes, multijugador (todos contra todos y duelo por equipos), ajustes, solución de problemas y créditos.
 - **Guía de defensa:** [docs/DEFENSA.md](docs/DEFENSA.md) — resumen ejecutivo, guion de demo de 8–10
   minutos, arquitectura, decisiones, evidencia de calidad, preguntas frecuentes y postmortem.
-- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.1.0, 1.0.0, 0.7.0 y resumen de sesiones 1–6.
+- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.2.0, 1.1.0, 1.0.0, 0.7.0 y resumen de sesiones 1–6.
 - **Verificación de la release:** `npm run pruebas` (8 suites puras, 93 comprobaciones), `npm run humo`
   (110 comprobaciones en navegador real), `npm run build` y comprobación del build en `vite preview`.
   La suite `tools/prueba-release.mjs` valida versión, scripts, documentación, recursos críticos, lanzador
@@ -142,12 +142,19 @@ Pesada, mochila con antena y brazalete en Explorador y cargador pectoral en Asal
 pies, luz pectoral, placa de nombre y fusil anclado al torso. Si el GLB no carga, queda como respaldo el
 operativo procedural con implantes descrito en las fases anteriores. El jugador lleva en primera persona el
 arma de su clase: las primarias **Fusil VK-7**, **Titán-12** y **Avispa-9**, y las secundarias **P-9 Cóndor**,
-**Colmillo .50** y **Halcón-2**, cada una con modelo procedural propio (`src/render/armasModelos.js`), materiales
-PBR, acento del camuflaje y boca, eyección, cargador, cerrojo y mira propios. Las manos enguantadas y el implante
-de muñeca se modelan en `src/render/manos.js`. Todas tienen retroceso, balanceo, fogonazo, humo, casquillos
-expulsados, pose de mira al apuntar y animación de recarga. El VK-7 conserva el diseño detallado de la sesión 6
-(receptor superior e inferior, raíl Picatinny, guardamanos M-LOK, cañón con freno de boca, culata regulable, mira
-holográfica y linterna táctica).
+**Colmillo .50** y **Halcón-2**, reconstruidas en la 1.2.0 con geometría de alta fidelidad
+(`src/render/armasModelos.js`) y exportadas a GLB por material con `npm run armas` (19–35 k triángulos y 13–17
+llamadas por arma). Cada una tiene boca, eyección, cargador extraíble, cerrojo/palanca o tambor móviles y su
+propia pose de cadera y de apuntado: VK-7 (carabina AR con óptica holográfica, linterna táctica, guardamanos
+M-LOK y culata esqueletada), P-9 Cóndor (pistola de servicio con punto rojo compacto y luz bajo el raíl),
+Titán-12 (ametralladora con asa de transporte, escudo perforado, bípode, caja de munición y cinta de latón),
+Avispa-9 (subfusil con empuñadura vertical, punto rojo tubular y culata de varillas), Colmillo .50 (revólver con
+tambor acanalado y recámaras cargadas, banda ventilada y freno de boca) y Halcón-2 (rifle de precisión FDE con
+mira telescópica de tubo abierto, torretas, anillas, bípode y freno de tres puertos). Los materiales combinan
+mapas PBR (acero cepillado de ambientCG y normal de polímero) con rugosidad, grano y desgaste procedurales, y
+rótulos grabados por arma; las manos enguantadas y el implante de muñeca se modelan en `src/render/manos.js`.
+Todas tienen retroceso, balanceo, fogonazo, humo, casquillos expulsados, pose de mira al apuntar y animación de
+recarga.
 
 Las balas se ven: núcleo blanco, halo, cola y una trazadora de energía. Las propias son cian y las rivales
 naranjas. Al impactar en paredes saltan chispas; al impactar en un operativo salen gotas de sangre en la
@@ -388,6 +395,14 @@ urbanos PBR (ambientCG/Poly Haven); HDRI 4K opcional y texturas en KTX2/WebP si 
 - **Render del mapa ampliado con instanciado:** `src/render/ciudad.js` escala suelo, base, aceras, guías de neón, líneas, pasos de cebra, charcos y tapas al mapa de 280 m; reparte farolas, árboles, mobiliario y carteles por el anillo; amplía la cámara de sombras y el skyline. Para contener las llamadas de dibujo se instancian las 30 balizas de aparición (anillos animados, discos y haces por equipo), los carriles de wall-run, las cuñas, las líneas de calzada, las farolas (postes, brazos, bulbos y charcos) y se recortan las sombras de piezas pequeñas de coches y contenedores. Los avatares remotos llevan el acento de neón de su equipo en equipos.
 - **Pruebas:** `tools/prueba-red.mjs` suma 5 pruebas (30 apariciones libres y 15 por equipo, tope de 30 y rechazo del 31, fuego amigo desactivado/puntuación/victoria/respawn +2, snapshots de equipos y sincronización de modo en la sala local) y `tools/prueba-movimiento.mjs` suma 2 (apoyo/lado/limpieza y apoyo que frena la caída + encadenado). `npm run pruebas`: **8 suites, 93 comprobaciones**. `npm run humo`: **110 comprobaciones** (añade selector de modo, aforo 30, cambio sincronizado de bando, entrada «DUELO POR EQUIPOS», HUD/marcador/tabla por equipos, marcador 19-0, victoria de equipo, derrota rival y vuelta al vestíbulo conservando el modo).
 - **Rendimiento medido (1920×1080, Chrome con GPU):** 75 fps estables con vsync (13,3 ms) en el Distrito 09 ampliado; sin límite de fotogramas, **90–137 fps** en calidad media según la vista (101 fps en alta y 128 fps en baja en la esquina del anillo), con **~960–1.800 llamadas** de dibujo y **~0,75–1,10 M triángulos**. La instanciación de balizas, carriles, cuñas, líneas y farolas evita que 30 puntos de aparición y el anillo exterior multipliquen las llamadas.
+
+## Sesión 10: arsenal realista (1.2.0)
+
+- **Geometría de alta fidelidad (`src/render/armasModelos.js`):** las seis armas se reconstruyen desde cero con perfiles laterales extruidos y biselados (`perfil`, `perfilConHueco`, `extruirZ`), piezas torneadas (`torneado` con perfiles de cañón, bocachas, visores, empuñaduras), raíles Picatinny con dientes transversales (`railPicatinny`), tornillería y pasadores (`tornillo`, `tornilloPasante`), calados oscuros (`ranura`) y detalles funcionales: ventanas de expulsión con cerrojo visible, palancas de carga, seguros, retenes, cargadores con costillas, culatas con hueco y carrillera, bípodes, cintas de munición, alzas y puntos de mira de hierro, ópticas huecas con cristales tintados y retícula.
+- **Ópticas funcionales al apuntar:** la cámara de primera persona se coloca detrás de la ventana o del ocular (`mira.ojo`) para mirar a través de la óptica holográfica del VK-7, el punto rojo del P-9 y del Avispa-9, el alza de apertura del Titán-12, el alza y el punto del Colmillo .50 y el tubo abierto de la mira telescópica del Halcón-2 (con retícula mil-dot y punto iluminado).
+- **Materiales PBR realistas (`src/render/arma.js`):** aluminio anodizado grafito, acero pavonado, acero mecanizado, polímero negro técnico, FDE, goma texturizada y latón; rugosidad y grano procedurales (`mapaDetalleArma`), texturas de ambientCG para acero y normal de polímero, lentes oscuros con recubrimiento y rótulos grabados (`texturaMarca`) con modelo, calibre y número de serie. Se eliminan las líneas emisivas de neón y los acentos brillantes; el acento del camuflaje queda en la retícula y en detalles mínimos.
+- **Iluminación de estudio:** se sustituyen las luces cian/magenta por hemisférica neutra, clave cálida, relleno frío, contraluz y rebote suave; el entorno HDR del escenario sigue aportando los reflejos. Las manos y mangas pasan a guantes tácticos y tela oscura para dar contraste al arma.
+- **Rendimiento y archivos:** GLB regenerados con `npm run armas` (VK-7 30 k triángulos, P-9 19 k, Titán-12 32 k, Avispa-9 25 k, Colmillo .50 19 k, Halcón-2 35 k; 15–17 mallas por arma), sin aumento apreciable de llamadas en primera persona. `npm run pruebas` (8 suites, 93 comprobaciones) y `npm run humo` (110 comprobaciones) siguen en verde; capturas nuevas en `capturas/sesion-10-*` y actualización de las capturas de gameplay.
 
 ## Sonido
 
@@ -638,6 +653,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - [x] **Sesión 7** — juego completo: pausa en campaña con reanudar/reiniciar/salir, ajustes de audio, controles, cámara, FOV y gráficos persistidos en caliente, ayuda con controles/movimiento/clases/modos, y briefings de expediente con dotación y consejo de campo. **Versión 0.7.0**
 - [x] **Sesión 8** — release y defensa: versión **1.0.0** en paquete, API y menú; documentación de publicación ([manual](docs/MANUAL.md), [defensa](docs/DEFENSA.md), [changelog](CHANGELOG.md)); suite `prueba-release`; build de producción verificado en `vite preview`; tag `v1.0.0` y release de GitHub con el paquete jugable
 - [x] **Sesión 9** — ampliación **1.1.0**: Distrito 09 de **280×280 m** para **30 operativos** con anillo exterior; **duelo por equipos** CIAN vs ÁMBAR a 20 bajas sin fuego amigo; **apoyo de mano** en pared con agarre inicial y encadenado; vestíbulo con selector de modo y aforo, HUD/tabla/resultado por equipos; render instanciado del mapa ampliado; 93 comprobaciones puras y 110 de humo; tag `v1.1.0` y release de GitHub con `iron-veil-1.1.0-web.zip`
+- [x] **Sesión 10** — **1.2.0**: reconstrucción realista de las seis armas (geometría biselada/torneada, ópticas huecas con retícula, cerrojos, cargadores, culatas, bípodes, cintas, rótulos grabados), materiales PBR de acabado real (anodizado, pavonado, polímero, FDE, latón, lentes oscuros), iluminación de estudio y manos oscuras; GLB regenerados; documentación, capturas `sesion-10-*` y release `v1.2.0`
 
 ## Evidencia visual
 
@@ -670,6 +686,8 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - `capturas/sesion-09-resultado-equipos.png` — resultado de equipo con marcador 20-0, ganador y clasificación con distintivos
 - `capturas/sesion-09-avenida-sur.png`, `sesion-09-anillo-sur.png`, `sesion-09-anillo-este.png`, `sesion-09-centro.png` — Distrito 09 ampliado: avenidas exteriores, anillo de circunvalación y skyline
 - `capturas/sesion-09-wallrun-mano-izq.png` / `sesion-09-wallrun-mano-der.png` — apoyo de mano en pared (lado izquierdo y derecho) con el arma apartada
+- `capturas/sesion-10-armas-cadera.png` — hoja de contacto de las seis armas realistas en pose de cadera: VK-7, P-9 Cóndor, Titán-12, Colmillo .50, Avispa-9 y Halcón-2
+- `capturas/sesion-10-armas-mira.png` — hoja de contacto de las seis armas apuntando: holográfica del VK-7, punto rojo del P-9 y del Avispa-9, alza del Titán-12, alza del Colmillo .50 y mira telescópica del Halcón-2
 - `capturas/sesion-05-*.png` — título, menú, multijugador, vestíbulo y arena de la sesión 5
 - `capturas/sesion-04-*.png` — campaña completa: prólogo, cuenta atrás, torneo, derrota, final y epílogo
 

@@ -1,12 +1,12 @@
-# IRON VEIL 1.1.0 — guía de publicación y defensa
+# IRON VEIL 1.2.0 — guía de publicación y defensa
 
 Documento de apoyo para presentar, evaluar y defender el proyecto. Resume qué se entrega, cómo se
-demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué límites mantiene la versión 1.1.0.
+demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué límites mantiene la versión 1.2.0.
 
 - **Juego:** IRON VEIL (antes *Vatio*)
-- **Versión:** 1.1.0 · 30 de diciembre de 2026
-- **Release:** https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0
-- **Paquete publicado:** `iron-veil-1.1.0-web.zip` (build `dist/` + lanzador `Vatio` + `LEEME.txt` + créditos)
+- **Versión:** 1.2.0 · 30 de diciembre de 2026
+- **Release:** https://github.com/javiersansano222/juego-shooter/releases/tag/v1.2.0
+- **Paquete publicado:** `iron-veil-1.2.0-web.zip` (build `dist/` + lanzador `Vatio` + `LEEME.txt` + créditos)
 - **Código:** https://github.com/javiersansano222/juego-shooter
 - **Manual de juego:** [MANUAL.md](MANUAL.md) · **Historial:** [../CHANGELOG.md](../CHANGELOG.md)
 
@@ -19,10 +19,11 @@ Three.js/WebGL2 y Vite, con lógica de juego en JavaScript puro. Incluye una **c
 con historia, prólogo y epílogo; **multijugador local** entre pestañas con sala por código, host
 autoritativo y ranking, **Distrito 09 ampliado a 280×280 m para 30 operativos**, y dos modos: **todos contra
 todos** (a 10 bajas) y **duelo por equipos** CIAN vs ÁMBAR (a 20 bajas de equipo, sin fuego amigo); **tres
-clases**, **diez camuflajes** y **seis armas**; y un acabado visual que evolucionó en cinco fases realistas
-(HDRI y texturas PBR 1K/2K, fachadas y props reales, vegetación con tarjetas alfa, armas GLB y operativos
-riggeados). Todo se valida con pruebas puras, simulación de balance, 110 comprobaciones de humo en
-navegador y rendimiento medido muy por encima de 60 fps a 1080p.
+clases**, **diez camuflajes** y **seis armas** con modelos de alta fidelidad (geometría biselada y torneada,
+ópticas funcionales con retícula, materiales PBR de anodizado/pavonado/polímero/FDE y rótulos grabados); y un
+acabado visual que evolucionó en cinco fases realistas (HDRI y texturas PBR 1K/2K, fachadas y props reales,
+vegetación con tarjetas alfa, armas GLB y operativos riggeados). Todo se valida con pruebas puras, simulación
+de balance, 110 comprobaciones de humo en navegador y rendimiento medido muy por encima de 60 fps a 1080p.
 
 ## 2. Cómo preparar la demo
 
@@ -41,7 +42,7 @@ npm run build        # build de producción en dist/
 npm run preview      # sirve dist/ en http://localhost:4173
 ```
 
-- Alternativa empaquetada: descomprimir `iron-veil-1.1.0-web.zip` y ejecutar `python Vatio`.
+- Alternativa empaquetada: descomprimir `iron-veil-1.2.0-web.zip` y ejecutar `python Vatio`.
 - Abrir Chrome/Edge en la URL indicada, ventana maximizada y zoom 100 %.
 - Opcional: en la consola del navegador, borrar claves (`localStorage.clear()`) para enseñar la portada y
   el perfil desde nivel 1; si se quiere enseñar una clase o camuflaje bloqueado, se puede jugar la misión 1
@@ -60,7 +61,7 @@ npm run preview      # sirve dist/ en http://localhost:4173
 | 3:15–4:30 | Moverse con `WASD`, hacer doble salto, wall-run contra una pared (apoyo de mano y salto encadenado) y slide con `Q`; recorrer la zona de recarga. Disparar/apuntar si se quiere enseñar el arma. | Movimiento como lógica pura con `apoyando/apoyoPared/ladoPared`, mano enguantada que agarra la pared y aparta el arma, cámara con FOV/bob/desenfoque, HUD, arma GLB en primera persona, PBR 1K/2K. |
 | 4:30–5:15 | En mitad de una misión, pulsar `ESC`: se abre **PAUSA**. Señalar que el tiempo y los bots quedan congelados; abrir **Ajustes** y volver con `ESC`; reanudar con **REANUDAR**. | Estado de pausa completo, bloqueo de controles, regreso a la partida con HUD y control. |
 | 5:15–6:15 | Completar la misión 1 (o pulsar `juego.irAMision(3)` en consola para ir al torneo) y enseñar el **resultado** con barra de XP y desbloqueo de **Ceniza**. | Progresión, niveles, recompensas y pantalla final. |
-| 6:15–7:15 | En la misión 2, cambiar a la secundaria con `X`, disparar, recargar con `R` y eliminar al bot; o ir al torneo y anotar bajas. | Seis armas con recarga animada, cargador real, HUD de arma, combate con bots y retroalimentación visual. |
+| 6:15–7:15 | En la misión 2, cambiar a la secundaria con `X`, apuntar con clic derecho para mirar por el punto rojo, disparar, recargar con `R` y eliminar al bot; o ir al torneo y anotar bajas. | Seis armas realistas con geometría biselada/torneada, materiales PBR, ópticas funcionales (holográfica, punto rojo, alza de apertura, mira telescópica), recarga animada, cargador real, HUD de arma y retroalimentación visual. |
 | 7:15–8:45 | **MULTIJUGADOR**: crear sala en la pestaña A (aforo `x / 30`), copiar el código, abrir la pestaña B en la misma URL, unirse con el código, cambiar a **DUELO POR EQUIPOS** (CIAN vs ÁMBAR, primero a 20, sin fuego amigo), iniciar desde el anfitrión, intercambiar disparos y terminar la partida. Si sobra tiempo, volver a **TODOS CONTRA TODOS** (a 10) o cerrar la pestaña del anfitrión para ver la herencia. | Distrito 09 ampliado (280×280 m, anillo exterior), salas por código, vestíbulo con selector de modo, equipos alternos, marcador/tabla por bandos, host autoritativo, validación de disparos, ranking local, clasificación y revancha. |
 | 8:45–9:30 | Cierre: pulsar `F3` durante una partida para enseñar fps, llamadas y triángulos en el mapa ampliado; mencionar `npm run pruebas`, `npm run humo` y `npm run build`. | Evidencia reproducible: 8 suites puras (93 checks), 110 comprobaciones de humo y rendimiento medido (75 fps con vsync; 90–137 fps sin límite a 1080p). |
 
@@ -85,7 +86,8 @@ src/
   historia/   guion.js: misiones, textos, voces, controles y consejos
   audio/      Web Audio procedural + tema y voces propios
   render/     Three.js 0.187: escena, cámara, pixel (postproceso), personaje,
-              arma, armasModelos, combate, entorno, calidad, pbr, texturas,
+              arma (materiales y ópticas), armasModelos (geometría detallada de
+              las 6 armas), manos, combate, entorno, calidad, pbr, texturas,
               ciudad, vegetación, propsGLB, primeraPersona
   red/        salaLocal (BroadcastChannel), perfilLocal, rankingLocal,
               rankingSupabase, ajustesLocal
@@ -98,7 +100,8 @@ tools/
   humo-navegador.mjs  110 comprobaciones en navegador real con Puppeteer
   simular.mjs     450 partidas por misión para balance
   captura.mjs     captura headless para revisión visual
-  exportar-armas.mjs  exportador de los seis GLB de armas
+  exportar-armas.mjs  exportador de los seis GLB de armas (funde por material,
+                      conserva cargador/cerrojo y extras de boca/mira/pose)
 public/       HDRI 2K, texturas 1K/2K, GLB de armas/personaje/props, audio,
               créditos
 supabase/     ranking.sql con RLS
@@ -131,6 +134,7 @@ campaña y el Distrito 09; `crearArma` y `crearPersonaje` cargan GLB con respald
 | Distrito 09 ampliado a 280×280 m para 30 operativos | Mapa nuevo desde cero o mapa pequeño de 140 m | Conserva el casco antiguo como centro de combate, añade anillo exterior y 30 apariciones libres; el render instancia balizas, carriles, líneas y farolas para no disparar las llamadas |
 | Duelo por equipos CIAN vs ÁMBAR a 20 bajas | Solo todos contra todos o modo con servidor | Reglas puras en `modosRed.js`, equipos alternos por índice, sin fuego amigo y respawn por bando; se prueba en Node y en dos pestañas |
 | Apoyo de mano en pared y encadenado | Wall-run con física plana | Ventana inicial de agarre (`WALL_APOYO_TIEMPO`), gravedad reducida, más pegamento y recarga del 45 % tras el salto; se refleja con mano enguantada y arma apartada |
+| Armas procedurales de alta fidelidad + GLB | Modelos low-poly con piezas emisivas | Perfiles extruidos con chaflán, torneados, raíles con dientes, tornillería, calados, ópticas huecas con retícula y rótulos; materiales PBR oscuros con rugosidad/grano procedurales e iluminación de estudio sobria. Se exportan a GLB por material para conservar rendimiento y animaciones |
 | Supabase preparado sin conectar por defecto | Depender de credenciales externas | El juego funciona sin configuración; el adaptador y el SQL con RLS están probados |
 | Bots con steering y puntería errática | IA táctica con cobertura o navmesh | Encaja con arena/ciudad, da combate legible y es determinista |
 | Operativos con implantes → GLB riggeado | GLB humanos/robot low-poly o GLB de Poly Haven masivos | **Grab3D Sci-Fi Soldier** (CC0) se simplificó a ~43 k triángulos y 1K WebP; se conserva el procedural como respaldo |
@@ -239,7 +243,15 @@ campaña y el Distrito 09; `crearArma` y `crearPersonaje` cargan GLB con respald
 12. **¿Cómo se prueba la UI?** `tools/humo-navegador.mjs` usa Chrome real vía Puppeteer, interactúa con
     selectores reales, comprueba estados de `window.juego`, capturas y errores de consola. Las pruebas
     puras cubren reglas y publicación.
-13. **¿Qué queda fuera y por qué?** Gancho, más mapas, IA táctica, ramas de diálogo, voces grabadas,
+13. **¿Cómo se consigue que las armas no parezcan de juguete?** Se sustituyeron las cajas planas y las
+    líneas emisivas por geometría con silueta real: perfiles laterales biselados para receptores, culatas y
+    cargadores, piezas torneadas para cañones, bocachas, visores y tambores, raíles Picatinny con dientes,
+    tornillería, calados oscuros y rótulos grabados. Los materiales son PBR oscuros (anodizado, pavonado,
+    polímero texturizado, FDE, goma, latón, cristal de óptica) con mapas de rugosidad/grano procedurales y
+    la escena del arma usa luz de estudio neutra con reflejos del HDRI en vez de neones. Al apuntar, la
+    cámara se coloca detrás de la ventana de la óptica o del alza para mirar a través de ella. Todo se
+    exporta a GLB (15–17 mallas, 19–35 k triángulos) y se revisa con las capturas `sesion-10-*`.
+14. **¿Qué queda fuera y por qué?** Gancho, más mapas, IA táctica, ramas de diálogo, voces grabadas,
     controles táctiles y gamepad. El filtro de alcance estaba en `diseno.md` desde el día 1 y se respetó.
 
 ## 10. Limitaciones conocidas y trabajo futuro
@@ -276,6 +288,7 @@ assets 3D en lugar de descubrirlo al integrarlos.
 
 ## 12. Enlaces
 
+- Release 1.2.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.2.0
 - Release 1.1.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0
 - Release 1.0.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0
 - Código: https://github.com/javiersansano222/juego-shooter

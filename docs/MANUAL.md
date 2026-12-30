@@ -1,4 +1,4 @@
-# Manual de IRON VEIL 1.1.0
+# Manual de IRON VEIL 1.2.0
 
 Guía para jugar, configurar y solucionar problemas. Para el detalle técnico y de diseño consulta el
 [README](../README.md), la [guía de defensa](DEFENSA.md) y el [historial de cambios](../CHANGELOG.md).
@@ -14,8 +14,8 @@ Guía para jugar, configurar y solucionar problemas. Para el detalle técnico y 
 
 **Opción A — paquete publicado (recomendada)**
 
-1. Descarga `iron-veil-1.1.0-web.zip` desde la release:
-   https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0
+1. Descarga `iron-veil-1.2.0-web.zip` desde la release:
+   https://github.com/javiersansano222/juego-shooter/releases/tag/v1.2.0
 2. Descomprímelo y, desde esa carpeta, ejecuta `python Vatio` (Python 3). El lanzador sirve `dist/` en
    `127.0.0.1` y abre el juego en una ventana del navegador.
 3. Alternativa sin lanzador: sirve la carpeta `dist/` con cualquier servidor estático, por ejemplo
@@ -106,7 +106,11 @@ un expediente resumido.
 | Explorador | 85 | +12 % velocidad, +10 % cadencia, −8 % daño, −20 % dispersión, 4 % blindaje | Paso aéreo · 7 s: desplazamiento aéreo veloz | Avispa-9 | Halcón-2 |
 
 - Cada clase tiene munición y cadencia propias por arma; el HUD muestra ranura, cargador, tipo, reserva y
-  la otra arma disponible (`X`).
+  la otra arma disponible (`X`). Las seis armas tienen modelos realistas independientes: carabina VK-7 con
+  óptica holográfica y linterna, pistola P-9 con punto rojo y luz, ametralladora Titán-12 con bípede y caja de
+  munición, subfusil Avispa-9 con punto rojo tubular, revólver Colmillo .50 con tambor acanalado y rifle de
+  precisión Halcón-2 con mira telescópica. Al mantener el clic derecho se mira a través de la óptica o de las
+  miras de hierro de cada arma.
 - La recarga se anima en primera persona (inclinación, cargador, cerrojo y vuelta a la pose) y se muestra
   con barra en el HUD. Disparar con el cargador vacío inicia la recarga si no está ya en curso.
 - Cambiar de arma cancela la recarga en curso y añade un breve enfriamiento de saque.
@@ -227,7 +231,7 @@ al instante y se guardan en `localStorage` (`vatio:ajustes:v1`); los gráficos u
 
 ## 11. Créditos y licencias
 
-- **IRON VEIL** es un proyecto propio (código y diseño). Versión 1.1.0.
+- **IRON VEIL** es un proyecto propio (código y diseño). Versión 1.2.0.
 - **Poly Haven (CC0):** HDRI 2K, asfalto y props GLB (banco, papelera, aire acondicionado).
 - **ambientCG (CC0):** fachadas, hormigón y texturas de armas (`Metal009`, `Plastic006`).
 - **Grab3D (CC0):** *Sci-Fi Soldier* riggeado, base del operativo GLB.

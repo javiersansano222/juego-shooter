@@ -1,4 +1,4 @@
-// Comprobaciones de publicación 1.1.0: coherencia de versión, scripts,
+// Comprobaciones de publicación 1.2.0: coherencia de versión, scripts,
 // documentación, recursos críticos y limpieza del árbol de trabajo.
 // Se ejecuta dentro de `npm run pruebas`.
 import fs from 'node:fs';
@@ -29,11 +29,11 @@ const lock = JSON.parse(leer('package-lock.json'));
 const versionSrc = leer('src/version.js');
 const versionModulo = /export const VERSION = '([^']+)'/.exec(versionSrc)?.[1];
 
-prueba('la versión 1.1.0 coincide en paquete, lockfile, módulo y HTML', () => {
-  afirmar(pkg.version === '1.1.0', 'package.json no está en 1.1.0');
-  afirmar(lock.version === '1.1.0' && lock.packages?.['']?.version === '1.1.0', 'package-lock.json no está en 1.1.0');
-  afirmar(versionModulo === '1.1.0', 'src/version.js no declara VERSION 1.1.0');
-  afirmar(leer('index.html').includes('<meta name="version" content="1.1.0" />'), 'index.html no declara la versión 1.1.0');
+prueba('la versión 1.2.0 coincide en paquete, lockfile, módulo y HTML', () => {
+  afirmar(pkg.version === '1.2.0', 'package.json no está en 1.2.0');
+  afirmar(lock.version === '1.2.0' && lock.packages?.['']?.version === '1.2.0', 'package-lock.json no está en 1.2.0');
+  afirmar(versionModulo === '1.2.0', 'src/version.js no declara VERSION 1.2.0');
+  afirmar(leer('index.html').includes('<meta name="version" content="1.2.0" />'), 'index.html no declara la versión 1.2.0');
 });
 
 prueba('los scripts y dependencias de desarrollo y producción están completos', () => {
@@ -60,8 +60,8 @@ prueba('la documentación de publicación, manual y defensa existe y está compl
     afirmar(tamano(archivo) >= minimo, `${archivo} parece incompleto (${tamano(archivo)} bytes)`);
   }
   const readme = leer('README.md');
-  afirmar(readme.includes('1.1.0'), 'README no menciona la versión 1.1.0');
-  afirmar(readme.includes('releases/tag/v1.1.0'), 'README no enlaza la release v1.1.0');
+  afirmar(readme.includes('1.2.0'), 'README no menciona la versión 1.2.0');
+  afirmar(readme.includes('releases/tag/v1.2.0'), 'README no enlaza la release v1.2.0');
   afirmar(readme.includes('docs/MANUAL.md') && readme.includes('docs/DEFENSA.md'), 'README no enlaza manual y defensa');
   const manual = leer('docs/MANUAL.md').toLowerCase();
   afirmar(manual.includes('wall-run') && manual.includes('multijugador'), 'el manual no cubre movimiento y multijugador');
@@ -98,7 +98,7 @@ prueba('los recursos críticos de la release están presentes', () => {
 prueba('el lanzador y el árbol del proyecto están listos para publicar', () => {
   afirmar(existe('Vatio'), 'falta el lanzador Vatio');
   const lanzador = leer('Vatio');
-  afirmar(lanzador.includes('IRON VEIL 1.1.0') && lanzador.includes('"dist"'), 'el lanzador no apunta a dist/ ni muestra IRON VEIL 1.1.0');
+  afirmar(lanzador.includes('IRON VEIL 1.2.0') && lanzador.includes('"dist"'), 'el lanzador no apunta a dist/ ni muestra IRON VEIL 1.2.0');
   for (const temporal of ['rig-test.html', 'ver.html', 'muerte-test.html', 'tools/_tmp_s7.mjs']) {
     afirmar(!existe(temporal), `queda un archivo temporal de pruebas: ${temporal}`);
   }

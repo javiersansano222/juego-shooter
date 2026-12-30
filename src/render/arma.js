@@ -70,6 +70,116 @@ function suave(x) {
   return k * k * (3 - 2 * k);
 }
 
+// Generador determinista de mapas de detalle para materiales de arma: grano
+// fino, manchas suaves, micro-rayas y motas. Evita el aspecto plástico plano
+// sin depender de recursos externos.
+// Rótulo grabado del arma (marca, calibre y número de serie) sobre una
+// tarjeta alfa; se aplica como calcamonía fina en el lateral del receptor.
+function texturaMarca(principal, secundaria, serial = '') {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 512, 256);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(224,228,234,0.94)';
+  ctx.font = '900 104px Arial, Helvetica, sans-serif';
+  ctx.fillText(principal, 256, 112);
+  ctx.fillStyle = 'rgba(204,210,218,0.88)';
+  ctx.font = '700 34px Arial, Helvetica, sans-serif';
+  ctx.fillText(secundaria, 256, 168);
+  if (serial) {
+    ctx.fillStyle = 'rgba(188,194,202,0.82)';
+    ctx.font = '600 28px Consolas, monospace';
+    ctx.fillText(serial, 256, 220);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+}
+
+function materialMarca(principal, secundaria, serial) {
+  return new THREE.MeshStandardMaterial({
+    map: texturaMarca(principal, secundaria, serial),
+    transparent: true,
+    roughness: 0.52,
+    metalness: 0.35,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+    depthWrite: false,
+  });
+}
+
+function prngArmas(semilla) {
+  let s = (semilla >>> 0) || 1;
+  return () => {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function mapaDetalleArma({
+  base = 200, variacion = 14, tam = 512, semilla = 1,
+  manchas = 0, lineas = 0, motas = 0, color = false,
+} = {}) {
+  const c = document.createElement('canvas');
+  c.width = c.height = tam;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(tam, tam);
+  const d = img.data;
+  const rnd = prngArmas(semilla);
+  for (let y = 0; y < tam; y++) {
+    for (let x = 0; x < tam; x++) {
+      let v = base + (rnd() - 0.5) * variacion * 2;
+      if (manchas > 0) {
+        v += (Math.sin(x * 0.019 + semilla * 1.31) * Math.cos(y * 0.023 + semilla * 0.77)
+          + Math.sin((x - y) * 0.041 + semilla * 1.9)) * manchas * 0.45;
+      }
+      const entero = Math.max(0, Math.min(255, Math.round(v)));
+      const i = (y * tam + x) * 4;
+      d[i] = entero;
+      d[i + 1] = entero;
+      d[i + 2] = entero;
+      d[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  if (lineas > 0) {
+    for (let k = 0; k < lineas; k++) {
+      const x = rnd() * tam;
+      const y = rnd() * tam;
+      const largo = 8 + rnd() * 70;
+      const ang = (rnd() - 0.5) * 0.45;
+      ctx.strokeStyle = rnd() > 0.5 ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.26)';
+      ctx.lineWidth = 0.4 + rnd() * 1.1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ang) * largo, y + Math.sin(ang) * largo);
+      ctx.stroke();
+    }
+  }
+  if (motas > 0) {
+    for (let k = 0; k < motas; k++) {
+      const x = rnd() * tam;
+      const y = rnd() * tam;
+      const r = 0.35 + rnd() * 1.1;
+      ctx.fillStyle = rnd() > 0.45 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.20)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.needsUpdate = true;
+  return t;
+}
+
 export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0x29e6ff, calidad = 'media' } = {}) {
   const escena = new THREE.Scene();
   if (entorno) {
@@ -80,23 +190,22 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
   camara.position.set(0, 0, 0);
   void renderer;
 
-  // Tres luces con intención: clave cálida, contraluz cian y rebote magenta.
-  escena.add(new THREE.AmbientLight(0x9fb8d4, 1.45));
-  const clave = new THREE.DirectionalLight(0xffe2bc, 4.4);
-  clave.position.set(-1.6, 2.2, 1.4);
+  // Iluminación de estudio sobria: clave cálida, relleno frío suave y
+  // contraluz neutro para definir los cantos del metal sin tintes de neón.
+  // El entorno HDR aporta los reflejos reales sobre el arma.
+  escena.add(new THREE.HemisphereLight(0xe6eef8, 0x34363a, 0.85));
+  const clave = new THREE.DirectionalLight(0xfff2e0, 3.1);
+  clave.position.set(-1.5, 2.4, 1.7);
   escena.add(clave);
-  const rim = new THREE.DirectionalLight(0x58e8ff, 2.9);
-  rim.position.set(2, 0.6, -1.3);
-  escena.add(rim);
-  const magenta = new THREE.DirectionalLight(0xff5fa2, 1.35);
-  magenta.position.set(0.4, -1.4, -1);
-  escena.add(magenta);
-  const relleno = new THREE.PointLight(0xffb070, 2.1, 3.5);
-  relleno.position.set(-0.4, 0.2, 0.3);
+  const relleno = new THREE.DirectionalLight(0xc2d8f0, 1.15);
+  relleno.position.set(2.1, 0.9, 1.3);
   escena.add(relleno);
-  const rimFrio = new THREE.PointLight(0x6fe8ff, 1.5, 3.2);
-  rimFrio.position.set(0.55, 0.35, -0.95);
-  escena.add(rimFrio);
+  const contraluz = new THREE.DirectionalLight(0xeaf2ff, 1.65);
+  contraluz.position.set(0.9, 1.7, -2.3);
+  escena.add(contraluz);
+  const rebote = new THREE.PointLight(0xffd8b4, 0.8, 3.2);
+  rebote.position.set(0.35, -1.1, 0.45);
+  escena.add(rebote);
 
   const raiz = new THREE.Group();
   escena.add(raiz);
@@ -174,79 +283,112 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     }
   }
 
-  const matAcero = new THREE.MeshPhysicalMaterial({
-    color: 0xaeb7c3, roughness: 1, metalness: 0.94,
-    clearcoat: 0.35, clearcoatRoughness: 0.22, envMapIntensity: 1.15,
+  // --- Mapas procedurales de detalle (rugosidad, grano, desgaste) ---------
+  const texPolDetalle = mapaDetalleArma({
+    base: 214, variacion: 8, manchas: 16, lineas: 22, motas: 650,
+    semilla: 11, color: true,
   });
-  registrarTexturaArma(matAcero, 'map', 'arma-acero-color', true, 1.6);
-  registrarTexturaArma(matAcero, 'normalMap', 'arma-acero-normal', false, 1.6);
-  registrarTexturaArma(matAcero, 'roughnessMap', 'arma-acero-roughness', false, 1.6);
-  registrarTexturaArma(matAcero, 'metalnessMap', 'arma-acero-metalness', false, 1.6);
-  matAcero.normalScale.set(0.85, 0.85);
+  texPolDetalle.repeat.set(2, 2);
+  const texPolRug = mapaDetalleArma({ base: 196, variacion: 18, manchas: 18, semilla: 12 });
+  texPolRug.repeat.set(2, 2);
+  const texGripRug = mapaDetalleArma({ base: 222, variacion: 13, manchas: 10, semilla: 13 });
+  texGripRug.repeat.set(2.4, 2.4);
+  const texMetalRug = mapaDetalleArma({ base: 112, variacion: 14, manchas: 10, lineas: 42, semilla: 21 });
+  texMetalRug.repeat.set(2.4, 2.4);
+  const texMetalOscuroRug = mapaDetalleArma({ base: 164, variacion: 18, manchas: 14, lineas: 26, semilla: 22 });
+  texMetalOscuroRug.repeat.set(2.4, 2.4);
+
+  // --- Metales: aluminio anodizado, acero pavonado y acero mecanizado -----
+  const matAcero = new THREE.MeshPhysicalMaterial({
+    color: 0x9da3ad, roughness: 1, metalness: 0.9,
+    clearcoat: 0.14, clearcoatRoughness: 0.4, envMapIntensity: 1.25,
+    roughnessMap: texMetalRug,
+  });
+  registrarTexturaArma(matAcero, 'map', 'arma-acero-color', true, 1.4);
+  registrarTexturaArma(matAcero, 'normalMap', 'arma-acero-normal', false, 1.4);
+  matAcero.normalScale.set(0.5, 0.5);
 
   const matAceroClaro = new THREE.MeshPhysicalMaterial({
-    color: 0xd6dde6, roughness: 1, metalness: 0.95,
-    clearcoat: 0.45, clearcoatRoughness: 0.18, envMapIntensity: 1.2,
+    color: 0xe4e9f0, roughness: 1, metalness: 0.95,
+    clearcoat: 0.18, clearcoatRoughness: 0.3, envMapIntensity: 1.35,
+    roughnessMap: texMetalRug,
   });
-  registrarTexturaArma(matAceroClaro, 'map', 'arma-acero-color', true, 1.6);
-  registrarTexturaArma(matAceroClaro, 'normalMap', 'arma-acero-normal', false, 1.6);
-  registrarTexturaArma(matAceroClaro, 'roughnessMap', 'arma-acero-roughness', false, 1.6);
-  registrarTexturaArma(matAceroClaro, 'metalnessMap', 'arma-acero-metalness', false, 1.6);
-  matAceroClaro.normalScale.set(0.85, 0.85);
+  registrarTexturaArma(matAceroClaro, 'map', 'arma-acero-color', true, 1.4);
+  registrarTexturaArma(matAceroClaro, 'normalMap', 'arma-acero-normal', false, 1.4);
+  matAceroClaro.normalScale.set(0.5, 0.5);
 
   const matAceroOscuro = new THREE.MeshPhysicalMaterial({
-    color: 0x646b77, roughness: 1, metalness: 0.9,
-    clearcoat: 0.25, clearcoatRoughness: 0.3, envMapIntensity: 1.05,
+    color: 0x6a717d, roughness: 1, metalness: 0.86,
+    clearcoat: 0.07, clearcoatRoughness: 0.58, envMapIntensity: 1.15,
+    roughnessMap: texMetalOscuroRug,
   });
-  registrarTexturaArma(matAceroOscuro, 'map', 'arma-acero-color', true, 1.6);
-  registrarTexturaArma(matAceroOscuro, 'normalMap', 'arma-acero-normal', false, 1.6);
-  registrarTexturaArma(matAceroOscuro, 'roughnessMap', 'arma-acero-roughness', false, 1.6);
-  registrarTexturaArma(matAceroOscuro, 'metalnessMap', 'arma-acero-metalness', false, 1.6);
-  matAceroOscuro.normalScale.set(0.85, 0.85);
+  registrarTexturaArma(matAceroOscuro, 'map', 'arma-acero-color', true, 1.4);
+  registrarTexturaArma(matAceroOscuro, 'normalMap', 'arma-acero-normal', false, 1.4);
+  matAceroOscuro.normalScale.set(0.62, 0.62);
 
+  // --- Polímeros: negro técnico, FDE y goma texturizada de empuñadura ------
   const matPolimero = new THREE.MeshPhysicalMaterial({
-    color: 0xa4a6ad, roughness: 1, metalness: 0.04,
-    clearcoat: 0.08, clearcoatRoughness: 0.6, envMapIntensity: 0.85,
+    color: 0x35383d, map: texPolDetalle, roughness: 1, metalness: 0.0,
+    clearcoat: 0.06, clearcoatRoughness: 0.76, envMapIntensity: 0.8,
+    roughnessMap: texPolRug,
   });
-  registrarTexturaArma(matPolimero, 'map', 'arma-polimero-color', true, 2.2);
-  registrarTexturaArma(matPolimero, 'normalMap', 'arma-polimero-normal', false, 2.2);
-  registrarTexturaArma(matPolimero, 'roughnessMap', 'arma-polimero-roughness', false, 2.2);
-  matPolimero.normalScale.set(1.1, 1.1);
+  registrarTexturaArma(matPolimero, 'normalMap', 'arma-polimero-normal', false, 2.6);
+  matPolimero.normalScale.set(0.55, 0.55);
 
   const matPolimeroTan = new THREE.MeshPhysicalMaterial({
-    color: 0xb89a7d, roughness: 1, metalness: 0.04,
-    clearcoat: 0.06, clearcoatRoughness: 0.65, envMapIntensity: 0.8,
+    color: 0x6d5d49, map: texPolDetalle, roughness: 1, metalness: 0.0,
+    clearcoat: 0.05, clearcoatRoughness: 0.78, envMapIntensity: 0.75,
+    roughnessMap: texPolRug,
   });
-  registrarTexturaArma(matPolimeroTan, 'map', 'arma-polimero-color', true, 2.2);
-  registrarTexturaArma(matPolimeroTan, 'normalMap', 'arma-polimero-normal', false, 2.2);
-  registrarTexturaArma(matPolimeroTan, 'roughnessMap', 'arma-polimero-roughness', false, 2.2);
-  matPolimeroTan.normalScale.set(1.1, 1.1);
+  registrarTexturaArma(matPolimeroTan, 'normalMap', 'arma-polimero-normal', false, 2.6);
+  matPolimeroTan.normalScale.set(0.55, 0.55);
+
+  const matPolimeroGrip = new THREE.MeshPhysicalMaterial({
+    color: 0x272a2e, map: texPolDetalle, roughness: 1, metalness: 0.0,
+    clearcoat: 0.02, clearcoatRoughness: 0.88, envMapIntensity: 0.62,
+    roughnessMap: texGripRug,
+  });
+  registrarTexturaArma(matPolimeroGrip, 'normalMap', 'arma-polimero-normal', false, 3.2);
+  matPolimeroGrip.normalScale.set(1.25, 1.25);
   aplicarResolucionArmas(resolucionArmas);
+
   const matGoma = new THREE.MeshPhysicalMaterial({
-    color: 0x111216, roughness: 0.94, metalness: 0.02,
-    clearcoat: 0.04, clearcoatRoughness: 0.8,
+    color: 0x141518, roughness: 0.92, metalness: 0.0,
+    clearcoat: 0.02, clearcoatRoughness: 0.85, envMapIntensity: 0.55,
   });
-  const matNaranja = new THREE.MeshStandardMaterial({ color: 0xf07a3a, emissive: 0x8a320a, emissiveIntensity: 0.55, roughness: 0.42, metalness: 0.24 });
-  const matCian = new THREE.MeshStandardMaterial({ color: 0x8ffcff, emissive: 0x29e6ff, emissiveIntensity: 2.2, roughness: 0.2, metalness: 0.2 });
-  const matAcento = new THREE.MeshStandardMaterial({ color: acento, emissive: acento, emissiveIntensity: 1.05, roughness: 0.3, metalness: 0.4 });
+  // Huecos, calados y bocas: negro mate sin reflejos para dar profundidad.
+  const matHueco = new THREE.MeshBasicMaterial({ color: 0x050607 });
+  const matNaranja = new THREE.MeshStandardMaterial({
+    color: 0xc85f24, roughness: 0.5, metalness: 0.15,
+  });
+  // Acento de camuflaje: metal anodizado con un punto de emisión (solo se usa
+  // en detalles diminutos: retícula, LED o marca de selector).
+  const matCian = new THREE.MeshStandardMaterial({
+    color: acento, emissive: acento, emissiveIntensity: 0.2, roughness: 0.38, metalness: 0.5,
+  });
+  const matAcento = new THREE.MeshStandardMaterial({
+    color: acento, emissive: acento, emissiveIntensity: 0.16, roughness: 0.42, metalness: 0.55,
+  });
   const matRet = new THREE.MeshBasicMaterial({ color: acento, toneMapped: false });
-  const matLuzFria = new THREE.MeshBasicMaterial({ color: 0xfff3cf, toneMapped: false });
+  const matLuzFria = new THREE.MeshBasicMaterial({ color: 0xffedc8 });
+  // Cristal de óptica: vidrio oscuro con recubrimiento antirreflejo.
   const matLente = new THREE.MeshPhysicalMaterial({
-    color: 0x69dff5,
+    color: 0x0a1218,
     transparent: true,
-    opacity: 0.22,
+    opacity: 0.42,
     roughness: 0.04,
-    metalness: 0.1,
-    clearcoat: 0.5,
-    clearcoatRoughness: 0.1,
-    emissive: 0x1a7a90,
-    emissiveIntensity: 0.45,
+    metalness: 0.55,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.03,
+    emissive: 0x06121a,
+    emissiveIntensity: 0.25,
+    envMapIntensity: 1.5,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   const matLatón = new THREE.MeshPhysicalMaterial({
-    color: 0xc49a30, roughness: 0.28, metalness: 0.92,
-    clearcoat: 0.3, clearcoatRoughness: 0.25,
+    color: 0xb08a3e, roughness: 0.32, metalness: 0.92,
+    clearcoat: 0.22, clearcoatRoughness: 0.3,
   });
   const mats = {
     acero: matAcero,
@@ -254,13 +396,22 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     aceroOscuro: matAceroOscuro,
     polimero: matPolimero,
     polimeroTan: matPolimeroTan,
+    polimeroGrip: matPolimeroGrip,
     goma: matGoma,
+    hueco: matHueco,
     naranja: matNaranja,
     cian: matCian,
     acento: matAcento,
     ret: matRet,
     lente: matLente,
     luzFria: matLuzFria,
+    laton: matLatón,
+    marca_vk7: materialMarca('VK-7', '5.56×45  CAL.  IRON VEIL', 'SER. IV-0472'),
+    marca_k9: materialMarca('P-9 CÓNDOR', '9×19  CAL.  IRON VEIL', 'SER. IV-1108'),
+    marca_titan12: materialMarca('TITÁN-12', '7.62×51  LMG  IRON VEIL', 'SER. IV-0321'),
+    marca_avispa9: materialMarca('AVISPA-9', '9×19  SMG  IRON VEIL', 'SER. IV-0917'),
+    marca_colmillo50: materialMarca('COLMILLO .50', '.50 MAGNUM  IRON VEIL', 'SER. IV-0500'),
+    marca_halcon2: materialMarca('HALCÓN-2', '7.62×51  DMR  IRON VEIL', 'SER. IV-0244'),
   };
 
   // --- Modelo activo y cambio de arma -------------------------------------
@@ -367,7 +518,7 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     baseRot.set(datos.pose.rot[0], datos.pose.rot[1], datos.pose.rot[2]);
     escalaBase = datos.pose.escala;
     escalaMira = escalaBase * 0.92;
-    poseMira.set(0, -escalaMira * datos.mira.y, -1.02);
+    poseMira.set(0, -escalaMira * datos.mira.y, datos.mira.ojo ?? -1.02);
     magBase = {
       x: datos.cargador.position.x,
       y: datos.cargador.position.y,

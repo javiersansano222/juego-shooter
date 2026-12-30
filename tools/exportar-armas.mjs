@@ -44,7 +44,9 @@ fs.mkdirSync(salida, { recursive: true });
 const ARMAS = ['vk7', 'k9', 'titan12', 'avispa9', 'colmillo50', 'halcon2'];
 const MATERIALES = [
   'acero', 'aceroOscuro', 'aceroClaro', 'polimero', 'polimeroTan',
-  'goma', 'naranja', 'cian', 'acento', 'ret', 'lente', 'luzFria',
+  'polimeroGrip', 'goma', 'hueco', 'naranja', 'cian', 'acento', 'ret',
+  'lente', 'luzFria', 'laton', 'marca_vk7', 'marca_k9', 'marca_titan12',
+  'marca_avispa9', 'marca_colmillo50', 'marca_halcon2',
 ];
 
 function materialesDummy() {

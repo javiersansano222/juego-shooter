@@ -438,7 +438,7 @@ export function crearMenu(acciones = {}) {
           </div>
           <div class="menu-graficos-nota"></div>
         </div>
-        <div class="menu-version">IRON VEIL v${VERSION} · EDICIÓN 1.1</div>
+        <div class="menu-version">IRON VEIL v${VERSION} · EDICIÓN 1.2</div>
       </div>
 
       <div class="menu-perfil">

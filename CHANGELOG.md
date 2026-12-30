@@ -4,6 +4,58 @@ Todas las versiones relevantes del proyecto. El detalle de sesiones y fases vive
 [README.md](README.md) y [diseno.md](diseno.md); el manual de juego está en
 [docs/MANUAL.md](docs/MANUAL.md) y la guía de exposición en [docs/DEFENSA.md](docs/DEFENSA.md).
 
+## [1.2.0] — 2026-12-30 — «Arsenal realista»
+
+Reconstrucción visual de las seis armas para abandonar el aspecto de bloque/juguete y acercarlas a
+armamento real en primera persona.
+
+### Modelos y ópticas
+
+- **Geometría de alta fidelidad** en `src/render/armasModelos.js`: perfiles laterales extruidos y biselados,
+  secciones extruidas, piezas torneadas (cañones, bocachas, visores, empuñaduras), raíles Picatinny con
+  dientes, tornillería y pasadores, calados oscuros y rótulos grabados.
+- **VK-7:** carabina AR con receptor superior/inferior perfilados, guardamanos M-LOK con ranuras, raíl
+  continuo, linterna táctica con lente y abrazadera, óptica holográfica de ventana con retícula, palanca de
+  carga en T, cargador de polímero curvo con costillas y culata regulable esqueletada con carrillera.
+- **P-9 Cóndor:** pistola de servicio con corredera de acero y estrías, ventana de expulsión con cañón en
+  cámara, punto rojo compacto, miras de respaldo, raíl inferior con luz táctica, armazón polimérico, aguja
+  percutora y cargador dentro de la empuñadura.
+- **Titán-12:** ametralladora con receptor estampado y remaches, tapa de alimentación, asa de transporte
+  calada, escudo térmico perforado, cañón pesado con bloque de gas, bípode plegado, alza de apertura y punto
+  protegido, caja de munición con refuerzos y cinta de cartuchos de latón visible.
+- **Avispa-9:** subfusil con receptor perfilado, guardamanos M-LOK, empuñadura vertical, cañón con apagallamas
+  ranurado, punto rojo tubular con torretas, cargador metálico con costillas y testigos, y culata retráctil
+  de varillas.
+- **Colmillo .50:** revólver con armazón de ventana, tambor de seis recámaras con acanaladuras y cartuchos
+  visibles, cañón pesado con contrapeso, banda ventilada con postes, varilla de expulsor, freno de boca de
+  tres puertos, alza ajustable, punto con inserto naranja, martillo con espolón y empuñadura de goma.
+- **Halcón-2:** rifle de precisión de dos tonos (grafito + FDE) con guardamanos libre, cañón flotante con
+  freno de tres puertos, bípode, cargador metálico, culata ajustable con carrillera y **mira telescópica de
+  tubo abierto** con lentes, anillas, torretas, anillo de aumentos y retícula mil-dot iluminada.
+- **Apuntado realista:** `mira.ojo` en cada arma acerca la cámara al plano de la óptica o alza para mirar a
+  través de la ventana, el punto rojo, el alza de apertura o el tubo del visor (VK-7, P-9, Avispa-9, Titán-12,
+  Colmillo .50 y Halcón-2).
+
+### Materiales, luz y acabado
+
+- **Materiales PBR (`src/render/arma.js`):** aluminio anodizado, acero pavonado, acero mecanizado, polímero
+  negro, FDE, goma texturizada, latón, cristal de óptica oscuro y huecos mate; mapas de color/normal de
+  ambientCG y rugosidad, grano, manchas y micro-rayas procedurales (`mapaDetalleArma`).
+- **Rótulos grabados:** texturas alfa por arma (`texturaMarca`) con modelo, calibre y número de serie sobre
+  el receptor, la corredera o el contrapeso.
+- **Iluminación de estudio:** hemisférica neutra, clave cálida, relleno frío, contraluz y rebote suave en
+  lugar de las luces cian/magenta; el entorno HDR del escenario mantiene los reflejos.
+- **Manos tácticas:** guantes y mangas en tonos oscuros para contrastar con el arma.
+- **GLB regenerados** con `npm run armas` (15–17 mallas y 19–35 k triángulos por arma).
+
+### Pruebas y publicación
+
+- `npm run pruebas` (8 suites, 93 comprobaciones) y `npm run humo` (110 comprobaciones) siguen en verde;
+  el humo regenera las capturas de gameplay con las armas nuevas.
+- Nuevas hojas de contacto `capturas/sesion-10-armas-cadera.png` y `capturas/sesion-10-armas-mira.png`.
+- Versión **1.2.0** en paquete, lockfile, `src/version.js`, HTML, API y menú; documentación y `prueba-release`
+  actualizadas; tag `v1.2.0` y release de GitHub con `iron-veil-1.2.0-web.zip`.
+
 ## [1.1.0] — 2026-12-30 — «Duelo en el Distrito 09»
 
 Ampliación multijugador y de movimiento: mapa para **30 operativos**, **duelo por equipos** y **apoyo de mano**
@@ -132,5 +184,6 @@ Primera publicación final de **IRON VEIL**: juego completo, documentado, verifi
   anfitrión, ranking local, adaptador Supabase + SQL con RLS, rediseño visual, audio procedural con voz,
   perfil con XP/niveles, tres clases, diez camuflajes, mira, gestos/bailes y muerte animada.
 
+[1.2.0]: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.2.0
 [1.1.0]: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0
 [1.0.0]: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.0.0

@@ -193,3 +193,8 @@ lean de un vistazo:
 - **Duelo por equipos:** segundo modo multijugador (CIAN vs ÁMBAR, 15 vs 15, primero a **20 bajas de equipo**, sin fuego amigo). El anfitrión elige modo en el vestíbulo; se admiten hasta 30 operativos por sala.
 - **Apoyo de mano en pared:** el wall-run gana una ventana inicial de agarre con más pegamento, gravedad reducida y tangente extra, lado de pared respecto a la vista y recarga tras el salto; en primera persona se añade una mano enguantada y el arma se aparta.
 - **Publicación:** [release v1.1.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0) con `iron-veil-1.1.0-web.zip`. Verificación: 8 suites puras (93 comprobaciones), 110 comprobaciones de humo y rendimiento medido (75 fps con vsync; 90–137 fps sin límite a 1080p).
+
+## Ampliación 1.2.0 (30/12/2026)
+
+- **Arsenal realista:** las seis armas se reconstruyen con geometría de alta fidelidad (perfiles extruidos y biselados, torneados, raíles Picatinny con dientes, tornillería, calados, cargadores, culatas, bípodes, cintas de munición y ópticas huecas con retícula), materiales PBR de acabado real (anodizado, pavonado, polímero texturizado, FDE, goma, latón y cristal oscuro), rótulos grabados e iluminación de estudio neutra; se retiran las líneas emisivas y los neones del arma. Al apuntar se mira a través de la holográfica, los puntos rojos, el alza de apertura o la mira telescópica.
+- **Publicación:** [release v1.2.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.2.0) con `iron-veil-1.2.0-web.zip`. Verificación: 8 suites puras (93 comprobaciones), 110 comprobaciones de humo y capturas `sesion-10-*`.
