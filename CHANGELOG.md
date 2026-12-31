@@ -4,6 +4,48 @@ Todas las versiones relevantes del proyecto. El detalle de sesiones y fases vive
 [README.md](README.md) y [diseno.md](diseno.md); el manual de juego está en
 [docs/MANUAL.md](docs/MANUAL.md) y la guía de exposición en [docs/DEFENSA.md](docs/DEFENSA.md).
 
+## [1.3.1] — 2026-12-31 — «Brazos, rifle y rendimiento»
+
+Corrección de la pose de los operativos y del rifle en tercera persona, y optimización del renderizado
+para eliminar los tirones de la 1.3.0.
+
+### Correcciones
+
+- **Pose de brazos:** se restaura la pose de arma original (`POSE_ARMA`), que coloca ambas manos sobre el
+  fusil; la variante introducida en la 1.3.0 levantaba un brazo y dejaba el arma mal sujeta en el menú y en
+  partida.
+- **Rifle en tercera persona:** se corrige la geometría del VK-7 de los operativos. El guardamanos, su raíl
+  y las ranuras estaban detrás del receptor (solapados con la culata) y el cañón quedaba despegado; ahora el
+  guardamanos va delante del receptor, el raíl superior y las ranuras lo recorren, el cañón conecta con él y
+  la linterna va montada en el guardamanos. Se ajustan escala y posición del arma al pecho.
+
+### Rendimiento
+
+- **Equipo por lotes:** los materiales del equipo se agrupan en lotes compartidos entre todos los
+  operativos (tela/polímero y metal con color por vértice, lente, acento emisivo y parche cacheado). Cada
+  operativo pasa de ~130 mallas de equipo a ~30-35; las piezas pequeñas usan cajas simples y cilindros,
+  esferas y arcos con menos segmentos; el equipo ya no se redibuja en el mapa de sombras (el cuerpo GLB
+  sigue proyectándola).
+- **Gore por lotes:** gotas, niebla y chispas/fogonazos se dibujan con tres lotes instanciados
+  (`InstancedBufferGeometry` + shader de billboard, con atlas 2×2 para las gotas) en lugar de cientos de
+  sprites con su propio material; los charcos y salpicaduras usan seis `InstancedMesh` (3 patrones × 2) con
+  materiales compartidos en vez de una malla y un material clonado por mancha; los despojos ya no proyectan
+  sombra. Las texturas de gore se crean una vez y los lotes se compilan en el primer fotograma.
+- **Manos y cambio de arma:** los materiales de guantes y mangas se generan una sola vez (texturas
+  compartidas) y las manos se reutilizan entre armas al equipar, reaparecer o cambiar de arma. Desaparecen
+  los tirones de ~50-70 ms que provocaban las reconstrucciones de manos al morir o cambiar de arma.
+- **Medido en navegador real (1280×720, misión con 3 bots):** de ~700-755 llamadas de dibujo y
+  ~700-750 k triángulos a ~310-360 llamadas y ~375 k triángulos; 75 fps estables y ningún pico >25 ms en
+  ventanas de 10 s (antes: 64-74 fps con picos de 290-370 ms y tirones de 67 ms cada ~3 s al reaparecer).
+
+### Pruebas y publicación
+
+- `npm run pruebas` (8 suites, 93 comprobaciones), `npm run humo` (110 comprobaciones) y `npm run build` en
+  verde; hojas `capturas/sesion-11-personajes.png` y `capturas/sesion-11-gore.png` regeneradas con la pose y
+  el rifle corregidos.
+- Versión **1.3.1** en paquete, lockfile, `src/version.js`, HTML, `Vatio`, API y menú; documentación y
+  `prueba-release` actualizadas; tag `v1.3.1` y release de GitHub con `iron-veil-1.3.1-web.zip`.
+
 ## [1.3.0] — 2026-12-30 — «Operativos y gore realista»
 
 Los personajes ganan equipo táctico detallado y el sistema de gore se reescribe para resultar mucho más

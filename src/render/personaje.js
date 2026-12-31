@@ -522,9 +522,88 @@ function restaurarHuesos(glb) {
 }
 
 // --- Equipo táctico procedural de alta fidelidad ----------------------------
-// Se construye en coordenadas del modelo (metros) y se fusiona por material en
-// pocas mallas antes de colgarlo de los huesos del esqueleto GLB.
-function fusionarPorMaterial(grupo, nombre = 'equipo') {
+// Materiales del equipo compartidos entre todos los operativos: en vez de una
+// docena de materiales por personaje (y decenas de mallas), las piezas se
+// agrupan en unos pocos lotes con color por vértice. Así el coste de dibujo y
+// de memoria no crece con cada operativo.
+const _equipoCache = { base: null, acentos: new Map(), luces: new Map(), parches: new Map() };
+
+function materialesEquipoBase() {
+  if (_equipoCache.base) return _equipoCache.base;
+  const tela = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.82,
+    metalness: 0.04,
+    envMapIntensity: 0.75,
+  });
+  if (typeof document !== 'undefined') {
+    try {
+      const trama = tejidoPBR('#8a8a8a', { repeticiones: [3, 3], semilla: 9 });
+      tela.normalMap = trama.normalMap;
+      tela.normalScale.set(0.4, 0.4);
+    } catch (e) {
+      // Sin textura de tejido el equipo sigue viéndose correctamente.
+    }
+  }
+  const metal = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    vertexColors: true,
+    roughness: 0.4,
+    metalness: 0.86,
+    envMapIntensity: 0.9,
+  });
+  const lente = new THREE.MeshPhysicalMaterial({
+    color: 0x07131a,
+    roughness: 0.05,
+    metalness: 0.55,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
+    envMapIntensity: 1.5,
+    emissive: 0x05121a,
+    emissiveIntensity: 0.22,
+  });
+  _equipoCache.base = { tela, metal, lente };
+  return _equipoCache.base;
+}
+
+function materialesEquipoAcento(acento) {
+  let par = _equipoCache.acentos.get(acento);
+  if (!par) {
+    par = {
+      acento: new THREE.MeshStandardMaterial({
+        color: acento,
+        emissive: acento,
+        emissiveIntensity: 0.85,
+        roughness: 0.32,
+        metalness: 0.25,
+      }),
+      luz: new THREE.MeshBasicMaterial({ color: acento, toneMapped: false }),
+    };
+    _equipoCache.acentos.set(acento, par);
+  }
+  return par;
+}
+
+function materialParcheEquipo(clase, acento, color) {
+  const clave = `${clase ?? 'asalto'}|${acento ?? 0x8ffcff}|${color ?? 0}`;
+  let m = _equipoCache.parches.get(clave);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({
+      map: texturaParche(clase, acento, color),
+      roughness: 0.86,
+      metalness: 0.0,
+    });
+    _equipoCache.parches.set(clave, m);
+  }
+  return m;
+}
+
+// `convertir(mat)` permite llevar cada material original a un lote compartido
+// con color por vértice. Devuelve `{ material, color }` o `null` para conservar
+// el material original. Las geometrías resultantes son propias de cada
+// personaje (se liberan al destruirlo); los materiales son compartidos.
+function fusionarPorMaterial(grupo, nombre = 'equipo', convertir = null) {
   grupo.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(grupo.matrixWorld).invert();
   const porMaterial = new Map();
@@ -535,6 +614,8 @@ function fusionarPorMaterial(grupo, nombre = 'equipo') {
   for (const o of piezas) {
     const mat = Array.isArray(o.material) ? o.material[0] : o.material;
     if (!mat) continue;
+    const destino = convertir ? convertir(mat) : null;
+    const matDestino = destino?.material ?? mat;
     let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     if (!g.getAttribute('normal')) g.computeVertexNormals();
     if (!g.getAttribute('uv')) {
@@ -548,10 +629,21 @@ function fusionarPorMaterial(grupo, nombre = 'equipo') {
     g.clearGroups();
     const rel = new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld);
     g.applyMatrix4(rel);
-    let lista = porMaterial.get(mat);
+    if (destino?.color) {
+      const c = destino.color;
+      const n = g.getAttribute('position').count;
+      const colores = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) {
+        colores[i * 3] = c.r;
+        colores[i * 3 + 1] = c.g;
+        colores[i * 3 + 2] = c.b;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(colores, 3));
+    }
+    let lista = porMaterial.get(matDestino);
     if (!lista) {
       lista = [];
-      porMaterial.set(mat, lista);
+      porMaterial.set(matDestino, lista);
     }
     lista.push(g);
   }
@@ -569,16 +661,20 @@ function fusionarPorMaterial(grupo, nombre = 'equipo') {
     if (!geo) {
       for (const g of geos) {
         const m = new THREE.Mesh(g, mat);
-        m.castShadow = true;
+        m.castShadow = false;
         m.receiveShadow = true;
+        m.userData.materialCompartido = true;
         salida.add(m);
       }
       continue;
     }
     geo.computeBoundingSphere();
     const malla = new THREE.Mesh(geo, mat);
-    malla.castShadow = true;
+    // El cuerpo GLB ya proyecta la sombra del operativo; el equipo recibe luz
+    // y sombras pero no se vuelve a dibujar en el mapa de sombras.
+    malla.castShadow = false;
     malla.receiveShadow = true;
+    malla.userData.materialCompartido = true;
     salida.add(malla);
   }
   return salida;
@@ -687,19 +783,53 @@ function crearEquipoDetallado(clase, mat, opciones = {}) {
     lenteOptico, telaTactica, naranja, armaMetal, armaPolimero, laton,
   } = mat;
 
+  // Lotes compartidos: tela/polímero/goma y metales usan color por vértice, de
+  // modo que todo el equipo de un hueso se dibuja en 2-4 mallas en vez de una
+  // por material. Los acentos (emisivos) y los parches se cachean por color.
+  const acentoHex = opciones.acento ?? 0x8ffcff;
+  const base = materialesEquipoBase();
+  const acentos = materialesEquipoAcento(acentoHex);
+  const matParche = materialParcheEquipo(clase, acentoHex, opciones.color);
+  const mapaMaterial = new Map();
+  const aTela = (m) => mapaMaterial.set(m, { material: base.tela, color: m.color });
+  const aMetal = (m) => mapaMaterial.set(m, { material: base.metal, color: m.color });
+  aTela(chaleco);
+  aTela(chalecoDetalle);
+  aTela(telaTactica);
+  aTela(goma);
+  aTela(naranja);
+  aTela(armaPolimero);
+  aMetal(metal);
+  aMetal(metalOscuro);
+  aMetal(armaMetal);
+  aMetal(laton);
+  mapaMaterial.set(lenteOptico, { material: base.lente });
+  mapaMaterial.set(acento, { material: acentos.acento });
+  mapaMaterial.set(luz, { material: acentos.luz });
+  mapaMaterial.set(matParche, { material: matParche });
+  const convertir = (m) => mapaMaterial.get(m) ?? null;
+  const fusionar = (grupo, nombre) => fusionarPorMaterial(grupo, nombre, convertir);
+
   // --- Utilidades locales de modelado --------------------------------------
+  // LOD ligero: las piezas pequeñas usan cajas simples y los cilindros/arcos
+  // bajan segmentos; las grandes conservan el bisel redondeado (1 segmento).
   const cajaE = (p, m, w, h, d, x, y, z, rayos = 0.015, rx = 0, ry = 0, rz = 0) => {
-    const me = pieza(cajaRedondeada(w, h, d, Math.min(rayos, Math.min(w, h, d) * 0.42), 2), m, p, x, y, z);
+    const minLado = Math.min(w, h, d);
+    const geo = minLado < 0.028 || Math.max(w, h, d) < 0.085
+      ? new THREE.BoxGeometry(w, h, d)
+      : cajaRedondeada(w, h, d, Math.min(rayos, minLado * 0.42), 1);
+    const me = pieza(geo, m, p, x, y, z);
     me.rotation.set(rx, ry, rz);
     return me;
   };
-  const cilE = (p, m, r, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 10) => {
-    const me = pieza(cilindroSuave(r, r, h, seg), m, p, x, y, z);
+  const cilE = (p, m, r, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 8) => {
+    const lados = Math.max(5, Math.min(seg, r >= 0.025 ? 12 : 8));
+    const me = pieza(new THREE.CylinderGeometry(r, r, h, lados, 1), m, p, x, y, z);
     me.rotation.set(rx, ry, rz);
     return me;
   };
   const esfE = (p, m, r, x, y, z, sx = 1, sy = 1, sz = 1, wx = 12, wy = 8) => {
-    const me = pieza(esferaSuave(r, wx, wy), m, p, x, y, z);
+    const me = pieza(new THREE.SphereGeometry(r, Math.max(6, Math.min(wx, 10)), Math.max(4, Math.min(wy, 7))), m, p, x, y, z);
     me.scale.set(sx, sy, sz);
     return me;
   };
@@ -708,27 +838,22 @@ function crearEquipoDetallado(clase, mat, opciones = {}) {
     const vb = new THREE.Vector3(b[0], b[1], b[2]);
     const d = vb.clone().sub(va);
     const len = d.length() || 0.001;
-    const me = pieza(new THREE.CylinderGeometry(r, r, len, seg, 1), m, p,
+    const me = pieza(new THREE.CylinderGeometry(r, r, len, Math.max(4, Math.min(seg, 8)), 1), m, p,
       (va.x + vb.x) / 2, (va.y + vb.y) / 2, (va.z + vb.z) / 2);
     me.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
     return me;
   };
   const aroE = (p, m, radio, tubo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
-    const me = pieza(new THREE.TorusGeometry(radio, tubo, 6, 16), m, p, x, y, z);
+    const me = pieza(new THREE.TorusGeometry(radio, tubo, 5, 12), m, p, x, y, z);
     me.rotation.set(rx, ry, rz);
     me.scale.set(sx, sy, sz);
     return me;
   };
   const tornE = (p, x, y, z, r = 0.008, h = 0.012, rx = Math.PI / 2, m = metal) =>
     cilE(p, m, r, h, x, y, z, rx, 0, 0, 6);
-  const banda = (p, m, r, x1, y1, z1, x2, y2, z2) => barra(p, m, r, [x1, y1, z1], [x2, y2, z2], 10);
+  const banda = (p, m, r, x1, y1, z1, x2, y2, z2) => barra(p, m, r, [x1, y1, z1], [x2, y2, z2], 8);
 
-  // Parche de clase (material propio con textura).
-  const matParche = new THREE.MeshStandardMaterial({
-    map: texturaParche(clase, opciones.acento, opciones.color),
-    roughness: 0.86,
-    metalness: 0.0,
-  });
+  // Parche de clase (material cacheado con textura).
   const parche = (p, w, h, x, y, z, rx = 0, ry = 0, rz = 0) => {
     const me = pieza(new THREE.PlaneGeometry(w, h), matParche, p, x, y, z);
     me.rotation.set(rx, ry, rz);
@@ -1139,12 +1264,17 @@ function crearEquipoDetallado(clase, mat, opciones = {}) {
   const crearFusilTP = () => {
     const f = new THREE.Group();
     const cajaF = (m, w, h, d, x, y, z, r = 0.008, rx = 0, ry = 0, rz = 0) => {
-      const me = pieza(cajaRedondeada(w, h, d, Math.min(r, Math.min(w, h, d) * 0.4), 2), m, f, x, y, z);
+      const minLado = Math.min(w, h, d);
+      const geo = minLado < 0.026 || Math.max(w, h, d) < 0.07
+        ? new THREE.BoxGeometry(w, h, d)
+        : cajaRedondeada(w, h, d, Math.min(r, minLado * 0.4), 1);
+      const me = pieza(geo, m, f, x, y, z);
       me.rotation.set(rx, ry, rz);
       return me;
     };
     const cilF = (m, r, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 10) => {
-      const me = pieza(cilindroSuave(r, r, h, seg), m, f, x, y, z);
+      const lados = Math.max(6, Math.min(seg, r >= 0.02 ? 12 : 8));
+      const me = pieza(new THREE.CylinderGeometry(r, r, h, lados, 1), m, f, x, y, z);
       me.rotation.set(rx, ry, rz);
       return me;
     };
@@ -1158,29 +1288,29 @@ function crearEquipoDetallado(clase, mat, opciones = {}) {
     cajaF(armaMetal, 0.082, 0.075, 0.34, 0, 0.042, -0.02, 0.014);
     cajaF(armaMetal, 0.072, 0.08, 0.17, 0, -0.028, 0.045, 0.014);
     cajaF(armaPolimero, 0.078, 0.06, 0.07, 0, -0.085, -0.04, 0.012, 0.12);
-    // Raíl superior con dientes.
-    cajaF(armaMetal, 0.022, 0.014, 0.52, 0, 0.088, -0.08, 0.004);
-    for (let i = 0; i < 17; i++) {
-      cajaF(armaMetal, 0.024, 0.007, 0.012, 0, 0.099, -0.32 + i * 0.03, 0.002);
+    // Raíl superior con dientes (recorre receptor y guardamanos).
+    cajaF(armaMetal, 0.022, 0.014, 0.56, 0, 0.088, 0.02, 0.004);
+    for (let i = 0; i < 20; i++) {
+      cajaF(armaMetal, 0.024, 0.007, 0.012, 0, 0.099, -0.24 + i * 0.03, 0.002);
     }
-    // Guardamanos con ranuras y raíl inferior.
-    cajaF(armaPolimero, 0.074, 0.072, 0.33, 0, 0.038, -0.37, 0.018);
+    // Guardamanos con ranuras y raíl inferior (delante del receptor).
+    cajaF(armaPolimero, 0.074, 0.072, 0.34, 0, 0.038, 0.31, 0.018);
     for (const sx of [-1, 1]) {
       for (let i = 0; i < 5; i++) {
-        cajaF(goma, 0.009, 0.022, 0.04, sx * 0.036, 0.04, -0.26 - i * 0.055, 0.003);
+        cajaF(goma, 0.009, 0.022, 0.04, sx * 0.036, 0.04, 0.19 + i * 0.055, 0.003);
       }
     }
-    for (let i = 0; i < 5; i++) {
-      cajaF(armaMetal, 0.03, 0.009, 0.022, 0, 0.079, -0.25 - i * 0.05, 0.003);
+    for (let i = 0; i < 6; i++) {
+      cajaF(armaMetal, 0.03, 0.009, 0.022, 0, 0.079, 0.19 + i * 0.05, 0.003);
     }
     // Cañón, bloque de gas, freno de boca y boca.
-    cilF(armaMetal, 0.013, 0.36, 0, 0.042, 0.70, Math.PI / 2, 0, 0, 12);
-    cajaF(armaMetal, 0.036, 0.045, 0.05, 0, 0.062, 0.54, 0.008);
-    cilF(armaMetal, 0.023, 0.12, 0, 0.042, 0.88, Math.PI / 2, 0, 0, 12);
+    cilF(armaMetal, 0.013, 0.44, 0, 0.042, 0.68, Math.PI / 2, 0, 0, 12);
+    cajaF(armaMetal, 0.036, 0.045, 0.05, 0, 0.062, 0.55, 0.008);
+    cilF(armaMetal, 0.023, 0.12, 0, 0.042, 0.90, Math.PI / 2, 0, 0, 12);
     for (let i = 0; i < 3; i++) {
-      cajaF(goma, 0.05, 0.009, 0.016, 0, 0.042, 0.855 + i * 0.026, 0.003);
+      cajaF(goma, 0.05, 0.009, 0.016, 0, 0.042, 0.875 + i * 0.026, 0.003);
     }
-    cilF(luz, 0.012, 0.006, 0, 0.042, 0.942, Math.PI / 2, 0, 0, 10);
+    cilF(luz, 0.012, 0.006, 0, 0.042, 0.962, Math.PI / 2, 0, 0, 10);
     // Cargador curvo.
     for (let i = 0; i < 3; i++) {
       cajaF(armaPolimero, 0.05, 0.075, 0.075, 0, -0.115 - i * 0.062, -0.075 + i * 0.016, 0.01, 0.14 * i);
@@ -1199,9 +1329,9 @@ function crearEquipoDetallado(clase, mat, opciones = {}) {
     pieza(new THREE.PlaneGeometry(0.042, 0.044), lenteOptico, f, 0, 0.158, -0.036);
     pieza(new THREE.PlaneGeometry(0.042, 0.044), lenteOptico, f, 0, 0.158, -0.084);
     // Linterna táctica, asa de carga, tornillos y anillas.
-    cilF(armaMetal, 0.02, 0.13, -0.053, 0.036, 0.48, Math.PI / 2, 0, 0, 12);
-    cilF(luz, 0.017, 0.006, -0.053, 0.036, 0.548, Math.PI / 2, 0, 0, 12);
-    cajaF(armaMetal, 0.03, 0.022, 0.02, -0.048, 0.036, 0.42, 0.006);
+    cilF(armaMetal, 0.02, 0.13, -0.053, 0.036, 0.40, Math.PI / 2, 0, 0, 12);
+    cilF(luz, 0.017, 0.006, -0.053, 0.036, 0.468, Math.PI / 2, 0, 0, 12);
+    cajaF(armaMetal, 0.03, 0.022, 0.02, -0.048, 0.036, 0.34, 0.006);
     cajaF(armaMetal, 0.05, 0.018, 0.03, 0, 0.075, 0.075, 0.006);
     for (const sx of [-1, 1]) {
       cajaF(armaMetal, 0.014, 0.02, 0.025, sx * 0.046, 0.074, 0.075, 0.004);
@@ -1211,23 +1341,23 @@ function crearEquipoDetallado(clase, mat, opciones = {}) {
     aroE(f, armaMetal, 0.02, 0.004, -0.048, 0.035, -0.245, 0, Math.PI / 2, 0);
     return f;
   };
-  const fusil = fusionarPorMaterial(crearFusilTP(), 'fusil_tp');
+  const fusil = fusionar(crearFusilTP(), 'fusil_tp');
 
   return {
     partes: [
-      { grupo: fusionarPorMaterial(P.cabeza, 'eq_cabeza'), hueso: 'Head' },
-      { grupo: fusionarPorMaterial(P.torso, 'eq_torso'), hueso: 'Spine01' },
-      { grupo: fusionarPorMaterial(P.cintura, 'eq_cintura'), hueso: 'Hips' },
-      { grupo: fusionarPorMaterial(P.brazoIzq, 'eq_brazo_i'), hueso: 'LeftArm' },
-      { grupo: fusionarPorMaterial(P.brazoDer, 'eq_brazo_d'), hueso: 'RightArm' },
-      { grupo: fusionarPorMaterial(P.anteIzq, 'eq_ante_i'), hueso: 'LeftForeArm' },
-      { grupo: fusionarPorMaterial(P.anteDer, 'eq_ante_d'), hueso: 'RightForeArm' },
-      { grupo: fusionarPorMaterial(P.piernaIzq, 'eq_pierna_i'), hueso: 'LeftUpLeg' },
-      { grupo: fusionarPorMaterial(P.piernaDer, 'eq_pierna_d'), hueso: 'RightUpLeg' },
-      { grupo: fusionarPorMaterial(P.espinillaIzq, 'eq_espinilla_i'), hueso: 'LeftLeg' },
-      { grupo: fusionarPorMaterial(P.espinillaDer, 'eq_espinilla_d'), hueso: 'RightLeg' },
-      { grupo: fusionarPorMaterial(P.pieIzq, 'eq_pie_i'), hueso: 'LeftFoot' },
-      { grupo: fusionarPorMaterial(P.pieDer, 'eq_pie_d'), hueso: 'RightFoot' },
+      { grupo: fusionar(P.cabeza, 'eq_cabeza'), hueso: 'Head' },
+      { grupo: fusionar(P.torso, 'eq_torso'), hueso: 'Spine01' },
+      { grupo: fusionar(P.cintura, 'eq_cintura'), hueso: 'Hips' },
+      { grupo: fusionar(P.brazoIzq, 'eq_brazo_i'), hueso: 'LeftArm' },
+      { grupo: fusionar(P.brazoDer, 'eq_brazo_d'), hueso: 'RightArm' },
+      { grupo: fusionar(P.anteIzq, 'eq_ante_i'), hueso: 'LeftForeArm' },
+      { grupo: fusionar(P.anteDer, 'eq_ante_d'), hueso: 'RightForeArm' },
+      { grupo: fusionar(P.piernaIzq, 'eq_pierna_i'), hueso: 'LeftUpLeg' },
+      { grupo: fusionar(P.piernaDer, 'eq_pierna_d'), hueso: 'RightUpLeg' },
+      { grupo: fusionar(P.espinillaIzq, 'eq_espinilla_i'), hueso: 'LeftLeg' },
+      { grupo: fusionar(P.espinillaDer, 'eq_espinilla_d'), hueso: 'RightLeg' },
+      { grupo: fusionar(P.pieIzq, 'eq_pie_i'), hueso: 'LeftFoot' },
+      { grupo: fusionar(P.pieDer, 'eq_pie_d'), hueso: 'RightFoot' },
     ],
     fusil,
   };
@@ -1398,8 +1528,9 @@ function montarOperadorGLB(grupo, proto, opciones) {
   let fusil = null;
   if (opciones.arma !== false) {
     fusil = eq.fusil;
-    fusil.position.set(0.1, 1.295, 0.31);
-    fusil.rotation.set(-0.02, 0.05, -0.05);
+    fusil.position.set(0.1, 1.285, 0.34);
+    fusil.rotation.set(-0.02, 0.06, -0.04);
+    fusil.scale.setScalar(0.86);
     anclar(fusil, torso);
   }
   const luzPecho = new THREE.Mesh(
@@ -1434,10 +1565,10 @@ function montarOperadorGLB(grupo, proto, opciones) {
 }
 
 const POSE_ARMA = [
-  ['LeftArm', -0.72, -0.45, -0.10],
-  ['RightArm', -0.78, 0.52, 0.08],
+  ['LeftArm', -0.25, -0.6, -0.15],
+  ['RightArm', -0.25, 0.45, 0.45],
   ['LeftForeArm', -0.9, -0.7, 0],
-  ['RightForeArm', -0.9, 0.9, 0],
+  ['RightForeArm', -0.7, 1.6, 0],
   ['LeftHand', 0.2, 0, 0.2],
   ['RightHand', 0.2, 0, -0.1],
 ];

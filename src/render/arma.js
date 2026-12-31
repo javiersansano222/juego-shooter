@@ -493,6 +493,12 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
 
   function instalarModelo(datos, id, opciones, esGLB) {
     if (grupoModelo) {
+      // Las manos son compartidas entre armas: se desenganchan antes de
+      // liberar el modelo anterior para reutilizarlas sin reconstruirlas.
+      if (manos) {
+        grupoModelo.remove(manos.derecha);
+        grupoModelo.remove(manos.izquierda);
+      }
       raiz.remove(grupoModelo);
       // Las geometrías del GLB se comparten entre clones: solo se liberan las
       // del modelo procedural de respaldo.
@@ -505,7 +511,9 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     raiz.add(grupoModelo);
     modelo = datos;
     armaActual = id;
-    manos = crearManos(grupoModelo);
+    if (!manos) manos = crearManos(null);
+    grupoModelo.add(manos.derecha);
+    grupoModelo.add(manos.izquierda);
     const pos = datos.manos ?? {};
     for (const nombre of ['derecha', 'izquierda']) {
       const g = manos[nombre];

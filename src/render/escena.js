@@ -29,6 +29,9 @@ function liberarPersonaje(wrapper) {
         return;
       }
       if (obj.geometry?.dispose) obj.geometry.dispose();
+      // El equipo táctico usa geometrías propias pero materiales y mapas
+      // compartidos entre todos los operativos: no deben destruirse aquí.
+      if (obj.userData?.materialCompartido) return;
       const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
       for (const m of mats) {
         if (m.map?.dispose) m.map.dispose();

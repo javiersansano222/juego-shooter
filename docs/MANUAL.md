@@ -1,4 +1,4 @@
-# Manual de IRON VEIL 1.3.0
+# Manual de IRON VEIL 1.3.1
 
 Guía para jugar, configurar y solucionar problemas. Para el detalle técnico y de diseño consulta el
 [README](../README.md), la [guía de defensa](DEFENSA.md) y el [historial de cambios](../CHANGELOG.md).
@@ -14,8 +14,8 @@ Guía para jugar, configurar y solucionar problemas. Para el detalle técnico y 
 
 **Opción A — paquete publicado (recomendada)**
 
-1. Descarga `iron-veil-1.3.0-web.zip` desde la release:
-   https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.0
+1. Descarga `iron-veil-1.3.1-web.zip` desde la release:
+   https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.1
 2. Descomprímelo y, desde esa carpeta, ejecuta `python Vatio` (Python 3). El lanzador sirve `dist/` en
    `127.0.0.1` y abre el juego en una ventana del navegador.
 3. Alternativa sin lanzador: sirve la carpeta `dist/` con cualquier servidor estático, por ejemplo
@@ -231,7 +231,7 @@ al instante y se guardan en `localStorage` (`vatio:ajustes:v1`); los gráficos u
 
 ## 11. Créditos y licencias
 
-- **IRON VEIL** es un proyecto propio (código y diseño). Versión 1.3.0.
+- **IRON VEIL** es un proyecto propio (código y diseño). Versión 1.3.1.
 - **Poly Haven (CC0):** HDRI 2K, asfalto y props GLB (banco, papelera, aire acondicionado).
 - **ambientCG (CC0):** fachadas, hormigón y texturas de armas (`Metal009`, `Plastic006`).
 - **Grab3D (CC0):** *Sci-Fi Soldier* riggeado, base del operativo GLB.

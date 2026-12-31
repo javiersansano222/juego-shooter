@@ -1,12 +1,12 @@
-# IRON VEIL 1.3.0 — guía de publicación y defensa
+# IRON VEIL 1.3.1 — guía de publicación y defensa
 
 Documento de apoyo para presentar, evaluar y defender el proyecto. Resume qué se entrega, cómo se
-demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué límites mantiene la versión 1.3.0.
+demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué límites mantiene la versión 1.3.1.
 
 - **Juego:** IRON VEIL (antes *Vatio*)
-- **Versión:** 1.3.0 · 30 de diciembre de 2026
-- **Release:** https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.0
-- **Paquete publicado:** `iron-veil-1.3.0-web.zip` (build `dist/` + lanzador `Vatio` + `LEEME.txt` + créditos)
+- **Versión:** 1.3.1 · 31 de diciembre de 2026
+- **Release:** https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.1
+- **Paquete publicado:** `iron-veil-1.3.1-web.zip` (build `dist/` + lanzador `Vatio` + `LEEME.txt` + créditos)
 - **Código:** https://github.com/javiersansano222/juego-shooter
 - **Manual de juego:** [MANUAL.md](MANUAL.md) · **Historial:** [../CHANGELOG.md](../CHANGELOG.md)
 
@@ -42,7 +42,7 @@ npm run build        # build de producción en dist/
 npm run preview      # sirve dist/ en http://localhost:4173
 ```
 
-- Alternativa empaquetada: descomprimir `iron-veil-1.3.0-web.zip` y ejecutar `python Vatio`.
+- Alternativa empaquetada: descomprimir `iron-veil-1.3.1-web.zip` y ejecutar `python Vatio`.
 - Abrir Chrome/Edge en la URL indicada, ventana maximizada y zoom 100 %.
 - Opcional: en la consola del navegador, borrar claves (`localStorage.clear()`) para enseñar la portada y
   el perfil desde nivel 1; si se quiere enseñar una clase o camuflaje bloqueado, se puede jugar la misión 1
@@ -54,7 +54,7 @@ npm run preview      # sirve dist/ en http://localhost:4173
 
 | Minuto | Qué hacer | Qué señalar |
 |---|---|---|
-| 0:00–0:45 | Abrir la URL. Dejar pasar la **portada** y pulsar **Jugar** (o esperar su cierre; lo hace 5,2 s después del primer fotograma). | Portada animada, versión 1.3.0 en el pie y en el menú, vitrina 3D con el operativo GLB equipado, perfil con nivel/XP. |
+| 0:00–0:45 | Abrir la URL. Dejar pasar la **portada** y pulsar **Jugar** (o esperar su cierre; lo hace 5,2 s después del primer fotograma). | Portada animada, versión 1.3.1 en el pie y en el menú, vitrina 3D con el operativo GLB equipado, perfil con nivel/XP. |
 | 0:45–1:30 | En el menú, cambiar a **Pesada** y a **Bosque**; volver a **Asalto/Chispa**; probar **Explorador**. | El operativo cambia en vivo: tinte sRGB del camuflaje apagado hacia base táctica, equipo detallado por clase atado a huesos (casco con NVG, portaplacas, radio, mochila, pistolera, rodilleras; Pesada con placas y mochila de energía; Explorador con monocular, capucha y cuerda), arma reconstruida y anillo. El perfil persiste en `localStorage` (`vatio:perfil:v1`). |
 | 1:30–2:30 | Abrir **AJUSTES**: mover volumen, sensibilidad y FOV; activar *Invertir eje Y*; cambiar a **Baja** y luego **Media**; pulsar **Restablecer**. Volver y abrir **AYUDA**. | Ajustes en caliente y persistidos (`vatio:ajustes:v1`), calidad sincronizada con `vatio:graficos:v1`, manual de campo con controles, movimiento, modos y clases. |
 | 2:30–3:15 | **CAMPAÑA**: leer el **briefing del prólogo** y entrar en la ciudad; ver el **briefing de misión 1** (expediente). Pulsar **Empezar**, ver la entrada y el despliegue. | Estados claros: briefing → entrada cinematográfica → ceremonia de despliegue → cuenta atrás/control. Ficha con objetivo, lugar, modalidad, dotación y consejo. |
@@ -263,7 +263,14 @@ campaña y el Distrito 09; `crearArma` y `crearPersonaje` cargan GLB con respald
     irregular (músculo, órganos, intestinos, sesos, hueso, costillas, cráneo, grasa) e implantes; la muerte
     tiene fases (chorro inicial, chorros arteriales programados, derrumbe, golpe final) y varía según la zona
     del impacto (cabeza, torso o pierna). Las capturas `sesion-11-*` lo documentan.
-15. **¿Qué queda fuera y por qué?** Gancho, más mapas, IA táctica, ramas de diálogo, voces grabadas,
+15. **¿Cómo se mantiene el rendimiento con personajes y gore tan detallados?** El equipo táctico se agrupa
+    en lotes de material compartidos (color por vértice para tela/polímero y metal) con geometría ligera en
+    las piezas pequeñas, y no se redibuja en el mapa de sombras. El gore usa tres lotes instanciados para
+    gotas, niebla y chispas/fogonazos y seis `InstancedMesh` para charcos y salpicaduras, con texturas
+    creadas una sola vez. Las manos y sus texturas se comparten entre armas, de modo que equipar, reaparecer
+    o cambiar de arma no reconstruye nada pesado. En una misión con 3 bots y gore activo se mantienen ~75 fps
+    sin picos en 1280×720 (de ~700-755 llamadas de dibujo a ~310-360).
+16. **¿Qué queda fuera y por qué?** Gancho, más mapas, IA táctica, ramas de diálogo, voces grabadas,
     controles táctiles y gamepad. El filtro de alcance estaba en `diseno.md` desde el día 1 y se respetó.
 
 ## 10. Limitaciones conocidas y trabajo futuro
@@ -300,6 +307,7 @@ assets 3D en lugar de descubrirlo al integrarlos.
 
 ## 12. Enlaces
 
+- Release 1.3.1: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.1
 - Release 1.3.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.0
 - Release 1.2.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.2.0
 - Release 1.1.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.1.0

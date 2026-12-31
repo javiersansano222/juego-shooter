@@ -4,7 +4,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // Superficies continuas para los guantes y las mangas en primera persona.
 const vector = (p) => new THREE.Vector3(...p);
 
+// Los materiales y sus texturas procedurales se generan una sola vez y se
+// comparten entre todas las manos y armas: reinstalar el arma al reaparecer o
+// cambiar de arma ya no regenera texturas ni provoca tirones.
+let _materialesManos = null;
+
 function materiales() {
+  if (_materialesManos) return _materialesManos;
   const n = 256;
   const color = new Uint8Array(n * n * 4);
   const normal = new Uint8Array(n * n * 4);
@@ -63,7 +69,7 @@ function materiales() {
     roughness: 0.9, metalness: 0.01,
     sheen: 0.4, sheenRoughness: 0.9, sheenColor: new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.2),
   });
-  return {
+  _materialesManos = {
     // Guantes tácticos y manga de camuflaje oscuro: menos protagonismo cromático
     // y más contraste con el metal pavonado del arma.
     tejido: tela(0x3a3e3b, 0.65),
@@ -73,6 +79,7 @@ function materiales() {
     borde: new THREE.MeshPhysicalMaterial({ color: 0x1a1e1c, roughness: 0.86, clearcoat: 0.06, clearcoatRoughness: 0.6 }),
     hilo: new THREE.MeshPhysicalMaterial({ color: 0x6f6c5d, roughness: 0.94, sheen: 0.3, sheenRoughness: 0.9, sheenColor: new THREE.Color(0x9c9884) }),
   };
+  return _materialesManos;
 }
 
 function agregar(padre, geometria, material) {
@@ -289,7 +296,7 @@ export function crearManos(padre) {
   derecha.position.set(0.005, -0.1, 0.18);
   derecha.rotation.set(-0.3, 0, 0);
   derecha.scale.setScalar(1.08);
-  padre.add(derecha);
+  if (padre) padre.add(derecha);
   const palmaD = superficie(derecha, [
     [0.045,-0.151,0.065,0.031,0.025],
     [0.046,-0.122,0.041,0.045,0.030],
@@ -335,7 +342,7 @@ export function crearManos(padre) {
   izquierda.position.set(0.005, -0.035, -0.37);
   izquierda.rotation.set(0.12, 0, 0.08);
   izquierda.scale.setScalar(1.06);
-  padre.add(izquierda);
+  if (padre) padre.add(izquierda);
   const palmaI = superficie(izquierda, [
     [-0.048,-0.099,0.078,0.032,0.023],
     [-0.032,-0.075,0.046,0.050,0.028],
