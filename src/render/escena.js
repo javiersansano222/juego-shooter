@@ -463,8 +463,9 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
     const ancho = caja.max[0] - caja.min[0];
     const alto = caja.max[1] - caja.min[1];
     const fondo = caja.max[2] - caja.min[2];
-    const geo = cajaRedondeada(ancho, alto, fondo, Math.min(0.08, Math.min(ancho, alto, fondo) * 0.12), 2);
-    const esPlataforma = caja.tipo !== 'muro';
+    const esCobertura = caja.tipo === 'cobertura';
+    const geo = cajaRedondeada(ancho, alto, fondo, Math.min(0.08, Math.min(ancho, alto, fondo) * 0.12), esCobertura ? 1 : 2);
+    const esPlataforma = caja.tipo !== 'muro' && !esCobertura;
     const materiales = esPlataforma
       ? [matLado, matLado, matTapa, matLado, matLado, matLado]
       : matMuro;
@@ -477,7 +478,20 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
     malla.receiveShadow = true;
     grupoArena.add(malla);
 
-    if (esPlataforma) {
+    if (esCobertura) {
+      // Contenedores de cobertura: marco ámbar en la tapa para leerlos como
+      // obstáculo táctico y no como plataforma pisable.
+      const y = caja.max[1] - 0.05;
+      cinta(ancho + 0.1, 0.07, 0.1, neonNaranja, cx, y, caja.min[2] - 0.04);
+      cinta(ancho + 0.1, 0.07, 0.1, neonNaranja, cx, y, caja.max[2] + 0.04);
+      cinta(0.1, 0.07, fondo + 0.1, neonNaranja, caja.min[0] - 0.04, y, cz);
+      cinta(0.1, 0.07, fondo + 0.1, neonNaranja, caja.max[0] + 0.04, y, cz);
+      // Asas / refuerzos laterales discretos.
+      for (const lado of [-1, 1]) {
+        cinta(0.05, alto * 0.62, 0.06, neonCian, cx + lado * (ancho / 2 + 0.03), cy, cz + fondo * 0.3);
+        cinta(0.05, alto * 0.62, 0.06, neonCian, cx + lado * (ancho / 2 + 0.03), cy, cz - fondo * 0.3);
+      }
+    } else if (esPlataforma) {
       const y = caja.max[1] + 0.035;
       // Marco de neón en el borde superior: cada plataforma se lee al instante.
       cinta(ancho + 0.14, 0.075, 0.12, neonCian, cx, y, caja.min[2] - 0.05);

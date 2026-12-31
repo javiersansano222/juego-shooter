@@ -13,6 +13,11 @@ export const CAJAS = [
   // Arriba no hay techo: la recarga flota en la salida del pozo.
   { tipo: 'muro', nombre: 'torre-oeste', min: [-3, -2, -40], max: [-2.4, 13, -34] },
   { tipo: 'muro', nombre: 'torre-este', min: [2.4, -2, -40], max: [3, 13, -34] },
+  // Coberturas tácticas de la plataforma de combate: dos contenedores en los
+  // flancos norte (dejan libres el carril central y la zona de duelo) donde
+  // los bots se cubren, se asoman a disparar y desde los que flanquean.
+  { tipo: 'cobertura', nombre: 'contenedor-oeste', min: [-5.3, 0, 13.8], max: [-3.9, 1.9, 15.2] },
+  { tipo: 'cobertura', nombre: 'contenedor-este', min: [3.9, 0, 13.8], max: [5.3, 1.9, 15.2] },
 ];
 
 // Zona de recarga (meta de la misión 1)

@@ -93,7 +93,7 @@ export function crearAjustes({ alCambiar = null, alRestablecer = null, alCerrar 
     .cfg-toggle-texto { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
     .cfg-toggle-texto b { color: #d8e9ff; font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; }
     .cfg-toggle-texto small { color: #7a91b8; font-size: 9px; line-height: 1.4; }
-    .cfg-calidades { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .cfg-calidades { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
     .cfg-calidad { padding: 9px 8px; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700;
                    letter-spacing: 0.16em; color: #cfe2ff;
                    background: linear-gradient(160deg, rgba(18, 24, 56, 0.92), rgba(8, 9, 24, 0.92));

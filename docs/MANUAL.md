@@ -1,4 +1,4 @@
-# Manual de IRON VEIL 1.3.1
+# Manual de IRON VEIL 1.4.0
 
 Guía para jugar, configurar y solucionar problemas. Para el detalle técnico y de diseño consulta el
 [README](../README.md), la [guía de defensa](DEFENSA.md) y el [historial de cambios](../CHANGELOG.md).
@@ -14,8 +14,8 @@ Guía para jugar, configurar y solucionar problemas. Para el detalle técnico y 
 
 **Opción A — paquete publicado (recomendada)**
 
-1. Descarga `iron-veil-1.3.1-web.zip` desde la release:
-   https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.1
+1. Descarga `iron-veil-1.4.0-web.zip` desde la release:
+   https://github.com/javiersansano222/juego-shooter/releases/tag/v1.4.0
 2. Descomprímelo y, desde esa carpeta, ejecuta `python Vatio` (Python 3). El lanzador sirve `dist/` en
    `127.0.0.1` y abre el juego en una ventana del navegador.
 3. Alternativa sin lanzador: sirve la carpeta `dist/` con cualquier servidor estático, por ejemplo
@@ -92,6 +92,7 @@ un expediente resumido.
 | 4 | El archivo | Alcanza 10 puntos | Torneo · primero a 10 | Tres unidades |
 | 5 | Detrás del velo | Completa la evaluación final | Final · primero a 15, luces bajas, empiezas 0–3 | Trueno + 2 unidades |
 
+- **Bots tácticos:** desde la 1.4.0 los enemigos tienen perfil (Asalto, Pesada o Explorador), se cubren detrás de los dos contenedores de la plataforma de combate, se asoman a disparar, se repliegan si están heridos y flanquean; el jugador puede rodear la cobertura para desalojarlos. Trueno usa perfil Pesada.
 - Al superar una misión se otorga XP según el rendimiento; al subir de nivel se desbloquean camuflajes.
 - En misiones de puntos, cada baja tuya suma 1; cada vez que te derriban o caes, suma el rival.
 - En el resto de misiones, caer o ser derribado te devuelve al último punto seguro sin terminar la misión.
@@ -101,9 +102,11 @@ un expediente resumido.
 
 | Clase | Vida | Rasgo | Habilidad (`E`) | Primaria | Secundaria |
 |---|---:|---|---|---|---|
-| Asalto | 100 | Equilibrio: 100 % velocidad, daño y cadencia base | Impulso · 8 s: embestida rápida | Fusil VK-7 | P-9 Cóndor |
-| Pesada | 140 | 20 % blindaje, −10 % velocidad, −12 % cadencia, +5 % daño, +15 % dispersión | Descenso asistido · 12 s: impulso vertical/controlado | Titán-12 | Colmillo .50 |
-| Explorador | 85 | +12 % velocidad, +10 % cadencia, −8 % daño, −20 % dispersión, 4 % blindaje | Paso aéreo · 7 s: desplazamiento aéreo veloz | Avispa-9 | Halcón-2 |
+| Asalto | 100 | Equilibrio: 100 % velocidad, daño y cadencia base | Impulso · 8,5 s: embestida horizontal breve (14 m/s, 0,28 s), lineal y sin daño | Fusil VK-7 | P-9 Cóndor |
+| Pesada | 140 | 20 % blindaje, −10 % velocidad, −12 % cadencia, +5 % daño, +15 % dispersión | Escudo cinético · 14 s: escudo frontal de 2,6 s que absorbe hasta 55 de daño y ralentiza un 35 %; la espalda y los laterales no están cubiertos y se rompe al agotarse | Titán-12 | Colmillo .50 |
+| Explorador | 85 | +12 % velocidad, +10 % cadencia, −8 % daño, −20 % dispersión, 4 % blindaje | Paso aéreo + pulso · 7,5 s: impulso de 16 m/s (0,34 s; en el aire sostiene la altura) y pulso que marca objetivos a 20 m durante 4 s | Avispa-9 | Halcón-2 |
+
+- El indicador sobre el panel del arma muestra la recarga o el estado activo (porcentaje de escudo, segundos de pulso) con una barra de progreso. El escudo cinético también funciona en multijugador (lo aplica el anfitrión con el escudo sincronizado de cada jugador).
 
 - Cada clase tiene munición y cadencia propias por arma; el HUD muestra ranura, cargador, tipo, reserva y
   la otra arma disponible (`X`). Las seis armas tienen modelos realistas independientes: carabina VK-7 con
@@ -185,7 +188,7 @@ al instante y se guardan en `localStorage` (`vatio:ajustes:v1`); los gráficos u
 | Invertir eje vertical | Sí / No | No |
 | Campo de visión (FOV) | 64–100° | 76° |
 | Sacudida de cámara y cabeceo | Sí / No | Sí |
-| Calidad gráfica | Baja / Media / Alta | Media |
+| Calidad gráfica | Baja / Media / Alta / Auto | Media |
 
 **Presets gráficos**
 
@@ -194,10 +197,13 @@ al instante y se guardan en `localStorage` (`vatio:ajustes:v1`); los gráficos u
 | Baja | 1K | 0,75× | 1024 | Sin SMAA ni bloom; sin flores/hierba y follaje sin sombra; AC de fachada ocultos |
 | Media | 1K | 1,0× | 2048 | SMAA + bloom + vegetación completa |
 | Alta | 2K | hasta 1,5× DPR | 2048 | SMAA + bloom + vegetación completa + anisotropía 16 |
+| Auto | 1K | 1,0× → 0,85× → 0,70× | 2048 | Parte de Media; si los fps caen por debajo de 55 durante 2 s baja de escalón (primero resolución, luego quita SMAA y bloom) y lo recupera tras 6 s por encima de 58 fps |
 
 - **RESTABLECER** devuelve audio, controles, cámara y calidad a los valores por defecto.
-- Si notas caídas de rendimiento, prueba **Baja** y desactiva la sacudida de cámara; el panel **F3** muestra
+- Si notas caídas de rendimiento, prueba **Auto** o **Baja** y desactiva la sacudida de cámara; el panel **F3** muestra
   fps, llamadas, triángulos y estado de red.
+- Las seis armas se precargan en segundo plano tras el arranque, así que el primer cambio de arma (`X`) no
+  provoca tirones de carga.
 
 ## 9. Pausa y ayuda
 
@@ -231,7 +237,7 @@ al instante y se guardan en `localStorage` (`vatio:ajustes:v1`); los gráficos u
 
 ## 11. Créditos y licencias
 
-- **IRON VEIL** es un proyecto propio (código y diseño). Versión 1.3.1.
+- **IRON VEIL** es un proyecto propio (código y diseño). Versión 1.4.0.
 - **Poly Haven (CC0):** HDRI 2K, asfalto y props GLB (banco, papelera, aire acondicionado).
 - **ambientCG (CC0):** fachadas, hormigón y texturas de armas (`Metal009`, `Plastic006`).
 - **Grab3D (CC0):** *Sci-Fi Soldier* riggeado, base del operativo GLB.

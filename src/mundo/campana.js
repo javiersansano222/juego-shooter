@@ -3,12 +3,14 @@ import { APARICION, ZONA, CHECKPOINTS } from './arena1.js';
 
 const COMBATE = { x: 0, y: 0.02, z: 22, yaw: 0 };
 
-// Tres operativos del torneo: con placas subdérmicas y menos precisos que Trueno.
-function unidad(x, z) {
+// Tres operativos del torneo: con placas subdérmicas y menos precisos que
+// Trueno. Cada uno tiene un perfil táctico (asalto, pesada o explorador).
+function unidad(x, z, perfil = 'asalto') {
   return {
     x,
     y: 0.02,
     z,
+    perfil,
     error: 0.18,
     vida: 210,
     blindaje: 0.22,
@@ -57,6 +59,7 @@ export const CAMPANA = [
         y: 0.02,
         z: 13,
         nombre: 'Trueno',
+        perfil: 'pesada',
         error: 0.28,
         vida: 360,
         blindaje: 0.25,
@@ -72,7 +75,7 @@ export const CAMPANA = [
     tipo: 'puntos',
     limite: 10,
     aparicion: COMBATE,
-    bots: [unidad(0, 13.5), unidad(-4.5, 18), unidad(4.5, 18)],
+    bots: [unidad(0, 13.5, 'asalto'), unidad(-4.5, 18, 'pesada'), unidad(4.5, 18, 'explorador')],
   },
   {
     id: 'm5',
@@ -87,6 +90,7 @@ export const CAMPANA = [
         y: 0.02,
         z: 13.5,
         nombre: 'Trueno',
+        perfil: 'pesada',
         error: 0.2,
         vida: 460,
         blindaje: 0.28,
@@ -96,8 +100,8 @@ export const CAMPANA = [
         danoFactor: 0.58,
         velocidadFactor: 0.7,
       },
-      unidad(-4.5, 18),
-      unidad(4.5, 18),
+      unidad(-4.5, 18, 'explorador'),
+      unidad(4.5, 18, 'asalto'),
     ],
   },
 ];

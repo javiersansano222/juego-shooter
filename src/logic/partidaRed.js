@@ -24,6 +24,7 @@ import {
   normalizarClase,
   vidaDeClase,
 } from './progresion.js';
+import { absorberDanoHabilidad } from './habilidadesMovimiento.js';
 
 export {
   EQUIPO_AMBAR,
@@ -74,6 +75,8 @@ function crearJugador(id, nombre, indice, opciones = {}, modo = 'todos') {
     ultimaPos: null,
     aparicion: Math.abs(n) % APARICIONES_RED.length,
     proteccion: 0,
+    // Escudo cinético de la Pesada sincronizado desde su pestaña (0 = inactivo).
+    escudo: 0,
   };
 }
 
@@ -168,6 +171,7 @@ export function actualizarPosicionRed(partida, id, pos) {
     vz: Number.isFinite(pos.vz) ? pos.vz : 0,
     yaw: Number.isFinite(pos.yaw) ? pos.yaw : 0,
   };
+  jugador.escudo = Math.max(0, Math.min(200, Number(pos.escudo) || 0));
 }
 
 export function validarDisparoRed(partida, id, disparo, ahora = Date.now()) {
@@ -264,6 +268,7 @@ export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora
       if (jugador.respawnEn <= 0) {
         jugador.vivo = true;
         jugador.vida = jugador.vidaMax;
+        jugador.escudo = 0;
         jugador.proteccion = PROTECCION_RED;
         jugador.aparicion = siguienteAparicion(jugador.aparicion, modo, APARICIONES_RED.length);
         eventos.renacimientos.push({
@@ -314,9 +319,24 @@ export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora
     }
     const victima = partida.jugadores[golpe.id];
     if (!victima || !victima.vivo || victima.proteccion > 0) continue;
-    const dano = danoRecibidoClase(victima.clase, golpe.dano);
+    const danoClase = danoRecibidoClase(victima.clase, golpe.dano);
+    // Escudo cinético de la Pesada: el host aplica la absorción frontal con el
+    // escudo que la pestaña de la víctima sincronizó en su última posición.
+    const escudo = absorberDanoHabilidad(
+      { habilidadTipo: 'pesada', habilidadTiempo: 1, escudo: Math.max(0, Number(victima.escudo) || 0) },
+      danoClase,
+      { yaw: victima.ultimaPos?.yaw ?? 0, vx: golpe.vx, vz: golpe.vz }
+    );
+    victima.escudo = escudo.escudo;
+    const dano = escudo.dano;
     victima.vida = Math.max(0, victima.vida - dano);
-    eventos.golpes.push({ ...golpe, dano, vida: victima.vida });
+    eventos.golpes.push({
+      ...golpe,
+      dano,
+      absorbido: escudo.absorbido,
+      escudo: victima.escudo,
+      vida: victima.vida,
+    });
     if (victima.vida > 0) continue;
 
     victima.vivo = false;

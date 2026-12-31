@@ -6,7 +6,13 @@ export function crearIndicadorHabilidad() {
     #habilidad-mov { position:fixed; right:18px; bottom:204px; z-index:12; pointer-events:none;
       color:#d5eff6; font:600 11px ui-monospace,monospace; text-shadow:0 2px 6px #000; text-align:right; }
     #habilidad-mov[hidden] { display:none; }
-    #habilidad-mov .estado-hab { padding:8px 12px; background:#101a25d9; border-right:2px solid #82d6e8; }
+    #habilidad-mov .estado-hab { padding:8px 12px; background:#101a25d9; border-right:2px solid #82d6e8; min-width:118px; }
+    #habilidad-mov .barra-hab { display:block; height:3px; margin-top:6px; background:#1c2b36; overflow:hidden; }
+    #habilidad-mov .barra-hab b { display:block; height:100%; width:100%; background:#82d6e8; transition:width .08s linear; }
+    #habilidad-mov[data-clase="pesada"] .barra-hab b { background:#ffd166; }
+    #habilidad-mov[data-clase="explorador"] .barra-hab b { background:#8ffcff; }
+    #habilidad-mov.escudo .estado-hab { border-right-color:#ffd166; color:#fff0c4; }
+    #habilidad-mov.pulso .estado-hab { border-right-color:#8ffcff; color:#e6fcff; }
     #habilidad-mov .mano-hab { width:105px; height:125px; margin:0 0 8px auto; opacity:0;
       filter:drop-shadow(0 0 7px #78d6ed88); transform-origin:bottom right; }
     #habilidad-mov .dedo { transform-box:fill-box; transform-origin:bottom center; }
@@ -37,20 +43,51 @@ export function crearIndicadorHabilidad() {
     '<path d="M43 73 L78 73 L84 88 L73 101 L45 98 L36 86 Z" fill="#435969"/>' +
     '<path d="M44 108 L82 108 L85 124 L42 124 Z" fill="#1d2b37"/>' +
     '<path d="M51 82 L69 82 L74 90 L53 91 Z" fill="#81cfe0"/>' +
-    '</g></svg><div class="estado-hab" aria-live="polite"></div>';
+    '</g></svg><div class="estado-hab" aria-live="polite"><span class="texto-hab"></span><i class="barra-hab"><b></b></i></div>';
   document.body.appendChild(raiz);
-  const etiqueta = raiz.querySelector('.estado-hab');
-  let anterior = 0, temporizador = null;
+  const etiqueta = raiz.querySelector('.texto-hab');
+  const relleno = raiz.querySelector('.barra-hab b');
+  let anterior = 0;
+  let temporizador = null;
+  let ultimoAncho = '';
+
   return {
     actualizar(estado, clase, visible) {
       raiz.hidden = !visible;
-      if (!visible || !estado) { anterior = 0; raiz.classList.remove('activa'); return; }
+      if (!visible || !estado) {
+        anterior = 0;
+        raiz.classList.remove('activa', 'escudo', 'pulso');
+        return;
+      }
       const config = HABILIDADES[clase];
       if (!config) return;
       raiz.dataset.clase = clase;
       const espera = estado.habilidadEspera || 0;
-      const texto = 'E · ' + config.nombre.toUpperCase() + ' · ' + (espera > 0 ? Math.ceil(espera) + ' s' : 'LISTA');
+      const activa = (estado.habilidadTiempo || 0) > 0;
+      const escudo = Math.max(0, estado.escudo || 0);
+      const pulso = Math.max(0, estado.pulsoTiempo || 0);
+      const conEscudo = config.tipo === 'escudo' && activa && escudo > 0;
+      const conPulso = !!config.pulso && pulso > 0;
+      let texto;
+      let progreso = 1;
+      if (conEscudo) {
+        texto = `E · ESCUDO · ${Math.ceil((escudo / config.escudo) * 100)}%`;
+        progreso = escudo / config.escudo;
+      } else if (conPulso) {
+        texto = `E · PULSO · ${Math.ceil(pulso)} s`;
+        progreso = pulso / config.pulso.duracion;
+      } else {
+        texto = `E · ${config.nombre.toUpperCase()} · ${espera > 0 ? Math.ceil(espera) + ' s' : 'LISTA'}`;
+        progreso = espera > 0 ? 1 - espera / config.recarga : 1;
+      }
       if (etiqueta.textContent !== texto) etiqueta.textContent = texto;
+      const ancho = `${Math.max(0, Math.min(100, progreso * 100)).toFixed(1)}%`;
+      if (ancho !== ultimoAncho) {
+        relleno.style.width = ancho;
+        ultimoAncho = ancho;
+      }
+      raiz.classList.toggle('escudo', conEscudo);
+      raiz.classList.toggle('pulso', conPulso);
       if (espera > anterior + 1) {
         raiz.classList.remove('activa');
         void raiz.offsetWidth;

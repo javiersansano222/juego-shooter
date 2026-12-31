@@ -201,6 +201,8 @@ export function crearSalaLocal({
         vz: nueva.vz ?? 0,
         yaw: nueva.yaw ?? 0,
         gesto: nueva.gesto ?? null,
+        // Escudo cinético activo (0 = sin escudo) para que el host lo aplique.
+        escudo: Math.max(0, Number(nueva.escudo) || 0),
       };
       enviar('estado');
     },

@@ -161,6 +161,32 @@ export function crearAudio() {
     tono(310, 0.08, 0.03, 'square');
   }
 
+  // Habilidades de clase: cada una con una firma sonora breve y reconocible.
+  function habilidad(clase) {
+    if (clase === 'pesada') {
+      // Escudo cinético: despliegue grave con zumbido mantenido.
+      tono(150, 0.3, 0.06, 'sawtooth');
+      tono(225, 0.42, 0.045, 'triangle');
+      ruido(0.28, 'lowpass', 650, 180, 0.1);
+    } else if (clase === 'explorador') {
+      // Paso aéreo + pulso de rastreo: barrido agudo ascendente.
+      tono(880, 0.1, 0.04, 'sine');
+      tono(1320, 0.16, 0.035, 'sine');
+      tono(1760, 0.22, 0.022, 'sine');
+      ruido(0.2, 'highpass', 3200, 2800, 0.06);
+    } else {
+      // Impulso: ráfaga de aire con golpe seco.
+      ruido(0.24, 'bandpass', 850, 2600, 0.13);
+      tono(420, 0.12, 0.04, 'sawtooth');
+    }
+  }
+
+  function escudoGolpe(roto = false) {
+    ruido(0.17, 'bandpass', 1500, 700, 0.16);
+    tono(roto ? 140 : 330, 0.2, 0.055, 'square');
+    if (roto) ruido(0.3, 'lowpass', 500, 120, 0.14);
+  }
+
   function sonarVozRadio(duracion = 2) {
     const c = crearContexto();
     if (!c || c.state !== 'running' || !desbloqueado) return false;
@@ -392,6 +418,8 @@ export function crearAudio() {
     pared,
     recarga,
     cambioArma,
+    habilidad,
+    escudoGolpe,
     entrada,
     musicaMenu,
     desbloquear,

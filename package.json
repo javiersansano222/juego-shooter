@@ -1,9 +1,9 @@
 {
   "name": "vatio",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "private": true,
   "type": "module",
-  "description": "IRON VEIL 1.3.1 — FPS 3D con wall-run y apoyo de mano: campaña, multijugador local para 30 operativos, duelo por equipos, tres clases, seis armas realistas, operativos con equipo táctico detallado y gore avanzado.",
+  "description": "IRON VEIL 1.4.0 — FPS 3D con wall-run y apoyo de mano: campaña con bots tácticos que usan coberturas, multijugador local para 30 operativos, duelo por equipos, tres clases con habilidades y contrajuego, seis armas realistas, operativos con equipo táctico detallado, gore avanzado y calidad gráfica automática.",
   "scripts": {
     "start": "vite --open --host 127.0.0.1",
     "dev": "vite --host 127.0.0.1",

@@ -5,7 +5,13 @@ import * as THREE from 'three';
 import { crearEscena } from './render/escena.js';
 import { crearEntornos, cargarEntornosHDRI } from './render/entorno.js';
 import { crearPixel, configurarRenderer } from './render/pixel.js';
-import { leerCalidad, guardarCalidad, presetCalidad } from './render/calidad.js';
+import {
+  leerCalidad,
+  guardarCalidad,
+  presetCalidad,
+  escalonAdaptativo,
+  pasoControlAdaptativo,
+} from './render/calidad.js';
 import { crearPrimeraPersona } from './render/primeraPersona.js';
 import { crearCombate } from './render/combate.js';
 import { crearArma } from './render/arma.js';
@@ -20,7 +26,9 @@ import { crearAjustes } from './ui/ajustes.js';
 import { crearAyuda } from './ui/ayuda.js';
 import { crearAjustesLocal } from './red/ajustesLocal.js';
 import { AJUSTES_POR_DEFECTO, normalizarAjustes, volumenesAudio } from './logic/ajustes.js';
-import { HABILIDADES } from './logic/habilidadesMovimiento.js';
+import { HABILIDADES, absorberDanoHabilidad } from './logic/habilidadesMovimiento.js';
+import { crearEfectosHabilidad } from './render/efectosHabilidad.js';
+import { crearMarcasPulso } from './ui/pulso.js';
 import {
   crearDespliegue,
   DATOS_DESPLIEGUE,
@@ -30,7 +38,13 @@ import {
 import { crearEntrada } from './ui/entrada.js';
 import { crearMapa, crearEstado, paso } from './logic/movimiento.js';
 import { crearMision, pasoMision, anotarPunto } from './logic/mision.js';
-import { crearBot, pasoBot, danoEfectivoBot, reaccionarGolpeBot } from './logic/bots.js';
+import {
+  crearBot,
+  pasoBot,
+  danoEfectivoBot,
+  reaccionarGolpeBot,
+  reiniciarTacticaBot,
+} from './logic/bots.js';
 import { ARMAS, crearProyectil, avanzarProyectiles, direccionDesdeAngulos } from './logic/proyectiles.js';
 import { APARICION, CAJAS } from './mundo/arena1.js';
 import { CIUDAD, APARICIONES_RED } from './mundo/ciudad.js';
@@ -94,6 +108,10 @@ import {
 const lienzo = document.getElementById('lienzo');
 const renderer = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
 let calidadGrafica = leerCalidad();
+// Estado del preset AUTO: escalón actual y segundos acumulados por debajo de
+// 55 fps o por encima de 58 fps. Se reinicia al cambiar de preset o de misión.
+let adaptativo = { nivel: 0, bajo: 0, alto: 0 };
+let fpsSuave = 0;
 const ajustesLocal = crearAjustesLocal();
 let ajustes = ajustesLocal.leer();
 configurarRenderer(renderer, calidadGrafica);
@@ -118,6 +136,9 @@ const vista = crearPrimeraPersona(lienzo, {
 const combate = crearCombate(escena);
 const arma = crearArma({ renderer, entorno: entornosIniciales.arena, calidad: calidadGrafica });
 const pixel = crearPixel(renderer, { arma, calidad: calidadGrafica });
+// Precarga en segundo plano el resto de armas para que el primer cambio de
+// arma no provoque un tirón de carga/compilación.
+setTimeout(() => arma.precargar?.(), 1500);
 // Los HDRI 2K sustituyen a los entornos procedurales en cuanto están listos;
 // si fallan, el juego sigue con los procedurales sin bloquear el arranque.
 cargarEntornosHDRI(renderer).then((entornosHdri) => {
@@ -133,6 +154,10 @@ let pausaUI = null;
 let ajustesUI = null;
 let ayudaUI = null;
 const indicadorHabilidad = crearIndicadorHabilidad();
+const efectosHabilidad = crearEfectosHabilidad(escena);
+const marcasPulso = crearMarcasPulso();
+const _marcaPulsoVec = new THREE.Vector3();
+let tiempoHabilidadAnterior = 0;
 const despliegue = crearDespliegue({
   alFase: entrarFaseDespliegue,
   alTerminar: terminarDespliegue,
@@ -600,6 +625,59 @@ function impulsarDano(fuerza = 0.5) {
   hud.marcarDano();
 }
 
+// Detecta la activación de la habilidad de clase (el tiempo activo salta de 0
+// a la duración) para lanzar su firma sonora. Vale para campaña y red.
+function notarHabilidadUsada() {
+  const t = estado?.habilidadTiempo || 0;
+  if (t > 0.1 && t > tiempoHabilidadAnterior + 0.1) {
+    audio.habilidad(estado.habilidadTipo || perfil.clase);
+  }
+  tiempoHabilidadAnterior = t;
+}
+
+// Marcadores en pantalla del pulso de rastreo del Explorador: proyecta la
+// posición de los enemigos dentro del radio sobre la pantalla.
+function actualizarMarcasPulso() {
+  const activo = !!(
+    jugando && estado && (estado.pulsoTiempo || 0) > 0 && jugador.vida > 0 &&
+    (modo !== 'red' || redPropioVivo)
+  );
+  if (!activo) {
+    marcasPulso.actualizar([], false);
+    return;
+  }
+  const radio = estado.pulsoRadio || 20;
+  const restante = estado.pulsoTiempo || 0;
+  const enEquipos = modo === 'red' && normalizarModoRed(modoRedActual) === 'equipos';
+  const miEquipo = enEquipos
+    ? equipoDeIndice(
+        Math.max(0, jugadoresDeSala().findIndex((j) => String(j.id) === String(sala?.id))),
+        'equipos'
+      )
+    : null;
+  const objetivos = modo === 'red' ? remotos : bots;
+  const marcas = [];
+  for (const o of objetivos) {
+    if (o.vivo === false || !o.estado) continue;
+    if (enEquipos && o.equipo === miEquipo) continue;
+    const dx = o.estado.x - estado.x;
+    const dz = o.estado.z - estado.z;
+    const distancia = Math.hypot(dx, dz);
+    if (distancia > radio) continue;
+    _marcaPulsoVec.set(o.estado.x, o.estado.y + 2.05, o.estado.z).project(camara);
+    if (_marcaPulsoVec.z > 1 || _marcaPulsoVec.z < -1) continue;
+    if (Math.abs(_marcaPulsoVec.x) > 1.08 || Math.abs(_marcaPulsoVec.y) > 1.08) continue;
+    marcas.push({
+      id: o.id,
+      x: (_marcaPulsoVec.x * 0.5 + 0.5) * innerWidth,
+      y: (-_marcaPulsoVec.y * 0.5 + 0.5) * innerHeight,
+      distancia,
+      restante,
+    });
+  }
+  marcasPulso.actualizar(marcas, true);
+}
+
 // --- Disparo del jugador ------------------------------------------------
 function dispararJugador() {
   if (enfriamientoDisparo > 0) return;
@@ -830,8 +908,21 @@ function manejarEventoRed(evento) {
     );
     if (esEntidad && (golpe.dueno === 'jugador' || String(golpe.dueno) === String(sala?.id))) hud.marcarGolpe();
     if (esEntidad && String(golpe.id) === String(sala?.id)) {
-      impulsarDano(0.42);
-      hud.avisar(`Te dieron · ${Math.max(0, Math.round(golpe.vida ?? 0))} de vida`, 700);
+      if (golpe.absorbido > 0) {
+        // El host ya descontó lo absorbido por el escudo cinético.
+        estado.escudo = Math.max(0, Number(golpe.escudo) || 0);
+        if (estado.escudo <= 0) estado.habilidadTiempo = 0;
+        audio.escudoGolpe(estado.escudo <= 0);
+        efectosHabilidad.impactoEscudo();
+        hud.avisar(
+          estado.escudo <= 0 ? 'Escudo roto' : `Escudo absorbe ${Math.round(golpe.absorbido)}`,
+          650
+        );
+        impulsarDano(0.14);
+      } else {
+        impulsarDano(0.42);
+        hud.avisar(`Te dieron · ${Math.max(0, Math.round(golpe.vida ?? 0))} de vida`, 700);
+      }
     }
     return;
   }
@@ -1028,6 +1119,7 @@ function pasoPartidaHost() {
       vy: estado.vy,
       vz: estado.vz,
       yaw: vista.control.yaw,
+      escudo: estado.escudo || 0,
     },
   };
   for (const j of sala.jugadores) if (j.pos) posiciones[j.id] = j.pos;
@@ -2267,6 +2359,7 @@ function pasoLogica(dt) {
     velocidad: obtenerClase(perfil.clase).velocidad,
     clase: perfil.clase,
   });
+  notarHabilidadUsada();
 
   if (jugador.invulnerable > 0) {
     jugador.invulnerable = Math.max(0, jugador.invulnerable - FIXED);
@@ -2291,9 +2384,7 @@ function pasoLogica(dt) {
           b.vida = b.vidaMax;
           b.estado = crearEstado(b.aparicion.x, b.aparicion.y, b.aparicion.z, 0);
           b.enfriamiento = 1;
-          b.esquivaTiempo = 0;
-          b.esquivaEnfria = 0;
-          b.saltoEsquiva = false;
+          reiniciarTacticaBot(b);
           b.fase = 'PATRULLAR';
         }
       }
@@ -2309,7 +2400,7 @@ function pasoLogica(dt) {
       vida: jugador.vida,
     };
     const decision = pasoBot(b, objetivo, mapa, ARMAS.rifle, FIXED);
-    b.estado = paso(b.estado, decision.input, mapa, FIXED);
+    b.estado = paso(b.estado, decision.input, mapa, FIXED, { velocidad: decision.velocidad });
     if (b.estado.y < -10) {
       b.estado = crearEstado(b.aparicion.x, b.aparicion.y, b.aparicion.z, 0);
     }
@@ -2377,9 +2468,25 @@ function pasoLogica(dt) {
         vz: golpe.vz,
         sueloY: estado.y + 0.03,
       });
-      jugador.vida = Math.max(0, jugador.vida - danoRecibidoClase(perfil.clase, golpe.dano));
+      const danoBase = danoRecibidoClase(perfil.clase, golpe.dano);
+      // Escudo cinético de la Pesada: solo absorbe impactos frontales.
+      const escudo = absorberDanoHabilidad(estado, danoBase, {
+        yaw: vista.control.yaw,
+        vx: golpe.vx,
+        vz: golpe.vz,
+      });
+      jugador.vida = Math.max(0, jugador.vida - escudo.dano);
       hud.ponerVida(jugador.vida, jugador.vidaMax);
-      impulsarDano(jugador.vida <= 0 ? 0.85 : 0.42);
+      if (escudo.absorbido > 0) {
+        audio.escudoGolpe(escudo.roto);
+        efectosHabilidad.impactoEscudo();
+        hud.avisar(
+          escudo.roto ? 'Escudo roto' : `Escudo absorbe ${Math.round(escudo.absorbido)}`,
+          650
+        );
+      }
+      const fuerzaGolpe = escudo.absorbido > 0 ? 0.14 : jugador.vida <= 0 ? 0.85 : 0.42;
+      impulsarDano(fuerzaGolpe);
       if (jugador.vida <= 0) {
         derribado();
         return;
@@ -2449,6 +2556,7 @@ function pasoLogicaRed() {
       velocidad: obtenerClase(perfil.clase).velocidad,
       clase: perfil.clase,
     });
+    notarHabilidadUsada();
     if (ratonAbajo && vista.control.bloqueado) disparoPendiente = true;
     if (disparoPendiente && !emote) {
       dispararJugadorRed();
@@ -2481,6 +2589,7 @@ function pasoLogicaRed() {
         vz: estado.vz,
         yaw: vista.control.yaw,
         gesto: emote,
+        escudo: estado.escudo || 0,
       });
     }
   }
@@ -2753,6 +2862,8 @@ function bucle() {
       : null,
   });
 
+  efectosHabilidad.actualizar(estado, camara, dt);
+  actualizarMarcasPulso();
   const velocidadEfecto = enPrimeraPersona
     ? Math.min(1, velPlano / 10 + (estado?.deslizando ? 0.3 : 0) + (estado?.enPared ? 0.2 : 0))
     : 0;
@@ -2760,6 +2871,24 @@ function bucle() {
     velocidad: velocidadEfecto,
     entorno: enCiudad ? 'ciudad' : 'arena',
   });
+
+  // Preset AUTO: vigila los fps en partida y ajusta el escalón de rendimiento.
+  const enPartidaActiva =
+    jugando && !enPausa && !!estado && document.visibilityState === 'visible';
+  if (enPartidaActiva && dt > 0 && dt < 0.08) {
+    const fpsAhora = 1 / dt;
+    fpsSuave = fpsSuave > 0 ? fpsSuave * 0.9 + fpsAhora * 0.1 : fpsAhora;
+    if (calidadGrafica === 'auto') {
+      const r = pasoControlAdaptativo(adaptativo, fpsAhora, dt);
+      adaptativo = { nivel: r.nivel, bajo: r.bajo, alto: r.alto };
+      if (r.cambio !== 0) pixel.aplicarAdaptativo(r.escalon);
+    }
+  } else if (!enPartidaActiva) {
+    fpsSuave = 0;
+    if (adaptativo.bajo !== 0 || adaptativo.alto !== 0) {
+      adaptativo = { ...adaptativo, bajo: 0, alto: 0 };
+    }
+  }
 
   frames += 1;
   acumMs += dt * 1000;
@@ -2824,6 +2953,10 @@ function cambiarCalidadGrafica(valor) {
   pixel.aplicarCalidad(calidadGrafica);
   aplicarCalidadEscena(calidadGrafica);
   arma.aplicarCalidad(calidadGrafica);
+  // AUTO empieza siempre en el escalón más alto de calidad (nivel 0).
+  adaptativo = { nivel: 0, bajo: 0, alto: 0 };
+  fpsSuave = 0;
+  if (preset.adaptativo) pixel.aplicarAdaptativo(escalonAdaptativo(0));
   menu.mostrarCalidad(calidadGrafica);
   return calidadGrafica;
 }
@@ -2878,8 +3011,19 @@ window.juego = {
   get lucesBajas() { return lucesBajas; },
   get calidadGrafica() { return calidadGrafica; },
   get presetGrafico() {
-    return { ...presetCalidad(calidadGrafica), fuenteEntorno: entornosActivos.fuente };
+    const base = presetCalidad(calidadGrafica);
+    return {
+      ...base,
+      fuenteEntorno: entornosActivos.fuente,
+      adaptativo: {
+        activo: !!base.adaptativo,
+        nivel: adaptativo.nivel,
+        escalon: escalonAdaptativo(adaptativo.nivel),
+        fps: Math.round(fpsSuave || 0),
+      },
+    };
   },
+  get armasPrecargadas() { return arma.armasListas; },
   cambiarCalidad(valor) { return cambiarCalidadGrafica(valor); },
   get enPausa() { return enPausa; },
   get pausaVisible() { return !!pausaUI?.visible; },

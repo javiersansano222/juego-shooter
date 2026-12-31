@@ -432,6 +432,7 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
   const promesasGLB = new Map();
   const prototiposGLB = new Map();
   let tokenEquipar = 0;
+  let precargaIniciada = false;
 
   function prepararPrototipoGLB(id, gltf) {
     let prototipo = gltf.scene.getObjectByName(id);
@@ -849,6 +850,25 @@ export function crearArma({ renderer, entorno = null, armaId = 'vk7', acento = 0
     render,
     redimensionar,
     equipar,
+    // Precarga en segundo plano los GLB de las seis armas, de una en una y en
+    // tiempo muerto, para que el primer cambio de arma no provoque tirones.
+    precargar() {
+      if (precargaIniciada) return;
+      precargaIniciada = true;
+      const cola = ARMAS_VALIDAS.filter((id) => !prototiposGLB.has(id) && !promesasGLB.has(id));
+      if (!cola.length) return;
+      const enReposo = (fn) =>
+        typeof requestIdleCallback === 'function'
+          ? requestIdleCallback(fn, { timeout: 1800 })
+          : setTimeout(fn, 500);
+      const siguiente = () => {
+        const id = cola.shift();
+        if (!id) return;
+        cargarGLB(id).then(() => enReposo(siguiente));
+      };
+      enReposo(siguiente);
+    },
+    get armasListas() { return prototiposGLB.size; },
     mostrar(valor) { visible = !!valor; },
     get visible() { return visible; },
     get retroceso() { return retroceso; },

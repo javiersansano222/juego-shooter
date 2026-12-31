@@ -2,11 +2,11 @@
 
 FPS 3D con wall-run y apoyo de mano: campaña en una arena neón de atardecer espacial y multijugador en el Distrito 09 ampliado, una ciudad de 280×280 m con calles, azoteas, pasarelas y un anillo exterior para **30 operativos**. Incluye salas por código, **todos contra todos** y **duelo por equipos** (CIAN vs ÁMBAR) e historia corta contra bots.
 
-Mundo de Chispa. **Versión 1.3.1 — personajes detallados, gore realista y rendimiento (sesión 11).** Los operativos llevan equipo táctico procedural de alta fidelidad sobre el esqueleto GLB (casco con NVG y comunicaciones, portaplacas con cargadores/radio/mochila, hombreras, brazales, pistolera, rodilleras, botas y parches por clase) con texturas desgastadas y materiales tácticos oscuros; el sistema de gore añade chorros arteriales, niebla, gotas con estela, salpicaduras y charcos húmedos persistentes, despojos orgánicos (músculo, órganos, intestinos, hueso, cráneo, grasa) y restos del implante, con variantes por cabeza, torso o pierna. La 1.3.1 corrige la pose de brazos y el rifle en tercera persona, y optimiza el renderizado (equipo en lotes, gore instanciado y manos reutilizadas) para mantener 75 fps estables sin tirones. Se suman el arsenal realista de la 1.2.0, el Distrito 09 ampliado para 30 jugadores, el duelo por equipos y el apoyo de mano en pared de la 1.1.0. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
+Mundo de Chispa. **Versión 1.4.0 — IA táctica con coberturas, habilidades con contrajuego y calidad automática (sesión 12).** Los bots de campaña tienen perfiles (Asalto, Pesada y Explorador), buscan coberturas derivadas del mapa, se asoman a disparar, se repliegan al estar heridos y flanquean; la arena de combate suma dos contenedores de cobertura. Las tres clases reciben habilidades con contrajuego: Impulso (Asalto), Escudo cinético frontal que absorbe daño pero ralentiza (Pesada) y Paso aéreo con pulso de rastreo (Explorador). Se añade el preset gráfico AUTO con escalado adaptativo de resolución/SMAA/bloom y precarga en segundo plano de las seis armas. Todo se apoya en la 1.3.1 (operativos con equipo táctico detallado, gore realista y render optimizado), el arsenal realista de la 1.2.0, el Distrito 09 ampliado para 30 jugadores, el duelo por equipos y el apoyo de mano en pared de la 1.1.0. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
 
 El diseño completo (qué entra, qué queda fuera y el guion de la historia): **[diseno.md](diseno.md)**.
 
-**Publicación:** [release v1.3.1](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.1) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
+**Publicación:** [release v1.4.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.4.0) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
 
 **Motor:** Three.js 0.187 sobre WebGL2 (renderer PBR con tone mapping ACES Filmic, sombras PCF suaves y
 posprocesado propio), empaquetado con Vite 8. La interfaz y el HUD son DOM/CSS, el audio es Web Audio procedural
@@ -18,8 +18,8 @@ y toda la lógica de juego (movimiento, bots, proyectiles, red, ranking) es Java
 npm install
 npm start          # arranca el juego en http://127.0.0.1:5173 y lo abre en el navegador
 npm run dev        # servidor de desarrollo en http://127.0.0.1:5173 (sin abrir el navegador)
-npm run pruebas    # lógica pura en node, sin navegador (8 suites, 93 comprobaciones)
-npm run humo       # navegador real: menú, ajustes/ayuda, pausa, campaña, arsenal, red y equipos (110 comprobaciones)
+npm run pruebas    # lógica pura en node, sin navegador (8 suites, 108 comprobaciones)
+npm run humo       # navegador real: menú, ajustes/ayuda, pausa, campaña, arsenal, red y equipos (111 comprobaciones)
 npm run simular    # 450 partidas por misión: balance de las misiones 3, 4 y 5
 npm run captura    # captura sin pantalla → capturas/actual.png
 npm run preview    # sirve el build de producción (dist/) en localhost
@@ -28,23 +28,23 @@ npm run build      # build de producción en dist/
 python Vatio       # lanzador opcional: sirve dist/ y abre el navegador (requiere Python 3)
 ```
 
-## Publicación 1.3.1
+## Publicación 1.4.0
 
-La versión **1.3.1** está publicada en GitHub Releases con el tag `v1.3.1` y el paquete jugable
-[`iron-veil-1.3.1-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.3.1), que
+La versión **1.4.0** está publicada en GitHub Releases con el tag `v1.4.0` y el paquete jugable
+[`iron-veil-1.4.0-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.4.0), que
 contiene el build de producción (`dist/`), el lanzador `Vatio`, un `LEEME.txt` con instrucciones y los
-créditos. Las releases **1.3.0**, **1.2.0**, **1.1.0** y **1.0.0** permanecen disponibles como hitos
-anteriores. Para jugar sin instalar Node: descomprimir el ZIP y ejecutar `python Vatio` (Python 3), o servir
-`dist/` con cualquier servidor estático. Requisitos: navegador de escritorio con WebGL2; el multijugador
-local usa dos o más pestañas del mismo navegador (hasta 30 operativos).
+créditos. Las releases **1.3.1**, **1.3.0**, **1.2.0**, **1.1.0** y **1.0.0** permanecen disponibles como
+hitos anteriores. Para jugar sin instalar Node: descomprimir el ZIP y ejecutar `python Vatio` (Python 3), o
+servir `dist/` con cualquier servidor estático. Requisitos: navegador de escritorio con WebGL2; el
+multijugador local usa dos o más pestañas del mismo navegador (hasta 30 operativos).
 
 - **Manual de juego:** [docs/MANUAL.md](docs/MANUAL.md) — arranque, controles, estados, campaña, clases,
   camuflajes, multijugador (todos contra todos y duelo por equipos), ajustes, solución de problemas y créditos.
 - **Guía de defensa:** [docs/DEFENSA.md](docs/DEFENSA.md) — resumen ejecutivo, guion de demo de 8–10
   minutos, arquitectura, decisiones, evidencia de calidad, preguntas frecuentes y postmortem.
-- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.3.1, 1.3.0, 1.2.0, 1.1.0, 1.0.0, 0.7.0 y resumen de sesiones 1–6.
-- **Verificación de la release:** `npm run pruebas` (8 suites puras, 93 comprobaciones), `npm run humo`
-  (110 comprobaciones en navegador real), `npm run build` y comprobación del build en `vite preview`.
+- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.4.0, 1.3.1, 1.3.0, 1.2.0, 1.1.0, 1.0.0, 0.7.0 y resumen de sesiones 1–6.
+- **Verificación de la release:** `npm run pruebas` (8 suites puras, 108 comprobaciones), `npm run humo`
+  (111 comprobaciones en navegador real), `npm run build` y comprobación del build en `vite preview`.
   La suite `tools/prueba-release.mjs` valida versión, scripts, documentación, recursos críticos, lanzador
   y limpieza del árbol antes de publicar.
 
@@ -191,13 +191,21 @@ disponibles, se usan los entornos HDR procedurales como respaldo.
   | **BAJA** | 1K | 0,75x (1440×810 a 1080p) | 1024 | Sin SMAA ni bloom; sin flores/hierba y follaje sin sombra |
   | **MEDIA** (defecto) | 1K | 1,0x (1080p nativo) | 2048 | SMAA + bloom + vegetación completa |
   | **ALTA** | 2K | hasta 1,5x DPR | 2048 | SMAA + bloom + vegetación completa + anisotropía 16 |
+  | **AUTO** (1.4.0) | 1K | 1,0x → 0,85x → 0,70x | 2048 | Base MEDIA; si los fps bajan de 55 durante 2 s baja de escalón (resolución, luego SMAA y bloom) y lo recupera tras 6 s por encima de 58 fps |
 
 - **Rendimiento medido a 1920×1080 (GPU real RX 6600):** 75 fps estables con vsync en los tres presets en arena y
   Distrito 09; sin límite de fotogramas, entre 174 y 221 fps (~4,5–5,8 ms). En ambos casos ~1.300–1.500 llamadas
   de dibujo y ~430 k triángulos. El modo bajo reduce a 0,75x la resolución interna y elimina los pases caros.
-- **API y pruebas:** `juego.calidadGrafica`, `juego.presetGrafico` y `juego.cambiarCalidad('baja'|'media'|'alta')`;
-  el humo comprueba que los tres botones están visibles, que baja aplica y persiste 1K/sin SMAA ni bloom, y que
-  volver a media restaura el preset por defecto.
+- **Calidad AUTO (1.4.0):** `pasoControlAdaptativo` (`src/render/calidad.js`) acumula segundos por debajo de 55 fps
+  y por encima de 58 fps con histéresis y zona muerta; `pixel.aplicarAdaptativo` cambia resolución interna, SMAA y
+  bloom sin tocar texturas, sombras ni vegetación. Verificado en navegador simulando 25 fps: nivel 0 → 1 (0,85x)
+  a los ~2 s → 2 (0,70x sin SMAA/bloom) a los ~4 s, y vuelta a 1 tras ~6 s a 75 fps.
+- **Precarga de armas (1.4.0):** tras 1,5 s del arranque, `arma.precargar()` carga en tiempo muerto los GLB de las
+  seis armas que falten (los 6 están listos antes de los 2,5 s en pruebas locales), de modo que el primer cambio de
+  arma no provoca el tirón de carga/compilación.
+- **API y pruebas:** `juego.calidadGrafica`, `juego.presetGrafico` (incluye `adaptativo: { activo, nivel, escalon, fps }`)
+  y `juego.cambiarCalidad('baja'|'media'|'alta'|'auto')`; el humo comprueba los cuatro botones, la persistencia de
+  baja/media/auto y que AUTO arranca en el escalón de media nativa.
 
 ### Fase 2 realista: fachadas PBR con UVs por mundo y props GLB
 
@@ -431,6 +439,15 @@ urbanos PBR (ambientCG/Poly Haven); HDRI 4K opcional y texturas en KTX2/WebP si 
 - **Resultado medido en navegador real (1280×720, misión con 3 bots):** de ~700-755 llamadas de dibujo y ~700-750 k triángulos a ~310-360 llamadas y ~375 k triángulos; 75 fps estables y ningún pico >25 ms en ventanas de 10 s (antes 64-74 fps con picos de 290-370 ms y tirones de 67 ms cada ~3 s al reaparecer). El cambio de arma solo muestra un pico puntual la primera vez que carga el GLB de cada arma.
 - **Evidencia:** `capturas/sesion-11-personajes.png` (Asalto, Pesada y Explorador de frente y espalda) y `capturas/sesion-11-gore.png` (antes, estallido con gotas y salpicaduras, despojos, estallido craneal y restos en el suelo) regeneradas con la pose y el rifle corregidos.
 
+## Sesión 12: IA táctica, habilidades y calidad automática (1.4.0)
+
+- **IA táctica con coberturas (`src/logic/bots.js`):** lógica pura y determinista con perfiles `PERFILES_BOT` (`asalto`, `pesada` y `explorador`: velocidad, distancia preferida, probabilidad de cubrirse y de flanquear, tiempos de asomo). `puntosDeCobertura(mapa, jugador, bot)` deriva de las cajas del mapa puntos alrededor de obstáculos altos desde los que el bot queda oculto (cabeza y torso) respecto al jugador, con suelo pisable y espacio libre; `elegirCobertura` devuelve el mejor. La máquina de estados táctica alterna `ninguna → cubrir → cubierto → asomar → cubrir/cubierto` o `flanquear`; los bots se repliegan al estar heridos, se asoman a disparar (solo disparan con línea de visión, como antes), vuelven a cubrirse, rodean al jugador por un flanco y abandonan la cobertura si tardan o si el jugador los ha rodeado. `reiniciarTacticaBot` limpia el estado al reaparecer y el salto automático por atasco se desactiva mientras están en táctica.
+- **Arena de combate (`src/mundo/arena1.js`, `src/render/escena.js`):** dos contenedores de cobertura de 1,9 m en los flancos norte (marco ámbar, asas cian y sombra), fuera del carril central y de la ruta de la misión 1. Trueno usa perfil `pesada`; la misión 4 reparte `asalto` + `pesada` + `explorador` y la 5 usa Trueno `pesada` + `explorador` + `asalto`.
+- **Habilidades de clase con contrajuego (1.4.0):** ver la tabla de clases más arriba (Impulso 8,5 s; Escudo cinético frontal de 55 puntos y 14 s con 35 % de lentitud; Paso aéreo + pulso de rastreo de 20 m / 4 s y 7,5 s). Escudo y pulso funcionan también en red (el escudo se sincroniza y lo aplica el host; el pulso marca remotos y filtra compañeros en equipos).
+- **Rendimiento y calidad AUTO:** preset `auto` con `pasoControlAdaptativo` (histéresis 55/58 fps, ventanas de 2 s / 6 s, tres escalones: 1,0x con SMAA+bloom → 0,85x → 0,70x sin SMAA ni bloom) aplicado en caliente por `pixel.aplicarAdaptativo`; precarga en tiempo muerto de los GLB de las seis armas (`arma.precargar`, todas listas antes de 2,5 s en local). Las balas/trazadoras se dejaron como estaban porque la medición no lo justificó (~310–360 llamadas y 75 fps estables con 3 bots y gore).
+- **Balance (`npm run simular`):** con la IA táctica activa y el jugador simulado en la zona de duelo, la campaña queda en 85 % / 100 % / 82 % de victorias con juego activo en las misiones 3, 4 y 5 (antes 85 % / 99 % / 73 %), con marcadores medios 10,0–5,6 y 14,7–13,1.
+- **Pruebas y evidencia:** `npm run pruebas` suma 15 comprobaciones (6 de IA táctica, 5 de habilidades, 1 de red y 3 de calidad adaptativa; total 108); `npm run humo` suma la comprobación del botón AUTO (111). Hoja de contacto `capturas/sesion-12-ia-habilidades.png` (bots con coberturas, escudo cinético y pulso de rastreo).
+
 ## Sonido
 
 El audio combina Web Audio procedural con clips generados para el proyecto en `public/audio/`, sin servicios externos.
@@ -453,7 +470,7 @@ cambios se aplican en caliente sin recrear el contexto de audio.
 - **Clic** disparar · **clic derecho** apuntar con la mira (más precisión, menos dispersión; se bloquea durante la recarga)
 - **Espacio** saltar (dos veces en el aire; en una pared, salto de pared)
 - **Q / Shift / C** deslizarse (slide)
-- **E** habilidad de la clase (Impulso, Descenso asistido o Paso aéreo)
+- **E** habilidad de la clase (Impulso, Escudo cinético o Paso aéreo + pulso)
 - **R** recargar el arma; si la misión recién completada ya está terminada, la repite desde su briefing
 - **X** cambiar entre arma primaria y secundaria
 - **1-4** gestos y bailes: saludar, bailar, celebrar y provocar (vista en tercera persona;
@@ -473,7 +490,7 @@ cambios se aplican en caliente sin recrear el contexto de audio.
 - **Ajustes:** `src/ui/ajustes.js` (overlay), `src/logic/ajustes.js` (lógica pura) y `src/red/ajustesLocal.js`
   (`vatio:ajustes:v1`). Incluye volumen general, música y efectos (aplicados en `audio.js` antes y después de
   crear el AudioContext), música de los menús, sensibilidad del ratón (0,4–2,4×), invertir eje Y, FOV (64–100°),
-  sacudida de cámara/cabeceo al correr y los presets de calidad baja/media/alta sincronizados con
+  sacudida de cámara/cabeceo al correr y los presets de calidad baja/media/alta/auto sincronizados con
   `vatio:graficos:v1`. Todo se aplica en caliente; **RESTABLECER** vuelve a 70/60/90, 1,00×, 76° y calidad media.
   Se abre desde el menú principal y desde la pausa, y se cierra con **VOLVER** o **ESC**.
 - **Ayuda:** `src/ui/ayuda.js` es un manual de campo con 12 atajos, movimiento (doble salto, wall-run y slide),
@@ -532,15 +549,22 @@ clase equipada y camuflaje equipado. La lógica pura vive en `src/logic/progresi
   estadísticas base de ambas armas con `armaConClase` (`src/logic/progresion.js`); también en red, donde el
   host valida la cadencia con el fusil de la clase y aplica su blindaje. Los operativos tienen piezas distintas
   por clase (placas de muslo y peto extra en Pesada; capucha, bandana y visor en Explorador).
-- **Habilidades de clase (E):** se integran con la física y las colisiones normales desde
+- **Habilidades de clase (E) con contrajuego (1.4.0):** se integran con la física y las colisiones normales desde
   `src/logic/habilidadesMovimiento.js`; el indicador `#habilidad-mov` (`src/ui/indicadorHabilidad.js`) muestra
-  la tecla, el nombre y el estado de recarga encima del panel del arma.
+  la tecla, el nombre, el estado de recarga o de habilidad activa (porcentaje de escudo, segundos de pulso) y una
+  barra de progreso encima del panel del arma.
 
-  | Clase | Habilidad (E) | Recarga | Duración | Efecto |
+  | Clase | Habilidad (E) | Recarga | Duración | Efecto y contrajuego |
   |---|---|---:|---:|---|
-  | Asalto | Impulso | 8 s | 0,28 s | impulso horizontal de 14 m/s en la dirección de movimiento (o de la vista si no te mueves) |
-  | Pesada | Descenso asistido | 12 s | 1,1 s | salto/control de caída: 3,2 hacia arriba en suelo o caída limitada a −1,5 en el aire; cancela el deslizamiento |
-  | Explorador | Paso aéreo | 7 s | 0,34 s | impulso horizontal de 16 m/s en la dirección de movimiento (o de la vista si no te mueves) |
+  | Asalto | Impulso | 8,5 s | 0,28 s | embestida horizontal de 14 m/s en la dirección de movimiento (o de la vista si no te mueves); lineal y sin daño, se castiga con la recarga |
+  | Pesada | Escudo cinético | 14 s | 2,6 s | escudo frontal (~109° de arco) que absorbe hasta 55 de daño; ralentiza un 35 % mientras está activo. Los golpes por la espalda o el lateral lo ignoran; si se agota, se rompe y el daño restante pasa a la vida |
+  | Explorador | Paso aéreo + pulso | 7,5 s | 0,34 s | impulso de 16 m/s en la dirección de movimiento o de la vista (en el aire sostiene la altura) y pulso de rastreo que marca objetivos a 20 m durante 4 s con marcadores en pantalla y distancia |
+
+  - **Escudo en red:** el escudo restante viaja en `sala.mover` (`escudo`) y el host aplica la absorción frontal en
+    `partidaRed.pasoPartidaRed` con `absorberDanoHabilidad`, devolviendo `absorbido` y `escudo` en el evento de golpe.
+  - **Aspecto y sonido:** media caña de energía delante de la cámara y destello al absorber (`src/render/efectosHabilidad.js`),
+    doble onda expansiva en el suelo y marcadores `#pulso-marcas` (`src/ui/pulso.js`), firmas sonoras `habilidad(clase)`
+    y `escudoGolpe(roto)` (`src/audio/audio.js`).
 
 - **Camuflajes (10):** se desbloquean al alcanzar los niveles 1, 2, 3, 4, 5, 7, 9, 12, 15 y 20. Cada uno
   define color, acento y patrón procedural (`liso`, `digital`, `camuflaje`, `rayas`, `hexagonal`) aplicado
@@ -655,17 +679,17 @@ y se prueba sin navegador.
 
 | Misión | Modo | Gana | Tiempo medio | Marcador medio |
 |---|---|---:|---:|---:|
-| 3 · sobrevivir 45 s | Quieto | 0 % | 21,6 s | — |
-| 3 · sobrevivir 45 s | Moviéndose | 3 % | 28,3 s | — |
-| 3 · sobrevivir 45 s | Moviéndose y disparando | 85 % | 44,1 s | — |
-| 4 · primero a 10 | Quieto | 0 % | 27,3 s | 0–10,0 |
-| 4 · primero a 10 | Moviéndose | 0 % | 24,8 s | 0–10,0 |
-| 4 · primero a 10 | Moviéndose y disparando | 99 % | 23,9 s | 10,0–6,2 |
-| 5 · primero a 15 | Quieto | 0 % | 35,3 s | 0–15,0 |
-| 5 · primero a 15 | Moviéndose | 0 % | 31,0 s | 0–15,0 |
-| 5 · primero a 15 | Moviéndose y disparando | 73 % | 41,8 s | 14,5–13,5 |
+| 3 · sobrevivir 45 s | Quieto | 1 % | 24,5 s | — |
+| 3 · sobrevivir 45 s | Moviéndose | 13 % | 32,2 s | — |
+| 3 · sobrevivir 45 s | Moviéndose y disparando | 85 % | 43,8 s | — |
+| 4 · primero a 10 | Quieto | 0 % | 26,7 s | 0–10,0 |
+| 4 · primero a 10 | Moviéndose | 0 % | 26,2 s | 0–10,0 |
+| 4 · primero a 10 | Moviéndose y disparando | 100 % | 24,6 s | 10,0–5,6 |
+| 5 · primero a 15 | Quieto | 0 % | 35,0 s | 0–15,0 |
+| 5 · primero a 15 | Moviéndose | 0 % | 33,9 s | 0–15,0 |
+| 5 · primero a 15 | Moviéndose y disparando | 82 % | 44,2 s | 14,7–13,1 |
 
-La lección: correr no gana nada; hay que disparar. En la final, la ventaja inicial de Trueno (0–3) obliga a remontar: con juego activo el marcador medio acaba 14,5–13,5. El simulador aplica el mismo blindaje y la misma reacción al impacto que el juego (`danoEfectivoBot` y `reaccionarGolpeBot`).
+La lección: correr no gana nada; hay que disparar. En la final, la ventaja inicial de Trueno (0–3) obliga a remontar: con juego activo el marcador medio acaba 14,7–13,1. El simulador aplica el mismo blindaje y la misma reacción al impacto que el juego (`danoEfectivoBot` y `reaccionarGolpeBot`) y los bots usan la misma táctica de coberturas y flancos (`pasoBot` por perfil); el jugador simulado no usa habilidades, así que las cifras son una cota inferior. El jugador simulado se mueve por la zona de duelo al sur de los contenedores (z 15,8–23) para no chocar con ellos.
 
 Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mundo/campana.js`) y en los valores por defecto de `crearBot` (`src/logic/bots.js`).
 
@@ -683,6 +707,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - [x] **Sesión 10** — **1.2.0**: reconstrucción realista de las seis armas (geometría biselada/torneada, ópticas huecas con retícula, cerrojos, cargadores, culatas, bípodes, cintas, rótulos grabados), materiales PBR de acabado real (anodizado, pavonado, polímero, FDE, latón, lentes oscuros), iluminación de estudio y manos oscuras; GLB regenerados; documentación, capturas `sesion-10-*` y release `v1.2.0`
 - [x] **Sesión 11** — **1.3.0**: operativos con equipo táctico detallado por clase sobre el esqueleto GLB (casco con NVG y comunicaciones, portaplacas, MOLLE, cargadores, radio, mochila, hombreras, brazales, pistolera, rodilleras, espinilleras, botas, parches y arma en tercera persona), texturas desgastadas y materiales tácticos oscuros; gore realista con chorros arteriales, niebla, salpicaduras y charcos húmedos persistentes, despojos orgánicos (músculo, órganos, intestinos, hueso, cráneo, grasa) y restos del implante según zona de impacto; documentación, capturas `sesion-11-*` y release `v1.3.0`
 - [x] **Sesión 11.1** — **1.3.1**: corrección de la pose de brazos y del rifle en tercera persona; equipo táctico en lotes compartidos con color por vértice y geometría ligera; gore instanciado (gotas/niebla/chispas en tres lotes y charcos/salpicaduras en seis `InstancedMesh`); manos y texturas compartidas entre armas; 75 fps estables sin tirones; capturas `sesion-11-*` regeneradas y release `v1.3.1`
+- [x] **Sesión 12** — **1.4.0**: IA táctica con perfiles, coberturas derivadas del mapa, asomos, repliegue y flancos; dos contenedores de cobertura en la arena; habilidades con contrajuego (Impulso, Escudo cinético frontal que absorbe 55 y ralentiza, Paso aéreo + pulso de rastreo); escudo sincronizado en red; preset gráfico AUTO con escalado adaptativo e histéresis; precarga de las seis armas; 108 comprobaciones puras y 111 de humo; captura `sesion-12-ia-habilidades.png` y release `v1.4.0`
 
 ## Evidencia visual
 
@@ -718,7 +743,8 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - `capturas/sesion-10-armas-cadera.png` — hoja de contacto de las seis armas realistas en pose de cadera: VK-7, P-9 Cóndor, Titán-12, Colmillo .50, Avispa-9 y Halcón-2
 - `capturas/sesion-10-armas-mira.png` — hoja de contacto de las seis armas apuntando: holográfica del VK-7, punto rojo del P-9 y del Avispa-9, alza del Titán-12, alza del Colmillo .50 y mira telescópica del Halcón-2
 - `capturas/sesion-11-personajes.png` — hoja de contacto de los operativos de Asalto, Pesada y Explorador (equipo táctico y rifle en tercera persona de frente y de espaldas)
-- `capturas/sesion-11-gore.png` — hoja de contacto del gore: antes del impacto, estallido con gotas, niebla y salpicaduras, despojos volando, estallido craneal y charcos con restos en el suelo
+- `capturas/sesion-11-gore.png` - hoja de contacto del gore: antes del impacto, estallido con gotas, niebla y salpicaduras, despojos volando, estallido craneal y charcos con restos en el suelo
+- `capturas/sesion-12-ia-habilidades.png` - hoja de contacto de la 1.4.0: bots combatiendo entre los contenedores de cobertura, escudo cinético de la Pesada absorbiendo un impacto y pulso de rastreo del Explorador con marcador de distancia
 - `capturas/sesion-05-*.png` — título, menú, multijugador, vestíbulo y arena de la sesión 5
 - `capturas/sesion-04-*.png` — campaña completa: prólogo, cuenta atrás, torneo, derrota, final y epílogo
 

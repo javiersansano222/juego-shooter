@@ -1,4 +1,4 @@
-import { actualizarHabilidad } from './habilidadesMovimiento.js';
+import { actualizarHabilidad, factorVelocidadHabilidad } from './habilidadesMovimiento.js';
 // Lógica pura del movimiento: SIN three, SIN DOM, SIN red (regla 2).
 // Se testea con `npm run pruebas` y corre igual en el navegador y en node.
 //
@@ -70,6 +70,14 @@ export function crearEstado(x = 0, y = 0, z = 0, yaw = 0) {
     tiempoApoyo: 0,
     deslizando: false,
     tick: 0,
+    // Habilidades de clase: recarga, duración, escudo de la Pesada y pulso del Explorador.
+    habilidadEspera: 0,
+    habilidadTiempo: 0,
+    habilidadTipo: null,
+    escudo: 0,
+    pulsoTiempo: 0,
+    pulsoRadio: 0,
+    pulsoVersion: 0,
   };
 }
 
@@ -228,6 +236,8 @@ export function paso(estado, input, mapa, dt, opciones = {}) {
   }
 
   actualizarHabilidad(e, input, opciones.clase, wx, wz, fx, fz, dt);
+  // La Pesada se mueve más despacio mientras mantiene el escudo cinético.
+  const factorHabilidad = factorVelocidadHabilidad(e);
   // la edad de la pared crece cada tick; a más de 120 ms se olvida
   e.paredEdad += dt;
   if (e.paredEdad > CONST.WALL_SALIDA_TOLERANCIA) {
@@ -287,13 +297,13 @@ export function paso(estado, input, mapa, dt, opciones = {}) {
   } else if (e.enSuelo) {
     if (e.deslizando) {
       friccion(e, CONST.SLIDE_FRICCION, dt);
-      acelerar(e, wx, wz, CONST.VEL_MAX_SUELO * velFactor, CONST.SLIDE_ACEL, dt);
+      acelerar(e, wx, wz, CONST.VEL_MAX_SUELO * velFactor * factorHabilidad, CONST.SLIDE_ACEL, dt);
     } else {
       if (largo < 0.1) friccion(e, CONST.FRICCION, dt);
-      acelerar(e, wx, wz, CONST.VEL_MAX_SUELO * velFactor, CONST.ACEL_SUELO, dt);
+      acelerar(e, wx, wz, CONST.VEL_MAX_SUELO * velFactor * factorHabilidad, CONST.ACEL_SUELO, dt);
     }
   } else {
-    acelerar(e, wx, wz, CONST.VEL_MAX_AIRE * velFactor, CONST.ACEL_AIRE, dt);
+    acelerar(e, wx, wz, CONST.VEL_MAX_AIRE * velFactor * factorHabilidad, CONST.ACEL_AIRE, dt);
   }
 
   // --- wall-run y gravedad ---

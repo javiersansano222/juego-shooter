@@ -41,7 +41,82 @@ export const CALIDADES = {
     vegetacionCompleta: true,
     anisotropia: 16,
   },
+  auto: {
+    id: 'auto',
+    nombre: 'AUTO',
+    nota: 'Ajuste automático: parte de calidad media y reduce resolución, SMAA o bloom si los fps caen por debajo de 55.',
+    texturas: '1k',
+    pixelRatio: 1,
+    sombra: 2048,
+    smaa: true,
+    bloom: true,
+    vegetacionCompleta: true,
+    anisotropia: 8,
+    adaptativo: true,
+  },
 };
+
+// --- Calidad adaptativa (preset AUTO) --------------------------------------
+// Escalones de rendimiento: primero baja la resolución interna, después quita
+// SMAA y por último bloom. Se sube solo tras varios segundos por encima de 58
+// fps para evitar oscilar entre escalones.
+export const ADAPTATIVO = {
+  fpsBajar: 55,
+  fpsSubir: 58,
+  ventanaBajar: 2,
+  ventanaSubir: 6,
+};
+
+export const ESCALONES_ADAPTATIVOS = [
+  { etiqueta: 'Media nativa · SMAA + bloom', pixelRatio: 1, smaa: true, bloom: true },
+  { etiqueta: 'Resolución 0,85x · SMAA + bloom', pixelRatio: 0.85, smaa: true, bloom: true },
+  { etiqueta: 'Resolución 0,70x · sin SMAA ni bloom', pixelRatio: 0.7, smaa: false, bloom: false },
+];
+
+export function escalonAdaptativo(nivel = 0) {
+  const n = Math.max(
+    0,
+    Math.min(ESCALONES_ADAPTATIVOS.length - 1, Math.floor(Number(nivel) || 0))
+  );
+  return { ...ESCALONES_ADAPTATIVOS[n], nivel: n };
+}
+
+// Control puro con histéresis. `estado` = { nivel, bajo, alto } (segundos
+// acumulados por debajo de 55 fps y por encima de 58 fps). Devuelve el estado
+// nuevo, el cambio de escalón (+1 baja calidad, -1 la sube) y el escalón.
+export function pasoControlAdaptativo(estado = {}, fps, dt) {
+  let nivel = Math.max(
+    0,
+    Math.min(ESCALONES_ADAPTATIVOS.length - 1, Math.floor(Number(estado?.nivel) || 0))
+  );
+  let bajo = Math.max(0, Number(estado?.bajo) || 0);
+  let alto = Math.max(0, Number(estado?.alto) || 0);
+  const paso = Math.max(0, Math.min(0.1, Number(dt) || 0));
+  const f = Number(fps) || 0;
+  if (f > 0 && f < ADAPTATIVO.fpsBajar) {
+    bajo += paso;
+    alto = 0;
+  } else if (f > ADAPTATIVO.fpsSubir) {
+    alto += paso;
+    bajo = Math.max(0, bajo - paso * 0.5);
+  } else {
+    bajo = Math.max(0, bajo - paso * 0.5);
+    alto = Math.max(0, alto - paso * 0.5);
+  }
+  let cambio = 0;
+  if (bajo >= ADAPTATIVO.ventanaBajar && nivel < ESCALONES_ADAPTATIVOS.length - 1) {
+    nivel += 1;
+    cambio = 1;
+    bajo = 0;
+    alto = 0;
+  } else if (alto >= ADAPTATIVO.ventanaSubir && nivel > 0) {
+    nivel -= 1;
+    cambio = -1;
+    bajo = 0;
+    alto = 0;
+  }
+  return { nivel, bajo, alto, cambio, escalon: escalonAdaptativo(nivel) };
+}
 
 export function normalizarCalidad(valor) {
   const id = String(valor ?? '').trim().toLowerCase();

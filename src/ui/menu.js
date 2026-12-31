@@ -17,9 +17,9 @@ import { MAX_JUGADORES_RED, MODOS_RED, normalizarModoRed } from '../logic/modosR
 import { VERSION } from '../version.js';
 
 const RASGO_CLASE = {
-  asalto: 'EQUILIBRIO',
-  pesada: '+20% AGUANTE',
-  explorador: '+12% VELOCIDAD',
+  asalto: 'IMPULSO',
+  pesada: 'ESCUDO CINÉTICO',
+  explorador: 'PASO + PULSO',
 };
 
 function armasDeClaseTexto(claseId) {
@@ -163,7 +163,7 @@ export function crearMenu(acciones = {}) {
                      border: 1px solid rgba(125, 239, 255, 0.16);
                      clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
     .menu-graficos .perfil-etiqueta { margin-bottom: 7px; }
-    .menu-graficos-fila { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .menu-graficos-fila { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
     .menu-grafico { padding: 9px 8px; text-align: center; cursor: pointer; color: #cfe2ff; font: inherit;
                     font-size: 11px; font-weight: 700; letter-spacing: 0.16em;
                     background: linear-gradient(160deg, rgba(18, 24, 56, 0.92), rgba(8, 9, 24, 0.92));
@@ -438,7 +438,7 @@ export function crearMenu(acciones = {}) {
           </div>
           <div class="menu-graficos-nota"></div>
         </div>
-        <div class="menu-version">IRON VEIL v${VERSION} · EDICIÓN 1.3</div>
+        <div class="menu-version">IRON VEIL v${VERSION} · EDICIÓN 1.4</div>
       </div>
 
       <div class="menu-perfil">

@@ -7,6 +7,7 @@ import {
   pasoBot,
   danoEfectivoBot,
   reaccionarGolpeBot,
+  reiniciarTacticaBot,
 } from '../src/logic/bots.js';
 import {
   ARMAS,
@@ -85,8 +86,10 @@ function simular(indice, { modo = 'activo', semilla = 1, maxT = 180 } = {}) {
       if (estado.x < -4.8) x = 1;
       // No salirse de la plataforma: la puntería va con el ratón, pero el
       // movimiento se corrige hacia el centro cuando toca el borde.
+      // La zona de duelo queda al sur de los contenedores de cobertura
+      // (z ≤ 15,2), así que el jugador simulado se mueve entre z 15,8 y 23.
       if (estado.z > 23) z = 1;
-      else if (estado.z < 15) z = -1;
+      else if (estado.z < 15.8) z = -1;
     }
     const tick = Math.round(t / FIXED);
     const saltar = movil && tick % 220 === 0;
@@ -122,12 +125,14 @@ function simular(indice, { modo = 'activo', semilla = 1, maxT = 180 } = {}) {
             b.vida = b.vidaMax;
             b.estado = crearEstado(b.aparicion.x, b.aparicion.y, b.aparicion.z, 0);
             b.enfriamiento = 1;
+            reiniciarTacticaBot(b);
+            b.fase = 'PATRULLAR';
           }
         }
         continue;
       }
       const decision = pasoBot(b, estado, mapa, ARMAS.rifle, FIXED);
-      b.estado = paso(b.estado, decision.input, mapa, FIXED);
+      b.estado = paso(b.estado, decision.input, mapa, FIXED, { velocidad: decision.velocidad });
       if (b.estado.y < -10) {
         b.estado = crearEstado(b.aparicion.x, b.aparicion.y, b.aparicion.z, 0);
       }

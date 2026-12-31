@@ -186,6 +186,27 @@ export function crearPixel(renderer, opciones = {}) {
       ajustarResolucion();
       return calidad.id;
     },
+    // Escalón adaptativo del preset AUTO: ajusta resolución interna, SMAA y
+    // bloom sin cambiar texturas, sombras ni el resto de la escena.
+    aplicarAdaptativo(escalon) {
+      const razon = Math.max(0.5, Number(escalon?.pixelRatio) || 1);
+      calidad = {
+        ...calidad,
+        id: 'auto',
+        pixelRatio: razon,
+        smaa: escalon?.smaa !== false,
+        bloom: escalon?.bloom !== false,
+      };
+      renderer.setPixelRatio(pixelRatioDeCalidad(calidad, window.devicePixelRatio || 1));
+      if (smaa) smaa.enabled = calidad.smaa;
+      if (bloom) bloom.enabled = calidad.bloom;
+      ajustarResolucion();
+      return {
+        pixelRatio: renderer.getPixelRatio(),
+        smaa: calidad.smaa,
+        bloom: calidad.bloom,
+      };
+    },
     render(escena, camara, dt = 1 / 60, armaVisible = null, efectos = {}) {
       renderer.info.reset();
       const mostrarArma =

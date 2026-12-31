@@ -9,6 +9,17 @@ import {
   volumenesAudio,
 } from '../src/logic/ajustes.js';
 import { CLAVE_AJUSTES, crearAjustesLocal } from '../src/red/ajustesLocal.js';
+import {
+  ADAPTATIVO,
+  CALIDADES,
+  CLAVE_CALIDAD,
+  escalonAdaptativo,
+  guardarCalidad,
+  leerCalidad,
+  normalizarCalidad,
+  pasoControlAdaptativo,
+  presetCalidad,
+} from '../src/render/calidad.js';
 
 let fallos = 0;
 function afirmar(cond, msg) {
@@ -161,6 +172,75 @@ prueba('el almacén local tolera JSON roto y almacenamiento bloqueado', () => {
     fallo = true;
   }
   afirmar(!fallo && resultado.volumenMaestro === 20, 'guardar con almacén lleno devuelve el ajuste normalizado');
+});
+
+console.log('Calidad gráfica adaptativa');
+
+prueba('el preset AUTO es válido, parte de la base media y se guarda como los demás', () => {
+  afirmar(normalizarCalidad('auto') === 'auto', 'auto debería ser una calidad válida');
+  afirmar(normalizarCalidad('inventada') === 'media', 'una calidad desconocida cae en media');
+  const auto = presetCalidad('auto');
+  const media = presetCalidad('media');
+  afirmar(auto.adaptativo === true && media.adaptativo === undefined, 'solo AUTO es adaptativo');
+  afirmar(
+    auto.texturas === media.texturas && auto.sombra === media.sombra &&
+      auto.pixelRatio === media.pixelRatio && auto.smaa === true && auto.bloom === true,
+    'AUTO debe partir de la calidad media (1K, 2048, SMAA y bloom)'
+  );
+  afirmar(Object.keys(CALIDADES).join(',') === 'baja,media,alta,auto', 'orden de presets inesperado');
+  const almacen = almacenFalso();
+  afirmar(guardarCalidad('auto', { almacen }) === 'auto', 'guardar auto');
+  afirmar(almacen.getItem(CLAVE_CALIDAD) === 'auto', 'se persiste en la clave de gráficos');
+  afirmar(leerCalidad({ almacen }) === 'auto', 'leer auto');
+});
+
+prueba('los escalones adaptativos bajan primero resolución y después SMAA y bloom', () => {
+  const n0 = escalonAdaptativo(0);
+  const n1 = escalonAdaptativo(1);
+  const n2 = escalonAdaptativo(2);
+  afirmar(n0.pixelRatio === 1 && n0.smaa && n0.bloom, 'escalón 0: media nativa');
+  afirmar(n1.pixelRatio < n0.pixelRatio && n1.smaa && n1.bloom, 'escalón 1: menos resolución, mantiene efectos');
+  afirmar(n2.pixelRatio < n1.pixelRatio && !n2.smaa && !n2.bloom, 'escalón 2: menos resolución, sin SMAA ni bloom');
+  afirmar(escalonAdaptativo(-3).nivel === 0 && escalonAdaptativo(99).nivel === 2, 'el nivel se limita a 0..2');
+});
+
+prueba('el control adaptativo baja tras 2 s por debajo de 55 fps y sube tras 6 s por encima de 58', () => {
+  const avanzar = (estado, fps, segundos) => {
+    let e = estado;
+    const pasos = Math.round(segundos * 60);
+    let cambios = 0;
+    for (let i = 0; i < pasos; i++) {
+      e = pasoControlAdaptativo(e, fps, 1 / 60);
+      if (e.cambio !== 0) cambios += e.cambio;
+    }
+    return { estado: e, cambios };
+  };
+  let e = { nivel: 0, bajo: 0, alto: 0 };
+  // 1,9 s a 50 fps todavía no basta para bajar.
+  let r = avanzar(e, 50, 1.9);
+  afirmar(r.estado.nivel === 0 && r.cambios === 0, 'no debería bajar antes de 2 s');
+  // 0,2 s más completan la ventana de 2 s -> nivel 1.
+  r = avanzar(r.estado, 50, 0.2);
+  afirmar(r.estado.nivel === 1 && r.cambios === 1, `debería bajar a nivel 1 (${r.estado.nivel})`);
+  // Otros 2,1 s a 50 fps -> nivel 2 (máximo).
+  r = avanzar(r.estado, 50, 2.1);
+  afirmar(r.estado.nivel === 2 && r.cambios === 1, `debería bajar a nivel 2 (${r.estado.nivel})`);
+  r = avanzar(r.estado, 50, 4);
+  afirmar(r.estado.nivel === 2 && r.cambios === 0, 'no debería bajar más allá del nivel 2');
+  // A 60 fps estables: 5,8 s aún no suben; 6,1 s sí.
+  r = avanzar(r.estado, 60, 5.8);
+  afirmar(r.estado.nivel === 2 && r.cambios === 0, 'no debería subir antes de 6 s');
+  r = avanzar(r.estado, 60, 0.4);
+  afirmar(r.estado.nivel === 1 && r.cambios === -1, `debería subir a nivel 1 (${r.estado.nivel})`);
+  r = avanzar(r.estado, 60, 6.2);
+  afirmar(r.estado.nivel === 0 && r.cambios === -1, `debería volver a nivel 0 (${r.estado.nivel})`);
+  r = avanzar(r.estado, 60, 8);
+  afirmar(r.estado.nivel === 0 && r.cambios === 0, 'no debería subir más allá del nivel 0');
+  // Entre 55 y 58 fps (zona muerta) no se acumula ninguna ventana.
+  let medio = { nivel: 1, bajo: 0, alto: 0 };
+  r = avanzar(medio, 56.5, 8);
+  afirmar(r.estado.nivel === 1 && r.cambios === 0, 'la zona muerta 55-58 fps no cambia el escalón');
+  afirmar(ADAPTATIVO.fpsBajar === 55 && ADAPTATIVO.fpsSubir === 58, 'umbrales esperados');
 });
 
 if (fallos > 0) {

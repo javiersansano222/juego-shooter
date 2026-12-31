@@ -673,6 +673,40 @@ await prueba('si se va el anfitrión, el siguiente hereda y puede enviar estado'
   }
 });
 
+await prueba('el host aplica el escudo cinético frontal sincronizado y respeta la espalda', () => {
+  const p = crearPartidaRed({
+    limite: 10,
+    jugadores: [
+      { id: 'ana', nombre: 'ANA' },
+      { id: 'beto', nombre: 'BETO', clase: 'pesada' },
+    ],
+    ahora: 1000,
+  });
+  actualizarPosicionRed(p, 'ana', { x: 0, y: 0.02, z: 18, yaw: 0 });
+  // Beto es Pesada y mira hacia el sur (yaw PI), de frente a Ana, con el escudo desplegado.
+  actualizarPosicionRed(p, 'beto', { x: 0, y: 0.02, z: 12, yaw: Math.PI, escudo: 55 });
+  iniciarPartidaRed(p, 1000);
+
+  let r = registrarDisparoRed(p, 'ana', disparoHacia(p, 'ana', 'beto'), 2000);
+  afirmar(r.ok, `el disparo frontal debería salir: ${r.motivo ?? ''}`);
+  let ev = avanzar(p, 0.6, 2100);
+  const golpe = ev.golpes.find((g) => g.id === 'beto' && g.tipo === 'entidad');
+  afirmar(!!golpe && golpe.absorbido > 0 && golpe.dano === 0, 'el escudo frontal debería absorber el disparo');
+  afirmar(p.jugadores.beto.vida === p.jugadores.beto.vidaMax, 'Beto no debería perder vida con el escudo');
+  afirmar(p.jugadores.beto.escudo === 55 - golpe.absorbido, 'el escudo restante debería descontarse');
+
+  // Mismo disparo con Beto de espaldas (yaw 0): el escudo no debe absorber.
+  p.jugadores.beto.vida = p.jugadores.beto.vidaMax;
+  actualizarPosicionRed(p, 'beto', { x: 0, y: 0.02, z: 12, yaw: 0, escudo: 55 });
+  r = registrarDisparoRed(p, 'ana', disparoHacia(p, 'ana', 'beto'), 3000);
+  afirmar(r.ok, `el disparo por la espalda debería salir: ${r.motivo ?? ''}`);
+  ev = avanzar(p, 0.6, 3100);
+  const porDetras = ev.golpes.find((g) => g.id === 'beto' && g.tipo === 'entidad');
+  afirmar(!!porDetras && !porDetras.absorbido && porDetras.dano > 0, 'por la espalda el escudo no debería absorber');
+  afirmar(p.jugadores.beto.vida < p.jugadores.beto.vidaMax, 'el impacto por la espalda debería dañar');
+  afirmar(p.jugadores.beto.escudo === 55, 'el escudo debería seguir intacto tras un golpe por la espalda');
+});
+
 if (fallos > 0) {
   console.log(`\n${fallos} prueba(s) fallida(s).`);
   process.exit(1);

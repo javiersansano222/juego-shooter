@@ -4,6 +4,72 @@ Todas las versiones relevantes del proyecto. El detalle de sesiones y fases vive
 [README.md](README.md) y [diseno.md](diseno.md); el manual de juego está en
 [docs/MANUAL.md](docs/MANUAL.md) y la guía de exposición en [docs/DEFENSA.md](docs/DEFENSA.md).
 
+## [1.4.0] — 2026-12-31 — «IA táctica, habilidades y calidad automática»
+
+Los bots de campaña combaten con coberturas, las tres clases reciben habilidades con contrajuego y la
+calidad gráfica gana un preset AUTO con precarga de armas.
+
+### IA táctica con coberturas
+
+- **Perfiles (`src/logic/bots.js`):** `PERFILES_BOT` define `asalto` (equilibrado), `pesada` (más lenta,
+  presiona y usa menos flancos) y `explorador` (más rápido, más coberturas y flancos). `crearBot` acepta
+  `perfil`, `normalizarPerfilBot` cae en `asalto` y `decision.velocidad` se pasa a `paso`.
+- **Coberturas derivadas del mapa:** `puntosDeCobertura(mapa, jugador, bot)` encuentra puntos alrededor de
+  obstáculos altos desde los que el bot queda oculto (cabeza y torso) respecto al jugador, con suelo pisable
+  y espacio libre; `elegirCobertura` devuelve el mejor. Todo es lógica pura y determinista.
+- **Estados tácticos:** `ninguna → cubrir → cubierto → asomar → cubrir/cubierto` o abandonar; `flanquear`
+  rodea al jugador por el flanco elegido. Los bots se repliegan al estar heridos, se asoman a disparar, se
+  replantean si tardan más de 2,4 s en llegar, no saltan mientras están en táctica y mantienen la regla de
+  disparar solo con línea de visión. `reiniciarTacticaBot` limpia el estado al reaparecer.
+- **Arena de combate:** dos contenedores de cobertura de 1,9 m en los flancos norte (`contenedor-oeste` y
+  `contenedor-este`), con marco ámbar y asas cian en `escena.js`; dejan libres el carril central y la ruta
+  de la misión 1. Trueno usa perfil `pesada`; la misión 4 reparte `asalto` + `pesada` + `explorador` y la 5
+  usa Trueno `pesada` + `explorador` + `asalto`.
+- **Balance (`npm run simular`):** misión 3: 85 % (activo, 43,8 s); misión 4: 100 % (24,6 s, 10,0–5,6);
+  misión 5: 82 % (44,2 s, 14,7–13,1). El jugador simulado se mueve por la zona de duelo al sur de los
+  contenedores (z 15,8–23).
+
+### Habilidades de clase con contrajuego
+
+- **Asalto · Impulso:** embestida horizontal de 14 m/s durante 0,28 s; recarga 8,5 s. Lineal y sin daño.
+- **Pesada · Escudo cinético:** escudo frontal (~109°) de 2,6 s que absorbe hasta 55 de daño; ralentiza un
+  35 % mientras está activo; recarga 14 s. Los golpes por la espalda o laterales no se absorben; al agotarse
+  se rompe y el daño restante pasa a la vida.
+- **Explorador · Paso aéreo + pulso:** impulso de 16 m/s (0,34 s; en el aire mantiene altura) y pulso de
+  rastreo que marca objetivos a 20 m durante 4 s; recarga 7,5 s.
+- **Lógica y movimiento (`src/logic/habilidadesMovimiento.js`, `src/logic/movimiento.js`):**
+  `factorVelocidadHabilidad`, `esGolpeFrontal` y `absorberDanoHabilidad`; el estado suma `escudo`,
+  `pulsoTiempo`, `pulsoRadio` y `pulsoVersion`; `paso` aplica la lentitud del escudo.
+- **Red (`src/logic/partidaRed.js`, `src/red/salaLocal.js`, `src/main.js`):** el escudo restante se sincroniza
+  en `sala.mover` y el host aplica la absorción frontal en `pasoPartidaRed`, devolviendo `absorbido` y
+  `escudo` en el evento de golpe; el cliente actualiza su escudo y HUD. El pulso marca también remotos y
+  filtra compañeros en duelo por equipos.
+- **Aspecto, HUD y sonido:** media caña de energía delante de la cámara con destello al absorber y doble onda
+  expansiva del pulso (`src/render/efectosHabilidad.js`); marcadores con distancia (`src/ui/pulso.js`);
+  indicador con texto dinámico y barra de progreso (`src/ui/indicadorHabilidad.js`); firmas sonoras
+  `habilidad(clase)` y `escudoGolpe(roto)` (`src/audio/audio.js`); textos nuevos en menú y ayuda.
+
+### Rendimiento y calidad automática
+
+- **Preset AUTO (`src/render/calidad.js`, `src/render/pixel.js`, `src/main.js`):** cuarto preset que parte
+  de la base MEDIA y usa `pasoControlAdaptativo` con histéresis: si los fps bajan de 55 durante 2 s baja de
+  escalón (1,0x con SMAA+bloom → 0,85x → 0,70x sin SMAA ni bloom) y lo recupera tras 6 s por encima de
+  58 fps; `pixel.aplicarAdaptativo` cambia resolución interna, SMAA y bloom sin tocar texturas ni sombras.
+  Los ajustes (`baja/media/alta/auto`) se muestran en una fila de cuatro botones en menú y ajustes.
+- **Precarga de armas (`src/render/arma.js`):** `arma.precargar()` carga en tiempo muerto los GLB de las
+  seis armas de una en una; `armasPrecargadas` (API de depuración) lo verifica. En pruebas locales las seis
+  están listas antes de 2,5 s.
+- **Medido en navegador:** AUTO bajó de nivel 0 → 1 a los ~2,7 s y → 2 a los ~5,1 s simulando 25 fps, y
+  volvió a nivel 1 tras 6 s a 75 fps.
+
+### Pruebas y publicación
+
+- `npm run pruebas`: 8 suites, **108 comprobaciones** (27 combate, 23 red, 3 nuevas de calidad en ajustes);
+  `npm run humo`: **111 comprobaciones** (añade el botón AUTO); `npm run build` verificado.
+- Nueva hoja de contacto `capturas/sesion-12-ia-habilidades.png`.
+- Versión **1.4.0** en paquete, lockfile, `src/version.js`, HTML, `Vatio`, API y menú; documentación y
+  `prueba-release` actualizadas; tag `v1.4.0` y release de GitHub con `iron-veil-1.4.0-web.zip`.
+
 ## [1.3.1] — 2026-12-31 — «Brazos, rifle y rendimiento»
 
 Corrección de la pose de los operativos y del rifle en tercera persona, y optimización del renderizado

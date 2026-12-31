@@ -79,8 +79,8 @@ try {
     'la portada da paso al menú principal de IRON VEIL con el botón Jugar'
   );
   afirmar(
-    titulo.version === versionPaquete && versionPaquete === '1.3.1' &&
-      titulo.pie.includes('v1.3.1') && titulo.versionMenu.includes('v1.3.1'),
+    titulo.version === versionPaquete && versionPaquete === '1.4.0' &&
+      titulo.pie.includes('v1.4.0') && titulo.versionMenu.includes('v1.4.0'),
     `la versión de publicación coincide en paquete, API y menú (v${titulo.version})`
   );
   await pagina.screenshot({ path: 'capturas/sesion-06-titulo.png' });
@@ -131,9 +131,9 @@ try {
       return r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= 720; })(),
   })`);
   afirmar(
-    graficos.botones.join(',') === 'baja,media,alta' && graficos.activa === 'media' &&
+    graficos.botones.join(',') === 'baja,media,alta,auto' && graficos.activa === 'media' &&
       graficos.nota.includes('1K') && graficos.visible,
-    'el menú ofrece calidad baja, media y alta; media (texturas 1K) por defecto'
+    'el menú ofrece calidad baja, media, alta y auto; media (texturas 1K) por defecto'
   );
   await pagina.evaluate(`document.querySelector('.menu-grafico[data-calidad="baja"]').click()`);
   await esperar(150);
@@ -162,6 +162,24 @@ try {
       calidadMedia.preset.texturas === '1k' && calidadMedia.preset.smaa === true,
     'volver a calidad media restaura 1K, SMAA y bloom antes de jugar'
   );
+  await pagina.evaluate(`document.querySelector('.menu-grafico[data-calidad="auto"]').click()`);
+  await esperar(150);
+  const calidadAuto = await pagina.evaluate(`({
+    calidad: juego.calidadGrafica,
+    activa: document.querySelector('.menu-grafico.activa')?.dataset.calidad ?? null,
+    guardado: localStorage.getItem('vatio:graficos:v1'),
+    preset: juego.presetGrafico,
+  })`);
+  afirmar(
+    calidadAuto.calidad === 'auto' && calidadAuto.activa === 'auto' &&
+      calidadAuto.guardado === 'auto' && calidadAuto.preset.texturas === '1k' &&
+      calidadAuto.preset.adaptativo?.activo === true &&
+      calidadAuto.preset.adaptativo?.nivel === 0 &&
+      calidadAuto.preset.adaptativo?.escalon?.pixelRatio === 1,
+    'calidad auto se activa y persiste con el escalón adaptativo inicial (media nativa)'
+  );
+  await pagina.evaluate(`document.querySelector('.menu-grafico[data-calidad="media"]').click()`);
+  await esperar(150);
   await pagina.evaluate(`document.querySelector('.menu-clase[data-clase="pesada"]').click()`);
   await esperar(120);
   const pesada = await pagina.evaluate(`({

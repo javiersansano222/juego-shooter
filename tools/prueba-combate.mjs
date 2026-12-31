@@ -7,6 +7,11 @@ import {
   hayLineaDeVision,
   danoEfectivoBot,
   reaccionarGolpeBot,
+  puntosDeCobertura,
+  elegirCobertura,
+  reiniciarTacticaBot,
+  normalizarPerfilBot,
+  PERFILES_BOT,
 } from '../src/logic/bots.js';
 import {
   ARMAS,
@@ -17,6 +22,12 @@ import {
 import { CAJAS } from '../src/mundo/arena1.js';
 import { CAMPANA } from '../src/mundo/campana.js';
 import { CIUDAD, APARICIONES_RED } from '../src/mundo/ciudad.js';
+import {
+  HABILIDADES,
+  absorberDanoHabilidad,
+  esGolpeFrontal,
+  factorVelocidadHabilidad,
+} from '../src/logic/habilidadesMovimiento.js';
 
 const mapa = crearMapa(CAJAS);
 const FIXED = 1 / 120;
@@ -277,6 +288,289 @@ prueba('el bot recorre callejón, azotea y pasarela del Distrito 09', () => {
     !hayLineaDeVision(ciudad, -45, 1.35, -25, -5, 1.35, -25),
     'un edificio del Distrito 09 debería bloquear la vista'
   );
+});
+
+console.log('IA táctica: coberturas y flancos');
+
+prueba('la arena tiene contenedores de cobertura altos fuera del carril central', () => {
+  const coberturas = CAJAS.filter((c) => c.tipo === 'cobertura');
+  afirmar(coberturas.length >= 2, `esperaba al menos 2 coberturas, hay ${coberturas.length}`);
+  for (const c of coberturas) {
+    afirmar(Math.abs(c.min[1]) < 0.05, `${c.nombre}: debe apoyarse en la plataforma`);
+    afirmar(c.max[1] >= 1.8, `${c.nombre}: debe tapar a un operativo de pie (${c.max[1]})`);
+    afirmar(c.min[0] > 2.5 || c.max[0] < -2.5, `${c.nombre}: no debe invadir el carril central`);
+  }
+  afirmar(hayLineaDeVision(mapa, 0, 1.35, 13.5, 0, 0.9, 18), 'el carril central debe quedar despejado');
+  afirmar(hayLineaDeVision(mapa, 0, 1.35, 13.5, 0, 0.9, 22), 'el carril central debe seguir despejado hasta el spawn');
+});
+
+prueba('las coberturas se derivan de las cajas: ocultan cabeza y torso y no existen en campo abierto', () => {
+  const bot = crearBot('bot0', 4.5, 0.02, 18, { semilla: 9 });
+  const jugador = { x: 0, y: 0.02, z: 22, vida: 100 };
+  const puntos = puntosDeCobertura(mapa, jugador, bot, 9);
+  afirmar(puntos.length > 0, 'debería haber coberturas cerca del bot');
+  for (const p of puntos) {
+    afirmar(
+      !hayLineaDeVision(mapa, jugador.x, jugador.y + 1.5, jugador.z, p.x, p.y + 1.55, p.z),
+      'la cabeza debería quedar oculta'
+    );
+    afirmar(
+      !hayLineaDeVision(mapa, jugador.x, jugador.y + 1.5, jugador.z, p.x, p.y + 0.95, p.z),
+      'el torso debería quedar oculto'
+    );
+    afirmar(Math.abs(p.y - 0.02) < 0.5, `el punto debería estar en la plataforma (y=${p.y})`);
+    afirmar(p.distJugador >= 2.6, 'no debería pegarse al jugador');
+  }
+  const elegida = elegirCobertura(bot, jugador, mapa);
+  afirmar(
+    elegida && elegida.dist <= 7 && elegida.x > 2.5 && Math.abs(elegida.y - 0.02) < 0.5,
+    'debería preferir una cobertura cercana del lado este'
+  );
+  afirmar(
+    elegida && !hayLineaDeVision(mapa, jugador.x, jugador.y + 1.5, jugador.z, elegida.x, elegida.y + 1.55, elegida.z),
+    'la cobertura elegida debe ocultar al bot'
+  );
+  const abierto = crearMapa([{ min: [-20, -2, -20], max: [20, 0, 20] }]);
+  afirmar(puntosDeCobertura(abierto, jugador, bot, 9).length === 0, 'en campo abierto no hay coberturas');
+  const conMuro = crearMapa([
+    { min: [-20, -2, -20], max: [20, 0, 20] },
+    { min: [-4, 0, 10], max: [4, 2, 11] },
+  ]);
+  const enMuro = puntosDeCobertura(conMuro, { x: 0, y: 0, z: 16 }, crearBot('b', 0, 0, 5, { semilla: 3 }), 9);
+  afirmar(enMuro.length > 0, 'un muro alto también ofrece cobertura');
+  afirmar(
+    enMuro.some((p) => p.z < 10),
+    'debe haber puntos de cobertura detrás del muro respecto al jugador'
+  );
+});
+
+prueba('un bot herido busca cobertura, llega y queda oculto', () => {
+  const bot = crearBot('bot0', 4.5, 0.02, 18, { perfil: 'asalto', semilla: 21 });
+  bot.vida = bot.vidaMax * 0.3;
+  bot.fase = 'ATACAR';
+  const jugador = { x: 0, y: 0.02, z: 22, vx: 0, vy: 0, vz: 0, vida: 100 };
+  let camino = false;
+  let cubierto = false;
+  let oculto = false;
+  for (let i = 0; i < 120 * 4; i++) {
+    const d = pasoBot(bot, jugador, mapa, ARMAS.rifle, FIXED);
+    if (d.tactica === 'cubrir' || bot.tactica === 'cubrir') camino = true;
+    bot.estado = paso(bot.estado, d.input, mapa, FIXED, { velocidad: d.velocidad });
+    if (bot.tactica === 'cubierto') {
+      cubierto = true;
+      oculto =
+        !hayLineaDeVision(mapa, jugador.x, jugador.y + 1.5, jugador.z, bot.estado.x, bot.estado.y + 1.55, bot.estado.z) &&
+        !hayLineaDeVision(mapa, jugador.x, jugador.y + 1.5, jugador.z, bot.estado.x, bot.estado.y + 0.95, bot.estado.z);
+      break;
+    }
+  }
+  afirmar(camino, 'debería empezar a moverse hacia una cobertura');
+  afirmar(cubierto, 'debería llegar y quedar en estado cubierto');
+  afirmar(oculto, 'en cobertura no debería ser visible desde el jugador');
+  afirmar(Math.abs(bot.estado.y - 0.02) < 0.5, 'no debería caerse de la plataforma');
+});
+
+prueba('desde la cobertura se asoma, dispara y vuelve a cubrirse', () => {
+  const bot = crearBot('bot0', 4.5, 0.02, 18, { perfil: 'asalto', semilla: 33 });
+  bot.vida = bot.vidaMax * 0.3;
+  bot.fase = 'ATACAR';
+  const jugador = { x: 0, y: 0.02, z: 22, vx: 0, vy: 0, vz: 0, vida: 100 };
+  let estuvoCubierto = false;
+  let asomo = false;
+  let volvio = false;
+  let disparo = false;
+  let disparoAsomado = false;
+  for (let i = 0; i < 120 * 10; i++) {
+    const d = pasoBot(bot, jugador, mapa, ARMAS.rifle, FIXED);
+    if (d.tactica === 'asomar') {
+      asomo = true;
+      if (d.disparo) disparoAsomado = true;
+    }
+    if (d.disparo) disparo = true;
+    if (bot.tactica === 'cubierto') estuvoCubierto = true;
+    if (estuvoCubierto && asomo && (bot.tactica === 'cubrir' || bot.tactica === 'cubierto')) volvio = true;
+    bot.estado = paso(bot.estado, d.input, mapa, FIXED, { velocidad: d.velocidad });
+  }
+  afirmar(estuvoCubierto, 'debería cubrirse primero');
+  afirmar(asomo, 'debería asomarse al agotarse la pausa en cobertura');
+  afirmar(volvio, 'debería volver a la cobertura tras asomarse');
+  afirmar(disparo, 'debería disparar en algún momento');
+  afirmar(disparoAsomado, 'debería disparar mientras está asomado');
+});
+
+prueba('el explorador flanquea más que la pesada y los perfiles se normalizan', () => {
+  const abierto = crearMapa([{ min: [-20, -2, -20], max: [20, 0, 20] }]);
+  const corre = (perfil) => {
+    let flanqueo = 0;
+    let maxDesvioX = 0;
+    for (let semilla = 1; semilla <= 10; semilla++) {
+      const bot = crearBot('bot0', 0, 0, 0, { perfil, semilla, error: 1 });
+      bot.fase = 'ATACAR';
+      const jugador = { x: 0, y: 0, z: 7, vx: 0, vy: 0, vz: 0, vida: 100 };
+      for (let i = 0; i < 120 * 6; i++) {
+        const d = pasoBot(bot, jugador, abierto, ARMAS.rifle, FIXED);
+        if (d.tactica === 'flanquear') flanqueo += 1;
+        bot.estado = paso(bot.estado, d.input, abierto, FIXED, { velocidad: d.velocidad });
+        maxDesvioX = Math.max(maxDesvioX, Math.abs(bot.estado.x));
+      }
+    }
+    return { flanqueo, maxDesvioX, perfil: normalizarPerfilBot(perfil) };
+  };
+  const exp = corre('explorador');
+  const pes = corre('pesada');
+  afirmar(exp.perfil === 'explorador' && pes.perfil === 'pesada', 'los perfiles deberían respetarse');
+  afirmar(exp.flanqueo > 0, 'el explorador debería intentar flanquear');
+  afirmar(exp.flanqueo > pes.flanqueo, `el explorador flanquea más (${exp.flanqueo} vs ${pes.flanqueo})`);
+  afirmar(exp.maxDesvioX > 0.5 || pes.maxDesvioX > 0.5, 'debería desplazarse lateralmente');
+  afirmar(normalizarPerfilBot('inventado') === 'asalto' && normalizarPerfilBot('pesada') === 'pesada', 'perfil desconocido → asalto');
+  afirmar(PERFILES_BOT.pesada.velocidad < PERFILES_BOT.explorador.velocidad, 'la pesada es más lenta que el explorador');
+});
+
+prueba('la táctica es determinista con la misma semilla y se reinicia al reaparecer', () => {
+  const correr = () => {
+    const bot = crearBot('b', 4.5, 0.02, 18, { perfil: 'explorador', semilla: 77 });
+    bot.vida = bot.vidaMax * 0.3;
+    bot.fase = 'ATACAR';
+    const jugador = { x: -1, y: 0.02, z: 22, vx: 2, vy: 0, vz: 0, vida: 100 };
+    const rastro = [];
+    for (let i = 0; i < 120 * 6; i++) {
+      const d = pasoBot(bot, jugador, mapa, ARMAS.rifle, FIXED);
+      bot.estado = paso(bot.estado, d.input, mapa, FIXED, { velocidad: d.velocidad });
+      if (i % 30 === 0) rastro.push([+bot.estado.x.toFixed(3), +bot.estado.z.toFixed(3), bot.tactica]);
+    }
+    return JSON.stringify(rastro);
+  };
+  afirmar(correr() === correr(), 'dos ejecuciones con la misma semilla deben coincidir');
+  const bot = crearBot('b', 0, 0, 18, { perfil: 'asalto', semilla: 5 });
+  bot.tactica = 'cubierto';
+  bot.cobertura = { x: 1, y: 0, z: 1 };
+  bot.asomoObjetivo = { x: 2, y: 0, z: 2 };
+  bot.tacticaTiempo = 2;
+  bot.esquivaTiempo = 1;
+  bot.esquivaEnfria = 1;
+  reiniciarTacticaBot(bot);
+  afirmar(
+    bot.tactica === 'ninguna' && bot.cobertura === null && bot.asomoObjetivo === null &&
+      bot.tacticaTiempo === 0 && bot.esquivaTiempo === 0 && bot.esquivaEnfria === 0 && bot.tacticaEnfria > 0,
+    'debería limpiar cobertura, asomo y esquiva'
+  );
+});
+
+console.log('Habilidades de clase');
+
+const campoAbierto = crearMapa([{ min: [-40, -2, -40], max: [40, 0, 40] }]);
+const SIN_HAB = { x: 0, z: 0, yaw: 0, saltar: false, agacharse: false };
+const CON_HAB = { ...SIN_HAB, habilidad: true };
+
+prueba('cada clase tiene habilidad con nombre, descripción, recarga y contrajuego', () => {
+  for (const clase of ['asalto', 'pesada', 'explorador']) {
+    const h = HABILIDADES[clase];
+    afirmar(!!h && h.nombre.length > 2 && h.descripcion.length > 15, `${clase}: falta nombre o descripción`);
+    afirmar(h.recarga >= 5 && h.duracion > 0, `${clase}: recarga o duración inválidas`);
+  }
+  afirmar(HABILIDADES.pesada.escudo === 55 && HABILIDADES.pesada.lentitud > 0, 'la Pesada debe tener escudo y lentitud');
+  afirmar(HABILIDADES.explorador.pulso.radio === 20 && HABILIDADES.explorador.pulso.duracion === 4, 'el Explorador debe tener pulso 20 m / 4 s');
+  afirmar(HABILIDADES.explorador.velocidad > HABILIDADES.asalto.velocidad, 'el paso del Explorador debe ser más rápido que el impulso');
+});
+
+prueba('Asalto: impulso hacia delante, recarga y bloqueo durante el enfriamiento', () => {
+  let e = crearEstado(0, 0, 0, 0);
+  e = paso(e, CON_HAB, campoAbierto, FIXED, { clase: 'asalto' });
+  afirmar(e.habilidadTipo === 'asalto' && e.habilidadTiempo > 0, 'debería activar el impulso');
+  afirmar(Math.abs(e.habilidadEspera - HABILIDADES.asalto.recarga) < 1e-9, `recarga ${e.habilidadEspera}`);
+  afirmar(e.vz < -13.5 && Math.abs(e.vx) < 1e-6, `debería salir a ~14 m/s hacia delante (vz=${e.vz.toFixed(2)})`);
+  const antes = e.habilidadEspera;
+  e = paso(e, CON_HAB, campoAbierto, FIXED, { clase: 'asalto' });
+  afirmar(e.habilidadEspera < antes && e.habilidadEspera > antes - 0.02, 'no debería reactivarse durante la recarga');
+  for (let i = 0; i < Math.ceil(HABILIDADES.asalto.recarga / FIXED) + 4; i++) {
+    e = paso(e, SIN_HAB, campoAbierto, FIXED, { clase: 'asalto' });
+  }
+  afirmar(e.habilidadEspera === 0, 'la recarga debería terminar');
+  const xAntes = e.x;
+  e = paso(e, CON_HAB, campoAbierto, FIXED, { clase: 'asalto' });
+  afirmar(e.habilidadEspera > HABILIDADES.asalto.recarga - 0.01 && e.habilidadTiempo > 0, 'debería poder reactivarse');
+  afirmar(Math.abs(e.x - xAntes) < 0.5, 'el impulso sin dirección lateral no debería desplazar en x');
+});
+
+prueba('Explorador: paso aéreo (mantiene altura) y pulso de rastreo de 4 s', () => {
+  let e = crearEstado(0, 3, 0, 0);
+  e.enSuelo = false;
+  e.vy = -2;
+  e.saltos = 1;
+  e = paso(e, CON_HAB, campoAbierto, FIXED, { clase: 'explorador' });
+  afirmar(e.habilidadTipo === 'explorador' && Math.abs(e.habilidadEspera - HABILIDADES.explorador.recarga) < 1e-9, 'debería activar el paso aéreo');
+  afirmar(e.vz < -15.5 && e.vy >= 1.0, `impulso aéreo incorrecto (vz=${e.vz.toFixed(2)}, vy=${e.vy.toFixed(2)})`);
+  afirmar(e.pulsoTiempo === 4 && e.pulsoRadio === 20 && e.pulsoVersion === 1, 'debería lanzar el pulso de 20 m / 4 s');
+  for (let i = 0; i < 120 * 2; i++) e = paso(e, SIN_HAB, campoAbierto, FIXED, { clase: 'explorador' });
+  afirmar(e.pulsoTiempo > 1.9 && e.pulsoTiempo < 2.1, `el pulso debería durar 4 s (quedan ${e.pulsoTiempo.toFixed(2)})`);
+  for (let i = 0; i < 120 * 2 + 12; i++) e = paso(e, SIN_HAB, campoAbierto, FIXED, { clase: 'explorador' });
+  afirmar(e.pulsoTiempo === 0, 'el pulso debería caducar');
+});
+
+prueba('Pesada: escudo cinético frontal, absorción limitada, rotura y lentitud', () => {
+  let e = crearEstado(0, 0, 0, 0);
+  e = paso(e, CON_HAB, campoAbierto, FIXED, { clase: 'pesada' });
+  afirmar(e.habilidadTipo === 'pesada' && e.escudo === 55 && Math.abs(e.habilidadTiempo - 2.6) < 1e-9, 'debería desplegar el escudo de 55');
+  afirmar(Math.abs(e.habilidadEspera - 14) < 1e-9, 'recarga del escudo incorrecta');
+  afirmar(Math.abs(e.vx) < 1e-6 && Math.abs(e.vz) < 1e-6, 'el escudo no debe dar impulso');
+  afirmar(Math.abs(factorVelocidadHabilidad(e) - 0.65) < 1e-9, 'el escudo debería ralentizar un 35 %');
+
+  // Yaw 0 mira a -z: el disparo frontal viaja hacia +z.
+  let r = absorberDanoHabilidad(e, 30, { yaw: 0, vx: 0, vz: 1 });
+  afirmar(r.frontal && r.absorbido === 30 && r.dano === 0 && e.escudo === 25, 'debería absorber 30 de frente');
+  r = absorberDanoHabilidad(e, 40, { yaw: 0, vx: 0, vz: 1 });
+  afirmar(r.frontal && r.absorbido === 25 && r.dano === 15 && r.roto, 'al agotarse debería absorber 25 y pasar 15');
+  afirmar(e.escudo === 0 && e.habilidadTiempo === 0, 'el escudo roto debería desactivarse');
+  r = absorberDanoHabilidad(e, 20, { yaw: 0, vx: 0, vz: 1 });
+  afirmar(!r.frontal && r.absorbido === 0 && r.dano === 20, 'roto el escudo, el daño pasa entero');
+
+  // Escudo nuevo: por la espalda y por el lateral no absorbe.
+  let e2 = crearEstado(0, 0, 0, 0);
+  e2 = paso(e2, CON_HAB, campoAbierto, FIXED, { clase: 'pesada' });
+  r = absorberDanoHabilidad(e2, 20, { yaw: 0, vx: 0, vz: -1 });
+  afirmar(!r.frontal && r.absorbido === 0 && r.dano === 20 && e2.escudo === 55, 'por la espalda no debe absorber');
+  r = absorberDanoHabilidad(e2, 20, { yaw: 0, vx: -1, vz: 0 });
+  afirmar(!r.frontal && r.absorbido === 0 && e2.escudo === 55, 'por el lateral no debe absorber');
+
+  // La lentitud se traduce en menos desplazamiento real con paso().
+  const mover = (conEscudo) => {
+    let s = crearEstado(0, 0, 0, 0);
+    if (conEscudo) s = paso(s, CON_HAB, campoAbierto, FIXED, { clase: 'pesada' });
+    for (let i = 0; i < 90; i++) s = paso(s, { ...SIN_HAB, x: 1 }, campoAbierto, FIXED, { clase: 'pesada' });
+    return Math.abs(s.x);
+  };
+  const sin = mover(false);
+  const con = mover(true);
+  afirmar(con < sin * 0.8 && con > sin * 0.5, `el escudo debería frenar el desplazamiento (${con.toFixed(2)} vs ${sin.toFixed(2)})`);
+
+  // Al expirar por tiempo se limpia y la velocidad vuelve a la normal.
+  let e3 = crearEstado(0, 0, 0, 0);
+  e3 = paso(e3, CON_HAB, campoAbierto, FIXED, { clase: 'pesada' });
+  for (let i = 0; i < Math.ceil(HABILIDADES.pesada.duracion / FIXED) + 3; i++) {
+    e3 = paso(e3, SIN_HAB, campoAbierto, FIXED, { clase: 'pesada' });
+  }
+  afirmar(e3.escudo === 0 && factorVelocidadHabilidad(e3) === 1, 'al caducar el escudo debería limpiarse');
+});
+
+prueba('el escudo solo afecta a la Pesada activa y solo a impactos frontales', () => {
+  afirmar(esGolpeFrontal(0, 0, 1) && esGolpeFrontal(0, 0.2, 1), 'un disparo de frente es frontal');
+  afirmar(!esGolpeFrontal(0, 0, -1) && !esGolpeFrontal(0, 1, 0), 'espalda y lateral no son frontales');
+  afirmar(!esGolpeFrontal(0, 0, 0), 'sin dirección no se considera frontal');
+  afirmar(esGolpeFrontal(Math.PI, 0, -1) && !esGolpeFrontal(Math.PI, 0, 1), 'girar 180° invierte el frente');
+
+  const e = crearEstado(0, 0, 0, 0);
+  e.habilidadTipo = 'asalto';
+  e.habilidadTiempo = 0.2;
+  e.escudo = 50;
+  const r = absorberDanoHabilidad(e, 25, { yaw: 0, vx: 0, vz: 1 });
+  afirmar(r.dano === 25 && r.absorbido === 0 && e.escudo === 50, 'solo la Pesada con escudo activo absorbe');
+  const e2 = crearEstado(0, 0, 0, 0);
+  e2.habilidadTipo = 'pesada';
+  e2.habilidadTiempo = 0;
+  e2.escudo = 50;
+  const r2 = absorberDanoHabilidad(e2, 25, { yaw: 0, vx: 0, vz: 1 });
+  afirmar(r2.dano === 25 && r2.absorbido === 0, 'sin tiempo activo no absorbe');
+  afirmar(factorVelocidadHabilidad(crearEstado(0, 0, 0, 0)) === 1, 'sin escudo la velocidad es normal');
 });
 
 if (fallos > 0) {

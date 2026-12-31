@@ -172,7 +172,7 @@ export function crearAyuda({ alCerrar = null } = {}) {
                 <div class="ayuda-clase-cab"><b>${c.nombre.toUpperCase()}</b><span>${c.vida} VIDA</span></div>
                 <p>${c.descripcion}</p>
                 <ul>
-                  <li><span>HABILIDAD</span>${hab.nombre} · recarga ${hab.recarga} s</li>
+                  <li><span>HABILIDAD</span>${hab.nombre} · ${hab.descripcion} Recarga ${hab.recarga} s.</li>
                   <li><span>ARMAS</span>${armas.primaria.nombre} + ${armas.secundaria.nombre}</li>
                 </ul>
               </div>`;
