@@ -2,11 +2,11 @@
 
 FPS 3D con wall-run y apoyo de mano: campaña en una arena neón de atardecer espacial y multijugador en el Distrito 09 ampliado, una ciudad de 280×280 m con calles, azoteas, pasarelas y un anillo exterior para **30 operativos**. Incluye salas por código, **todos contra todos** y **duelo por equipos** (CIAN vs ÁMBAR) e historia corta contra bots.
 
-Mundo de Chispa. **Versión 1.4.0 — IA táctica con coberturas, habilidades con contrajuego y calidad automática (sesión 12).** Los bots de campaña tienen perfiles (Asalto, Pesada y Explorador), buscan coberturas derivadas del mapa, se asoman a disparar, se repliegan al estar heridos y flanquean; la arena de combate suma dos contenedores de cobertura. Las tres clases reciben habilidades con contrajuego: Impulso (Asalto), Escudo cinético frontal que absorbe daño pero ralentiza (Pesada) y Paso aéreo con pulso de rastreo (Explorador). Se añade el preset gráfico AUTO con escalado adaptativo de resolución/SMAA/bloom y precarga en segundo plano de las seis armas. Todo se apoya en la 1.3.1 (operativos con equipo táctico detallado, gore realista y render optimizado), el arsenal realista de la 1.2.0, el Distrito 09 ampliado para 30 jugadores, el duelo por equipos y el apoyo de mano en pared de la 1.1.0. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
+Mundo de Chispa. **Versión 1.4.1 — animación de disparo en bots y remotos (corrección).** Los operativos en tercera persona ya no quedan estáticos al disparar: el fusil se mantiene visible y brazos, manos y arma retroceden con cada disparo, con el fogonazo en la boca del fusil. Se apoya en la 1.4.0 (IA táctica con coberturas, habilidades con contrajuego y calidad automática), la 1.3.1 (equipo táctico detallado, gore realista y render optimizado), el arsenal realista de la 1.2.0, el Distrito 09 ampliado para 30 jugadores, el duelo por equipos y el apoyo de mano en pared de la 1.1.0. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
 
 El diseño completo (qué entra, qué queda fuera y el guion de la historia): **[diseno.md](diseno.md)**.
 
-**Publicación:** [release v1.4.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.4.0) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
+**Publicación:** [release v1.4.1](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.4.1) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
 
 **Motor:** Three.js 0.187 sobre WebGL2 (renderer PBR con tone mapping ACES Filmic, sombras PCF suaves y
 posprocesado propio), empaquetado con Vite 8. La interfaz y el HUD son DOM/CSS, el audio es Web Audio procedural
@@ -19,7 +19,7 @@ npm install
 npm start          # arranca el juego en http://127.0.0.1:5173 y lo abre en el navegador
 npm run dev        # servidor de desarrollo en http://127.0.0.1:5173 (sin abrir el navegador)
 npm run pruebas    # lógica pura en node, sin navegador (8 suites, 108 comprobaciones)
-npm run humo       # navegador real: menú, ajustes/ayuda, pausa, campaña, arsenal, red y equipos (111 comprobaciones)
+npm run humo       # navegador real: menú, ajustes/ayuda, pausa, campaña, arsenal, red y equipos (112 comprobaciones)
 npm run simular    # 450 partidas por misión: balance de las misiones 3, 4 y 5
 npm run captura    # captura sin pantalla → capturas/actual.png
 npm run preview    # sirve el build de producción (dist/) en localhost
@@ -28,12 +28,12 @@ npm run build      # build de producción en dist/
 python Vatio       # lanzador opcional: sirve dist/ y abre el navegador (requiere Python 3)
 ```
 
-## Publicación 1.4.0
+## Publicación 1.4.1
 
-La versión **1.4.0** está publicada en GitHub Releases con el tag `v1.4.0` y el paquete jugable
-[`iron-veil-1.4.0-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.4.0), que
+La versión **1.4.1** está publicada en GitHub Releases con el tag `v1.4.1` y el paquete jugable
+[`iron-veil-1.4.1-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.4.1), que
 contiene el build de producción (`dist/`), el lanzador `Vatio`, un `LEEME.txt` con instrucciones y los
-créditos. Las releases **1.3.1**, **1.3.0**, **1.2.0**, **1.1.0** y **1.0.0** permanecen disponibles como
+créditos. Las releases **1.4.0**, **1.3.1**, **1.3.0**, **1.2.0**, **1.1.0** y **1.0.0** permanecen disponibles como
 hitos anteriores. Para jugar sin instalar Node: descomprimir el ZIP y ejecutar `python Vatio` (Python 3), o
 servir `dist/` con cualquier servidor estático. Requisitos: navegador de escritorio con WebGL2; el
 multijugador local usa dos o más pestañas del mismo navegador (hasta 30 operativos).
@@ -42,9 +42,9 @@ multijugador local usa dos o más pestañas del mismo navegador (hasta 30 operat
   camuflajes, multijugador (todos contra todos y duelo por equipos), ajustes, solución de problemas y créditos.
 - **Guía de defensa:** [docs/DEFENSA.md](docs/DEFENSA.md) — resumen ejecutivo, guion de demo de 8–10
   minutos, arquitectura, decisiones, evidencia de calidad, preguntas frecuentes y postmortem.
-- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.4.0, 1.3.1, 1.3.0, 1.2.0, 1.1.0, 1.0.0, 0.7.0 y resumen de sesiones 1–6.
+- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.4.1, 1.4.0, 1.3.1, 1.3.0, 1.2.0, 1.1.0, 1.0.0, 0.7.0 y resumen de sesiones 1–6.
 - **Verificación de la release:** `npm run pruebas` (8 suites puras, 108 comprobaciones), `npm run humo`
-  (111 comprobaciones en navegador real), `npm run build` y comprobación del build en `vite preview`.
+  (112 comprobaciones en navegador real), `npm run build` y comprobación del build en `vite preview`.
   La suite `tools/prueba-release.mjs` valida versión, scripts, documentación, recursos críticos, lanzador
   y limpieza del árbol antes de publicar.
 
@@ -448,6 +448,13 @@ urbanos PBR (ambientCG/Poly Haven); HDRI 4K opcional y texturas en KTX2/WebP si 
 - **Balance (`npm run simular`):** con la IA táctica activa y el jugador simulado en la zona de duelo, la campaña queda en 85 % / 100 % / 82 % de victorias con juego activo en las misiones 3, 4 y 5 (antes 85 % / 99 % / 73 %), con marcadores medios 10,0–5,6 y 14,7–13,1.
 - **Pruebas y evidencia:** `npm run pruebas` suma 15 comprobaciones (6 de IA táctica, 5 de habilidades, 1 de red y 3 de calidad adaptativa; total 108); `npm run humo` suma la comprobación del botón AUTO (111). Hoja de contacto `capturas/sesion-12-ia-habilidades.png` (bots con coberturas, escudo cinético y pulso de rastreo).
 
+## Corrección 1.4.1: animación de disparo de los personajes (02/01/2027)
+
+- **Retroceso de brazos, manos y fusil (`src/render/personaje.js`):** `dispararPersonaje(grupo)` marca un disparo durante 0,26 s; `animarOperativoGLB` aplica una curva de retroceso sobre `POSE_ARMA` (hombros, brazos, antebrazos y manos) y sobre el fusil anclado al torso, que retrocede 7 cm y cabecea 0,14 rad en el espacio local del hueso antes de volver suave a la pose. Se aplica igualmente al cuerpo procedural de respaldo y el fusil permanece visible en la pose de tiro (solo se oculta en gestos y al morir).
+- **Fogonazo en la boca del arma (`src/render/combate.js`):** `fuegoBot(id, { color, x, y, z })` localiza la malla del bot o del remoto, activa el retroceso del personaje y coloca el fogonazo y las chispas en la boca real del VK-7 en tercera persona; si el GLB aún no está montado usa la posición lógica del disparo.
+- **Bots y multijugador (`src/main.js`):** los bots de campaña y los disparos de red (`agregarProyectilVisual`) usan `combate.fuegoBot`, de modo que los personajes dejan de verse estáticos al disparar y el arma aparece y se mueve también en los operativos remotos.
+- **Verificación:** `npm run humo` añade una comprobación que monta un operativo GLB, dispara y comprueba que los seis huesos de brazos y manos cambian, que el fusil está visible, que retrocede en posición y giro y que vuelve a la pose; total 112 comprobaciones de humo y 108 puras. Release `v1.4.1`.
+
 ## Sonido
 
 El audio combina Web Audio procedural con clips generados para el proyecto en `public/audio/`, sin servicios externos.
@@ -708,6 +715,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - [x] **Sesión 11** — **1.3.0**: operativos con equipo táctico detallado por clase sobre el esqueleto GLB (casco con NVG y comunicaciones, portaplacas, MOLLE, cargadores, radio, mochila, hombreras, brazales, pistolera, rodilleras, espinilleras, botas, parches y arma en tercera persona), texturas desgastadas y materiales tácticos oscuros; gore realista con chorros arteriales, niebla, salpicaduras y charcos húmedos persistentes, despojos orgánicos (músculo, órganos, intestinos, hueso, cráneo, grasa) y restos del implante según zona de impacto; documentación, capturas `sesion-11-*` y release `v1.3.0`
 - [x] **Sesión 11.1** — **1.3.1**: corrección de la pose de brazos y del rifle en tercera persona; equipo táctico en lotes compartidos con color por vértice y geometría ligera; gore instanciado (gotas/niebla/chispas en tres lotes y charcos/salpicaduras en seis `InstancedMesh`); manos y texturas compartidas entre armas; 75 fps estables sin tirones; capturas `sesion-11-*` regeneradas y release `v1.3.1`
 - [x] **Sesión 12** — **1.4.0**: IA táctica con perfiles, coberturas derivadas del mapa, asomos, repliegue y flancos; dos contenedores de cobertura en la arena; habilidades con contrajuego (Impulso, Escudo cinético frontal que absorbe 55 y ralentiza, Paso aéreo + pulso de rastreo); escudo sincronizado en red; preset gráfico AUTO con escalado adaptativo e histéresis; precarga de las seis armas; 108 comprobaciones puras y 111 de humo; captura `sesion-12-ia-habilidades.png` y release `v1.4.0`
+- [x] **Sesión 12.1** — **1.4.1**: animación de disparo en personajes (retroceso de brazos, manos y fusil, fusil visible en la pose de tiro y fogonazo en la boca real del arma) para bots y remotos; comprobación de humo de la animación (112 de humo y 108 puras); release `v1.4.1`
 
 ## Evidencia visual
 

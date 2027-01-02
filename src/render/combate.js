@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { crearPersonaje, animarPersonaje, animarMuertePersonaje } from './personaje.js';
+import {
+  crearPersonaje,
+  animarPersonaje,
+  animarMuertePersonaje,
+  dispararPersonaje,
+} from './personaje.js';
 import { texturaGlow } from './texturas.js';
 import { obtenerCamuflaje } from '../logic/progresion.js';
 
@@ -616,6 +621,7 @@ export function crearCombate(escena) {
   const quat = new THREE.Quaternion();
   const _v = new THREE.Vector3();
   const _ejeArriba = new THREE.Vector3(0, 1, 0);
+  const _bocaFusil = new THREE.Vector3();
 
   const COLOR_PROPIO = new THREE.Color(0x8ffcff);
   const COLOR_RIVAL = new THREE.Color(0xff7a5c);
@@ -1595,6 +1601,35 @@ export function crearCombate(escena) {
     }
   }
 
+  // Disparo de un personaje (bot de campaña o remoto): activa el retroceso de
+  // brazos, manos y arma del operativo y coloca el fogonazo en la boca real del
+  // fusil; si el modelo aún no está montado usa la posición de respaldo.
+  function fuegoBot(id, opciones = {}) {
+    const { color = 0xff9b5a, x = null, y = null, z = null } = opciones;
+    const clave = String(id ?? '');
+    const malla = mallasBots.get(clave) || mallasBots.get(`remoto-${clave}`);
+    let bx = x;
+    let by = y;
+    let bz = z;
+    if (malla) {
+      dispararPersonaje(malla);
+      const u = malla.userData;
+      const fusil = u?.glb?.fusil || u?.fusil;
+      if (fusil) {
+        malla.updateMatrixWorld(true);
+        // Boca del freno de boca del VK-7 en coordenadas locales del fusil.
+        _bocaFusil.set(0, 0.042, 0.96);
+        fusil.localToWorld(_bocaFusil);
+        bx = _bocaFusil.x;
+        by = _bocaFusil.y;
+        bz = _bocaFusil.z;
+      }
+    }
+    if (Number.isFinite(bx) && Number.isFinite(by) && Number.isFinite(bz)) {
+      disparo(bx, by, bz, color);
+    }
+  }
+
   function actualizar({ bots, proyectiles, dt, duenoLocal = 'jugador' }) {
     const vistos = new Set();
     for (const b of bots) {
@@ -1962,5 +1997,5 @@ export function crearCombate(escena) {
     }
   }
 
-  return { actualizar, impacto, disparo, sangre, muerteBot };
+  return { actualizar, impacto, disparo, fuegoBot, sangre, muerteBot };
 }

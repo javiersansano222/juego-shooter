@@ -1057,7 +1057,8 @@ function agregarProyectilVisual(tiro) {
   if (![tiro.x, tiro.y, tiro.z, tiro.vx, tiro.vy, tiro.vz].every((n) => Number.isFinite(n))) return;
   proyectiles.push({ ...tiro, visual: true });
   if (!sala || String(tiro.dueno) !== String(sala.id)) {
-    combate.disparo(tiro.x, tiro.y, tiro.z, 0xff7a5c);
+    // Retroceso y fogonazo en el arma del remoto que dispara.
+    combate.fuegoBot(tiro.dueno, { x: tiro.x, y: tiro.y, z: tiro.z, color: 0xff7a5c });
     const dist = estado ? Math.hypot(tiro.x - estado.x, tiro.y - (estado.y + 1.2), tiro.z - estado.z) : 0;
     audio.disparo(Math.max(0.12, 0.5 - dist * 0.012));
   }
@@ -2417,12 +2418,12 @@ function pasoLogica(dt) {
           b.id
         )
       );
-      combate.disparo(
-        decision.disparo.x + d.x * 0.5,
-        decision.disparo.y + d.y * 0.5,
-        decision.disparo.z + d.z * 0.5,
-        0xff9b5a
-      );
+      combate.fuegoBot(b.id, {
+        x: decision.disparo.x + d.x * 0.5,
+        y: decision.disparo.y + d.y * 0.5,
+        z: decision.disparo.z + d.z * 0.5,
+        color: 0xff9b5a,
+      });
       const dist = Math.hypot(
         decision.disparo.x - estado.x,
         decision.disparo.y - (estado.y + 1.2),

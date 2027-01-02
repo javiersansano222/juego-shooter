@@ -4,6 +4,37 @@ Todas las versiones relevantes del proyecto. El detalle de sesiones y fases vive
 [README.md](README.md) y [diseno.md](diseno.md); el manual de juego está en
 [docs/MANUAL.md](docs/MANUAL.md) y la guía de exposición en [docs/DEFENSA.md](docs/DEFENSA.md).
 
+## [1.4.1] — 2027-01-02 — «Animación de disparo en personajes»
+
+Los operativos en tercera persona (bots y jugadores remotos) dejan de verse estáticos al disparar: el arma
+está visible, los brazos y las manos acompañan cada disparo con retroceso y el fogonazo sale de la boca real
+del fusil.
+
+### Animación de disparo
+
+- **Retroceso procedural (`src/render/personaje.js`):** `dispararPersonaje(grupo)` marca un disparo durante
+  0,26 s y `animarOperativoGLB` aplica una curva de retroceso sobre `POSE_ARMA` (hombros, brazos, antebrazos
+  y manos) y sobre el fusil anclado al torso: retrocede 7 cm y cabecea 0,14 rad en el espacio local del hueso,
+  volviendo suave a la pose. Funciona parado, andando, corriendo y también con el cuerpo procedural de respaldo.
+- **Boca del fusil y fogonazo (`src/render/combate.js`):** `fuegoBot(id, { color, x, y, z })` localiza la
+  malla del bot o del remoto, llama a `dispararPersonaje` y coloca el fogonazo y las chispas en la boca real
+  del VK-7 en tercera persona (usa la posición lógica si el GLB aún no está montado). `combate.disparo` se
+  mantiene para impactos y usos previos.
+- **Bots y remotos (`src/main.js`):** los disparos de los bots de campaña y los proyectiles visuales de red
+  (`agregarProyectilVisual`) llaman a `combate.fuegoBot`, así que en multijugador los disparos del resto de
+  operativos también mueven el arma y las manos. El fusil permanece visible en la pose de tiro (solo se oculta
+  en gestos y al morir).
+- **Pruebas:** `npm run humo` añade una comprobación que monta un operativo GLB, dispara y verifica que
+  cambian los seis huesos de brazos/manos, que el fusil está visible, que retrocede en posición y giro y que
+  vuelve a la pose.
+
+### Pruebas y publicación
+
+- `npm run pruebas`: 8 suites, **108 comprobaciones**; `npm run humo`: **112 comprobaciones**; `npm run build`
+  verificado.
+- Versión **1.4.1** en paquete, lockfile, `src/version.js`, HTML, `Vatio`, API y menú; documentación y
+  `prueba-release` actualizadas; tag `v1.4.1` y release de GitHub con `iron-veil-1.4.1-web.zip`.
+
 ## [1.4.0] — 2026-12-31 — «IA táctica, habilidades y calidad automática»
 
 Los bots de campaña combaten con coberturas, las tres clases reciben habilidades con contrajuego y la

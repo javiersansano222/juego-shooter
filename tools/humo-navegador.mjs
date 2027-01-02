@@ -79,8 +79,8 @@ try {
     'la portada da paso al menú principal de IRON VEIL con el botón Jugar'
   );
   afirmar(
-    titulo.version === versionPaquete && versionPaquete === '1.4.0' &&
-      titulo.pie.includes('v1.4.0') && titulo.versionMenu.includes('v1.4.0'),
+    titulo.version === versionPaquete && versionPaquete === '1.4.1' &&
+      titulo.pie.includes('v1.4.1') && titulo.versionMenu.includes('v1.4.1'),
     `la versión de publicación coincide en paquete, API y menú (v${titulo.version})`
   );
   await pagina.screenshot({ path: 'capturas/sesion-06-titulo.png' });
@@ -824,6 +824,46 @@ try {
   afirmar(
     !solapes.armaVida && !solapes.armaHab && !solapes.armaPistas && !solapes.vidaPistas && !solapes.habPistas,
     `el panel de arma no se solapa con vida, habilidad ni pistas (${JSON.stringify(solapes)})`
+  );
+
+  // Personajes: al disparar se mueven brazos, manos y fusil, y el fusil está visible.
+  const animDisparo = await pagina.evaluate(`(async () => {
+    const mod = await import('/src/render/personaje.js');
+    const g = mod.crearPersonaje({ arma: true });
+    for (let i = 0; i < 100 && !g.userData.glb?.fusil; i++) await new Promise((r) => setTimeout(r, 50));
+    const u = g.userData;
+    if (!u.glb || !u.glb.fusil) return { glb: false };
+    mod.animarPersonaje(g, 0.016, 0, null);
+    const snap = () => ({
+      brazos: ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand'].map((n) =>
+        u.glb.huesos[n].quaternion.toArray().map((v) => +v.toFixed(4)).join(',')
+      ),
+      fusil: {
+        pos: u.glb.fusil.position.toArray(),
+        quat: u.glb.fusil.quaternion.toArray(),
+        visible: u.glb.fusil.visible,
+      },
+    });
+    const reposo = snap();
+    mod.dispararPersonaje(g);
+    mod.animarPersonaje(g, 0.016, 0, null);
+    const disparo = snap();
+    for (let i = 0; i < 30; i++) mod.animarPersonaje(g, 0.016, 0, null);
+    const final = snap();
+    const mag = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
+    return {
+      glb: true,
+      visible: disparo.fusil.visible,
+      brazos: reposo.brazos.filter((v, i) => v !== disparo.brazos[i]).length,
+      fusilPos: mag(reposo.fusil.pos, disparo.fusil.pos),
+      fusilQuat: mag(reposo.fusil.quat, disparo.fusil.quat),
+      vuelve: mag(reposo.fusil.pos, final.fusil.pos),
+    };
+  })()`);
+  afirmar(
+    animDisparo.glb && animDisparo.visible && animDisparo.brazos === 6 && animDisparo.fusilPos > 0.02 &&
+      animDisparo.fusilQuat > 0.02 && animDisparo.vuelve < 1e-6,
+    `al disparar el personaje mueve brazos y manos, muestra el fusil y retrocede (${JSON.stringify(animDisparo)})`
   );
 
   // Para probar el disparo, el jugador no muere y el bot casi no acierta.
