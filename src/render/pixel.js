@@ -66,11 +66,19 @@ const GradoShader = {
       // Curva fílmica suave: contraste en sombras y luces sin aplastar tonos.
       col = col * col * (3.0 - 2.0 * col) * 0.16 + col * 0.84;
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      float saturacion = mix(1.0, 0.98, entorno);
+      float esVec = step(1.5, entorno);
+      float esCiu = clamp(entorno, 0.0, 1.0) * (1.0 - esVec);
+      float esAre = (1.0 - esCiu) * (1.0 - esVec);
+      float saturacion = mix(1.0, 0.98, esCiu) + esVec * 0.07;
       col = mix(vec3(luma), col, saturacion);
-      // Etalonaje: la estación tiende a violeta cálido; la ciudad a azul frío.
-      vec3 sombraTinte = mix(vec3(0.012, 0.004, 0.028), vec3(0.0, 0.008, 0.024), entorno);
-      vec3 luzTinte = mix(vec3(0.02, 0.008, -0.01), vec3(0.016, 0.007, -0.006), entorno);
+      // Etalonaje: estación cálida-violeta, ciudad azul fría y vecindario
+      // diurno limpio y luminoso.
+      vec3 sombraTinte = vec3(0.012, 0.004, 0.028) * esAre
+                       + vec3(0.0, 0.008, 0.024) * esCiu
+                       + vec3(0.0, 0.006, 0.010) * esVec;
+      vec3 luzTinte = vec3(0.02, 0.008, -0.01) * esAre
+                    + vec3(0.016, 0.007, -0.006) * esCiu
+                    + vec3(0.006, 0.008, 0.006) * esVec;
       col.rgb += sombraTinte * (1.0 - luma);
       col.rgb += luzTinte * luma;
 
@@ -223,7 +231,13 @@ export function crearPixel(renderer, opciones = {}) {
         tiempo += dt;
         grado.uniforms.tiempo.value = tiempo;
         grado.uniforms.velocidad.value = Math.max(0, Math.min(1, efectos.velocidad ?? 0));
-        grado.uniforms.entorno.value = efectos.entorno === 'ciudad' || efectos.entorno === 1 ? 1 : 0;
+        const esVecindario = efectos.entorno === 'vecindario' || efectos.entorno === 2;
+        grado.uniforms.entorno.value =
+          efectos.entorno === 'ciudad' || efectos.entorno === 1 ? 1 : esVecindario ? 2 : 0;
+        if (bloom) {
+          bloom.threshold = esVecindario ? 0.98 : 0.92;
+          bloom.strength = esVecindario ? 0.11 : 0.22;
+        }
         composer.render(dt);
       } else {
         renderer.autoClear = true;

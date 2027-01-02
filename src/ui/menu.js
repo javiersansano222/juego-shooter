@@ -13,7 +13,7 @@ import {
 import { fondoCamuflaje, inyectarTokens } from './estilo.js';
 import { armasDeClase } from '../logic/arsenal.js';
 import { CALIDADES } from '../render/calidad.js';
-import { MAX_JUGADORES_RED, MODOS_RED, normalizarModoRed } from '../logic/modosRed.js';
+import { MAPAS_RED, MAX_JUGADORES_RED, MODOS_RED, normalizarMapaRed, normalizarModoRed } from '../logic/modosRed.js';
 import { VERSION } from '../version.js';
 
 const RASGO_CLASE = {
@@ -363,6 +363,8 @@ export function crearMenu(acciones = {}) {
     .lobby-modo-nota { margin-top: 7px; color: #8199c1; font-size: 9px; line-height: 1.45; letter-spacing: 0.02em; }
     .lobby-capacidad { color: var(--v-ambar) !important; letter-spacing: 0.1em !important; }
     .lobby-nota { margin-top: 10px; color: #5f759c; font-size: 10px; line-height: 1.55; }
+    .lobby-modo + .lobby-modo { margin-top: 10px; }
+    .lobby-mapas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 
     @media (max-width: 1020px) {
       .menu-capa[data-pantalla="principal"] { gap: 20px; padding: 18px 24px 18px 4vw; }
@@ -438,7 +440,7 @@ export function crearMenu(acciones = {}) {
           </div>
           <div class="menu-graficos-nota"></div>
         </div>
-        <div class="menu-version">IRON VEIL v${VERSION} · EDICIÓN 1.4</div>
+        <div class="menu-version">IRON VEIL v${VERSION} · EDICIÓN 1.5</div>
       </div>
 
       <div class="menu-perfil">
@@ -526,6 +528,14 @@ export function crearMenu(acciones = {}) {
           </div>
           <div class="lobby-modo-nota"></div>
         </div>
+        <div class="lobby-modo">
+          <div class="perfil-etiqueta"><span>MAPA</span><span class="pista lobby-mapa-actual"></span></div>
+          <div class="lobby-mapas" role="group" aria-label="Mapa de la partida">
+            <button type="button" class="lobby-modo-btn lobby-mapa-btn" data-mapa="distrito">DISTRITO 09</button>
+            <button type="button" class="lobby-modo-btn lobby-mapa-btn" data-mapa="vecindario">VECINDARIO</button>
+          </div>
+          <div class="lobby-modo-nota lobby-mapa-nota"></div>
+        </div>
         <div class="menu-botones">
           <button type="button" class="menu-boton principal menu-a-arena">EMPEZAR PARTIDA</button>
         </div>
@@ -553,9 +563,12 @@ export function crearMenu(acciones = {}) {
   const listaRanking = raiz.querySelector('.menu-ranking-lista');
   const botonArena = raiz.querySelector('.menu-a-arena');
   const esperaAnfitrion = raiz.querySelector('.menu-espera');
-  const botonesModo = [...raiz.querySelectorAll('.lobby-modo-btn')];
+  const botonesModo = [...raiz.querySelectorAll('.lobby-modo-btn[data-modo]')];
+  const botonesMapa = [...raiz.querySelectorAll('.lobby-mapa-btn')];
   const capacidadSala = raiz.querySelector('.lobby-capacidad');
-  const notaModo = raiz.querySelector('.lobby-modo-nota');
+  const notaModo = raiz.querySelector('.lobby-modo-nota:not(.lobby-mapa-nota)');
+  const notaMapa = raiz.querySelector('.lobby-mapa-nota');
+  const mapaActualEtiqueta = raiz.querySelector('.lobby-mapa-actual');
   const errorMulti = raiz.querySelector('[data-pantalla="multijugador"] .menu-error');
   const errorSala = raiz.querySelector('[data-pantalla="vestibulo"] .menu-error');
   const perfilNivel = raiz.querySelector('.perfil-nivel');
@@ -672,9 +685,14 @@ export function crearMenu(acciones = {}) {
     if (acciones.alEntrarArena) acciones.alEntrarArena();
   });
   raiz.querySelector('.lobby-modos').addEventListener('click', (e) => {
-    const boton = e.target.closest('.lobby-modo-btn');
+    const boton = e.target.closest('.lobby-modo-btn[data-modo]');
     if (!boton || boton.disabled) return;
     if (acciones.alCambiarModo) acciones.alCambiarModo(boton.dataset.modo);
+  });
+  raiz.querySelector('.lobby-mapas').addEventListener('click', (e) => {
+    const boton = e.target.closest('.lobby-mapa-btn');
+    if (!boton || boton.disabled) return;
+    if (acciones.alCambiarMapa) acciones.alCambiarMapa(boton.dataset.mapa);
   });
   raiz.querySelector('.menu-salir').addEventListener('click', () => {
     if (acciones.alSalirSala) acciones.alSalirSala();
@@ -773,12 +791,14 @@ export function crearMenu(acciones = {}) {
       anfitrion,
       esAnfitrion = false,
       modo = 'todos',
+      mapa = 'distrito',
       maxJugadores = MAX_JUGADORES_RED,
     }) {
       codigoActual = codigo;
       mostrar('vestibulo');
       codigoGrande.textContent = codigo;
       const modoLimpio = normalizarModoRed(modo);
+      const mapaLimpio = normalizarMapaRed(mapa);
       const maximo = Math.max(1, Math.floor(Number(maxJugadores) || MAX_JUGADORES_RED));
       listaJugadores.innerHTML = '';
       const todos = [yo, ...jugadores];
@@ -822,6 +842,15 @@ export function crearMenu(acciones = {}) {
       }
       if (capacidadSala) capacidadSala.textContent = `${todos.length} / ${maximo} OPERATIVOS`;
       if (notaModo) notaModo.textContent = (MODOS_RED[modoLimpio] ?? MODOS_RED.todos).descripcion;
+      for (const boton of botonesMapa) {
+        const activo = boton.dataset.mapa === mapaLimpio;
+        boton.classList.toggle('activa', activo);
+        boton.setAttribute('aria-pressed', activo ? 'true' : 'false');
+        boton.disabled = !esAnfitrion;
+      }
+      const datosMapa = MAPAS_RED[mapaLimpio] ?? MAPAS_RED.distrito;
+      if (notaMapa) notaMapa.textContent = datosMapa.descripcion;
+      if (mapaActualEtiqueta) mapaActualEtiqueta.textContent = datosMapa.nombre;
 
       const total = 1 + jugadores.length;
       const lleno = total > maximo;

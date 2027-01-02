@@ -22,9 +22,17 @@ import {
   partidaDesdeSnapshotRed,
   resumenJugadorRed,
   crearEntradaRankingRed,
+  aparicionesDeMapa,
+  MAPAS_RED,
+  normalizarMapaRed,
 } from '../src/logic/partidaRed.js';
-import { APARICIONES_RED } from '../src/mundo/ciudad.js';
-import { CIUDAD } from '../src/mundo/ciudad.js';
+import { APARICIONES_RED, CIUDAD } from '../src/mundo/ciudad.js';
+import {
+  VECINDARIO,
+  APARICIONES_VECINDARIO,
+  APARICIONES_EQUIPO_VECINDARIO,
+  LIMITES_VECINDARIO,
+} from '../src/mundo/vecindario.js';
 import {
   normalizarEntradaRanking,
   ordenarRanking,
@@ -367,6 +375,98 @@ await prueba('los snapshots de equipos conservan modo, puntos y bando al heredar
   h.jugadores.b.respawnEn = 0;
   const ev = pasoPartidaRed(h, 1 / 120, { ahora: 600 });
   afirmar(ev.renacimientos.length === 1 && ev.renacimientos[0].equipo === EQUIPO_AMBAR && h.jugadores.b.equipo === EQUIPO_AMBAR, 'el renacer heredado debería conservar el equipo');
+});
+
+console.log('Vecindario');
+
+await prueba('el Vecindario ofrece 30 apariciones libres, 15 por bando y estructura completa', () => {
+  afirmar(
+    MAPAS_RED.distrito?.nombre === 'DISTRITO 09' &&
+      MAPAS_RED.vecindario?.nombre === 'VECINDARIO' &&
+      normalizarMapaRed(' VECINDARIO ') === 'vecindario' &&
+      normalizarMapaRed('otro') === 'distrito' &&
+      MAPAS_RED.vecindario.descripcion.length > 20,
+    'los mapas deberían normalizarse a distrito o vecindario'
+  );
+  afirmar(
+    APARICIONES_VECINDARIO.length === 30 &&
+      APARICIONES_EQUIPO_VECINDARIO[0].length === 15 &&
+      APARICIONES_EQUIPO_VECINDARIO[1].length === 15 &&
+      new Set(APARICIONES_VECINDARIO.map((a) => `${a.x},${a.z}`)).size === 30 &&
+      APARICIONES_VECINDARIO.every((a, i) => a.equipo === i % 2),
+    'el Vecindario debería tener 30 apariciones alternas (15 por equipo)'
+  );
+  const suelo = VECINDARIO.find((c) => c.tipo === 'suelo');
+  const ancho = suelo.max[0] - suelo.min[0];
+  const fondo = suelo.max[2] - suelo.min[2];
+  afirmar(
+    ancho === 120 && fondo === 120 &&
+      LIMITES_VECINDARIO.ancho === 120 &&
+      LIMITES_VECINDARIO.fondo === 120,
+    `el Vecindario debería medir 120×120 (${ancho}×${fondo})`
+  );
+  for (const [i, a] of APARICIONES_VECINDARIO.entries()) {
+    afirmar(
+      a.x >= -58 && a.x <= 58 && a.z >= -58 && a.z <= 58,
+      `aparición ${i} dentro de los límites del Vecindario`
+    );
+    const obstaculo = VECINDARIO.find(
+      (c) =>
+        c.tipo !== 'suelo' &&
+        c.min[1] < a.y + 1.7 &&
+        c.max[1] > a.y &&
+        a.x > c.min[0] - 0.35 &&
+        a.x < c.max[0] + 0.35 &&
+        a.z > c.min[2] - 0.35 &&
+        a.z < c.max[2] + 0.35
+    );
+    afirmar(!obstaculo, `aparición ${i} (${a.x},${a.z}) libre de obstáculos (${obstaculo?.nombre})`);
+  }
+  const cuenta = (tipo) => VECINDARIO.filter((c) => c.tipo === tipo).length;
+  afirmar(
+    cuenta('casa') === 10 &&
+      cuenta('coche') === 4 &&
+      cuenta('arbol') >= 20 &&
+      cuenta('valla') >= 12 &&
+      cuenta('seto') === 8 &&
+      cuenta('fuente') === 1 &&
+      cuenta('gazebo') === 1 &&
+      cuenta('juegos') >= 10 &&
+      cuenta('banco') === 8 &&
+      cuenta('farola') === 12,
+    `faltan elementos del Vecindario (casas ${cuenta('casa')}, árboles ${cuenta('arbol')}, juegos ${cuenta('juegos')})`
+  );
+});
+
+await prueba('la partida en red conserva el mapa y usa las apariciones del Vecindario', () => {
+  afirmar(
+    aparicionesDeMapa('vecindario') === APARICIONES_VECINDARIO &&
+      aparicionesDeMapa('distrito') === APARICIONES_RED,
+    'cada mapa debería usar su lista de apariciones'
+  );
+  const jugadores = Array.from({ length: 4 }, (_, i) => ({ id: `p${i}`, nombre: `UNIDAD-${i}` }));
+  const partida = crearPartidaRed({ mapa: 'vecindario', modo: 'equipos', jugadores });
+  afirmar(
+    partida.mapa === 'vecindario' &&
+      partida.jugadores.p0.aparicion === 0 &&
+      partida.jugadores.p1.aparicion === 1 &&
+      partida.jugadores.p2.aparicion === 2 &&
+      partida.jugadores.p3.aparicion === 3 &&
+      partida.jugadores.p0.equipo === EQUIPO_CIAN &&
+      partida.jugadores.p1.equipo === EQUIPO_AMBAR,
+    'la partida del Vecindario debería repartir apariciones y bandos'
+  );
+  const snapshot = serializarPartidaRed(partida);
+  afirmar(snapshot.mapa === 'vecindario', 'el snapshot debería incluir el mapa');
+  const heredada = partidaDesdeSnapshotRed(snapshot);
+  afirmar(
+    heredada.mapa === 'vecindario' &&
+      heredada.jugadores.p1.aparicion === 1 &&
+      heredada.jugadores.p1.equipo === EQUIPO_AMBAR,
+    'al heredar el anfitrión se conserva el mapa del Vecindario'
+  );
+  const porDefecto = crearPartidaRed({ jugadores });
+  afirmar(porDefecto.mapa === 'distrito', 'sin mapa explícito debería usarse el Distrito 09');
 });
 
 console.log('Clases y camuflajes en red');

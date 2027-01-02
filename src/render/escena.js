@@ -12,6 +12,7 @@ import {
 import { crearPersonaje, animarPersonaje } from './personaje.js';
 import { obtenerCamuflaje } from '../logic/progresion.js';
 import { crearCiudad } from './ciudad.js';
+import { crearVecindario } from './vecindario.js';
 import { cajaRedondeada, toroSuave } from './geometria.js';
 import { metalPBR, aplicarPBR } from './pbr.js';
 import { presetCalidad } from './calidad.js';
@@ -74,6 +75,8 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
   escena.add(grupoArena);
   const ciudad = crearCiudad({ calidad });
   escena.add(ciudad.grupo);
+  const vecindario = crearVecindario({ calidad });
+  escena.add(vecindario.grupo);
 
   // --- Cielo ilustrado: degradado de atardecer espacial -------------------
   const cieloMat = new THREE.ShaderMaterial({
@@ -81,6 +84,9 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
     depthWrite: false,
     uniforms: {
       modoCiudad: { value: 0 },
+      modoVecindario: { value: 0 },
+      tiempoNubes: { value: 0 },
+      pasosNubes: { value: 8 },
       arriba: { value: new THREE.Color(0x33448f) },
       medio: { value: new THREE.Color(0x6d4aa6) },
       abajo: { value: new THREE.Color(0xff9e6c) },
@@ -96,6 +102,9 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
     fragmentShader: `
       varying vec3 vDir;
       uniform float modoCiudad;
+      uniform float modoVecindario;
+      uniform float tiempoNubes;
+      uniform float pasosNubes;
       float hashCielo(vec2 p) {
         return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
       }
@@ -111,9 +120,63 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
       uniform vec3 abajo;
       uniform vec3 solDir;
       uniform vec3 solColor;
+      float fbmCielo(vec2 p) {
+        return ruidoCielo(p) * 0.55
+             + ruidoCielo(p * 2.03 + vec2(17.3, 9.1)) * 0.28
+             + ruidoCielo(p * 4.11 + vec2(5.7, 23.4)) * 0.17;
+      }
       void main() {
         vec3 d = normalize(vDir);
         float h = d.y;
+        if (modoVecindario > 0.5) {
+          // Cielo diurno limpio con degradado azul (valores contenidos para
+          // que el bloom no lave la escena).
+          vec3 cielo = mix(vec3(0.58, 0.77, 0.93), vec3(0.15, 0.39, 0.80), smoothstep(0.0, 0.72, h));
+          float sDia = max(dot(d, normalize(vec3(0.42, 0.62, 0.32))), 0.0);
+          cielo += vec3(1.0, 0.94, 0.80) * (pow(sDia, 48.0) * 0.28 + smoothstep(0.9992, 0.9998, sDia) * 1.4);
+          // Nubes volumétricas: marcha por una capa de 0.24..0.62 de altura
+          // con ruido fbm desplazado por el viento y sombreado hacia el sol.
+          if (d.y > 0.015) {
+            float pasos = min(10.0, max(2.0, pasosNubes));
+            float h0 = 0.22;
+            float h1 = 0.64;
+            float dh = (h1 - h0) / pasos;
+            float invY = 1.0 / max(d.y, 0.035);
+            float transm = 1.0;
+            vec3 acum = vec3(0.0);
+            vec2 viento = vec2(tiempoNubes * 0.010, tiempoNubes * 0.0035);
+            float jitter = 0.5;
+            vec2 base = d.xz / (max(d.y, 0.0) + 0.38) * 2.35 + viento;
+            for (int i = 0; i < 10; i++) {
+              if (float(i) >= pasos) break;
+              float hM = h0 + dh * (float(i) + jitter);
+              vec2 p = base + vec2(hM * 0.85, hM * 0.55);
+              float n = fbmCielo(p);
+              float perfil = smoothstep(h0, h0 + 0.12, hM) * (1.0 - smoothstep(h1 - 0.16, h1, hM));
+              float dens = smoothstep(0.44, 0.68, n) * perfil;
+              if (dens > 0.002) {
+                float nl = fbmCielo(p + normalize(vec3(0.42, 0.62, 0.32)).xz * 0.20);
+                float luz = clamp(0.52 + (n - nl) * 3.0, 0.0, 1.0);
+                vec3 colNube = mix(vec3(0.42, 0.52, 0.70), vec3(0.88, 0.91, 0.95), luz);
+                colNube += vec3(1.0, 0.92, 0.78) * pow(sDia, 4.0) * 0.18;
+                float a = 1.0 - exp(-dens * dh * 22.0);
+                acum += transm * a * colNube;
+                transm *= 1.0 - a;
+                if (transm < 0.04) break;
+              }
+            }
+            cielo = cielo * transm + acum;
+          }
+          // Calima cálida en el horizonte y grano fino.
+          float calima = exp(-max(h, 0.0) * 9.0);
+          cielo = mix(cielo, vec3(0.66, 0.80, 0.90), calima * 0.30 * (1.0 - smoothstep(0.0, 0.08, h)));
+          cielo = mix(cielo, vec3(0.62, 0.76, 0.88), (1.0 - smoothstep(-0.04, 0.04, h)) * 0.72);
+          cielo = max(cielo, vec3(0.06, 0.09, 0.13));
+          float granoDia = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+          cielo += (granoDia - 0.5) * 0.004;
+          gl_FragColor = vec4(cielo, 1.0);
+          return;
+        }
         vec3 c = mix(abajo, medio, smoothstep(-0.12, 0.26, h));
         c = mix(c, arriba, smoothstep(0.22, 0.8, h));
         // Banda cálida justo sobre el horizonte.
@@ -940,10 +1003,27 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
 
   function aplicarEntorno() {
     const esCiudad = entornoActivo === 'ciudad';
+    const esVecindario = entornoActivo === 'vecindario';
     cieloMat.uniforms.modoCiudad.value = esCiudad ? 1 : 0;
-    estrellasGrupo.visible = !esCiudad;
-    grupoArena.visible = !esCiudad;
+    cieloMat.uniforms.modoVecindario.value = esVecindario ? 1 : 0;
+    estrellasGrupo.visible = !esCiudad && !esVecindario;
+    grupoArena.visible = !esCiudad && !esVecindario;
     ciudad.grupo.visible = esCiudad;
+    vecindario.grupo.visible = esVecindario;
+
+    if (esVecindario) {
+      if (entornosVivos?.vecindario) {
+        escena.environment = entornosVivos.vecindario;
+        escena.environmentIntensity = 0.68;
+      }
+      escena.background.setHex(0x6fa8da);
+      escena.fog.color.setHex(0xaac8dc);
+      escena.fog.near = 78;
+      escena.fog.far = 285;
+      cieloMat.uniforms.solDir.value.set(0.42, 0.62, 0.32).normalize();
+      cieloMat.uniforms.solColor.value.setHex(0xfff2d6);
+      return;
+    }
 
     if (esCiudad) {
       if (entornosVivos?.ciudad) {
@@ -985,7 +1065,7 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
   }
 
   function ponerEntorno(nuevo) {
-    const limpio = nuevo === 'ciudad' ? 'ciudad' : 'arena';
+    const limpio = nuevo === 'ciudad' ? 'ciudad' : nuevo === 'vecindario' ? 'vecindario' : 'arena';
     if (limpio === entornoActivo) return;
     entornoActivo = limpio;
     aplicarEntorno();
@@ -994,11 +1074,13 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
   function actualizar(dt, { vitrinaVisible = false, vitrinaEnMenu = false, enMenu = false, entorno = 'arena' } = {}) {
     ponerEntorno(entorno);
     t += dt;
+    cieloMat.uniforms.tiempoNubes.value = t;
     // El cielo acompaña a la cámara para que nunca se vea el borde de la
     // esfera al girar o desplazarse por el escenario.
     cielo.position.copy(camara.position);
 
     if (ciudad.grupo.visible) ciudad.actualizar(dt);
+    if (vecindario.grupo.visible) vecindario.actualizar(dt);
 
     if (!grupoArena.visible) return;
 
@@ -1086,6 +1168,9 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
       }
     }
     ciudad.aplicarCalidad(presetActual.id);
+    vecindario.aplicarCalidad(presetActual.id);
+    cieloMat.uniforms.pasosNubes.value =
+      presetActual.id === 'baja' ? 5 : presetActual.id === 'alta' ? 10 : 8;
     return presetActual.id;
   }
 

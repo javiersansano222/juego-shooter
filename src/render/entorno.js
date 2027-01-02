@@ -138,13 +138,71 @@ function escenaCiudad() {
   return escena;
 }
 
+function escenaVecindario() {
+  const escena = new THREE.Scene();
+  const geo = new THREE.SphereGeometry(24, 40, 24);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: {
+      arriba: { value: new THREE.Color(0x3f8fe0) },
+      medio: { value: new THREE.Color(0x9fd4fa) },
+      horizonte: { value: new THREE.Color(0xe8f4ff) },
+      suelo: { value: new THREE.Color(0x6f8f52) },
+      solDir: { value: new THREE.Vector3(0.42, 0.62, 0.32).normalize() },
+    },
+    vertexShader: `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec3 vDir;
+      uniform vec3 arriba;
+      uniform vec3 medio;
+      uniform vec3 horizonte;
+      uniform vec3 suelo;
+      uniform vec3 solDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        float h = d.y;
+        vec3 c = mix(horizonte, medio, smoothstep(0.0, 0.22, h));
+        c = mix(c, arriba, smoothstep(0.2, 0.78, h));
+        c = mix(c, suelo, smoothstep(0.02, -0.33, h));
+        float s = max(dot(d, solDir), 0.0);
+        c += vec3(1.0, 0.96, 0.86) * pow(s, 6.0) * 0.9;
+        c += vec3(1.0, 0.98, 0.92) * pow(s, 90.0) * 4.0;
+        c += vec3(0.95, 1.0, 0.86) * pow(max(-d.y, 0.0), 1.3) * 0.35;
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+  escena.add(new THREE.Mesh(geo, mat));
+  const panel = (color, intensidad, x, y, z, sx, sy) => {
+    const c = new THREE.Color(color).multiplyScalar(intensidad);
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(sx, sy),
+      new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide })
+    );
+    m.position.set(x, y, z);
+    m.lookAt(0, 0, 0);
+    escena.add(m);
+  };
+  panel(0xbfe6ff, 2.4, 8, 10, -7, 9, 4);
+  panel(0x7fc46b, 0.9, 0, -8, 2, 18, 9);
+  panel(0xfff0c8, 3.0, 4, 8, 8, 7, 5);
+  return escena;
+}
+
 export function crearEntornos(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileCubemapShader();
   const arenaEscena = escenaAtardecer();
   const ciudadEscena = escenaCiudad();
+  const vecindarioEscena = escenaVecindario();
   const arena = pmrem.fromScene(arenaEscena, 0.035).texture;
   const ciudad = pmrem.fromScene(ciudadEscena, 0.035).texture;
+  const vecindario = pmrem.fromScene(vecindarioEscena, 0.035).texture;
   arenaEscena.traverse((o) => {
     o.geometry?.dispose?.();
     o.material?.dispose?.();
@@ -153,8 +211,12 @@ export function crearEntornos(renderer) {
     o.geometry?.dispose?.();
     o.material?.dispose?.();
   });
+  vecindarioEscena.traverse((o) => {
+    o.geometry?.dispose?.();
+    o.material?.dispose?.();
+  });
   pmrem.dispose();
-  return { arena, ciudad, fuente: 'procedural' };
+  return { arena, ciudad, vecindario, fuente: 'procedural' };
 }
 
 // Entornos HDRI 2K (Poly Haven, CC0) para reflejos e iluminación indirecta
@@ -176,9 +238,16 @@ export async function cargarEntornosHDRI(renderer, { base = import.meta.env.BASE
     pmrem.compileEquirectangularShader();
     const arena = pmrem.fromEquirectangular(atardecer).texture;
     const ciudad = pmrem.fromEquirectangular(tarde).texture;
+    // El Vecindario usa un cielo diurno procedural aunque el resto venga de HDRI.
+    const escenaDia = escenaVecindario();
+    const vecindario = pmrem.fromScene(escenaDia, 0.035).texture;
+    escenaDia.traverse((o) => {
+      o.geometry?.dispose?.();
+      o.material?.dispose?.();
+    });
     atardecer.dispose();
     tarde.dispose();
-    return { arena, ciudad, fuente: 'hdri' };
+    return { arena, ciudad, vecindario, fuente: 'hdri' };
   } catch (error) {
     console.warn('HDRI no disponible; se mantienen los entornos procedurales.', error);
     return null;

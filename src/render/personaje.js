@@ -1529,9 +1529,13 @@ function montarOperadorGLB(grupo, proto, opciones) {
   let retrocesoFusil = null;
   if (opciones.arma !== false) {
     fusil = eq.fusil;
-    fusil.position.set(0.1, 1.285, 0.34);
-    fusil.rotation.set(-0.02, 0.06, -0.04);
-    fusil.scale.setScalar(0.86);
+    // Fusil encarado al hombro derecho: la culata descansa en el bolsillo del
+    // hombro (x negativa = lado derecho del modelo), el cañón apunta al frente
+    // con una leve convergencia hacia la línea de visión y las manos lo sujetan
+    // por la empuñadura y el guardamanos. Antes iba centrado sobre el pecho.
+    fusil.position.set(-0.128, 1.416, 0.297);
+    fusil.quaternion.setFromEuler(new THREE.Euler(-0.015, 0.09, 0.03, 'YXZ'));
+    fusil.scale.setScalar(0.72);
     anclar(fusil, torso);
     // Ejes de retroceso en el espacio local del hueso del torso: hacia atrás
     // (-Z del modelo) y giro de alza alrededor de +X del modelo. Así el fusil
@@ -1596,49 +1600,45 @@ export function dispararPersonaje(grupo) {
   u.fuegoTiempo = DURACION_RETROCESO;
 }
 
+// Pose de arma con el fusil encarado al hombro derecho: los hombros orientan
+// el brazo, el codo derecho dobla la mano hacia la empuñadura y el izquierdo
+// sostiene el guardamanos. Ángulos en ejes del modelo (ver `ponerHueso`).
 const POSE_ARMA = [
-  ['LeftArm', -0.25, -0.6, -0.15],
-  ['RightArm', -0.25, 0.45, 0.45],
-  ['LeftForeArm', -0.9, -0.7, 0],
-  ['RightForeArm', -0.7, 1.6, 0],
+  ['LeftShoulder', -0.287, -0.583, -0.042],
+  ['RightShoulder', -0.252, -0.025, -0.084],
+  ['LeftArm', -0.417, -0.689, -0.222],
+  ['RightArm', -0.064, 0.454, 0.142],
+  ['LeftForeArm', -0.795, -0.439, -0.010],
+  ['RightForeArm', -0.792, 1.565, -0.273],
   ['LeftHand', 0.2, 0, 0.2],
   ['RightHand', 0.2, 0, -0.1],
 ];
+
+// Cuánto retrocede cada hueso con el disparo (factor 0..1 sobre `fuego`).
+const RECOIL_ARMA = {
+  LeftShoulder: [0.015, 0.02, 0.02],
+  RightShoulder: [0.025, 0, -0.02],
+  LeftArm: [0.07, -0.05, -0.06],
+  RightArm: [0.09, 0.05, 0.06],
+  LeftForeArm: [0.12, 0.05, -0.05],
+  RightForeArm: [0.15, -0.07, 0.07],
+  LeftHand: [0.12, 0.05, 0],
+  RightHand: [0.16, -0.06, 0],
+};
 
 function aplicarPoseArma(glb, t, movimiento = 0, fuego = 0) {
   const resp = Math.sin(t * 1.6) * 0.012;
   const paso = movimiento ? Math.sin(t * 9) : 0;
   const r = fuego;
-  ponerHueso(
-    glb,
-    POSE_ARMA[0][0],
-    POSE_ARMA[0][1] + resp - 0.05 * r,
-    POSE_ARMA[0][2] - 0.03 * r,
-    POSE_ARMA[0][3] - resp * 0.5 - 0.05 * r
-  );
-  ponerHueso(
-    glb,
-    POSE_ARMA[1][0],
-    POSE_ARMA[1][1] + resp - 0.08 * r,
-    POSE_ARMA[1][2] + 0.05 * r,
-    POSE_ARMA[1][3] + resp * 0.5 + 0.06 * r
-  );
-  ponerHueso(
-    glb,
-    POSE_ARMA[2][0],
-    POSE_ARMA[2][1] - resp + paso * 0.04 - 0.14 * r,
-    POSE_ARMA[2][2] - 0.06 * r,
-    POSE_ARMA[2][3] + paso * 0.03 + 0.07 * r
-  );
-  ponerHueso(
-    glb,
-    POSE_ARMA[3][0],
-    POSE_ARMA[3][1] - resp + paso * 0.04 - 0.18 * r,
-    POSE_ARMA[3][2] + 0.1 * r,
-    POSE_ARMA[3][3] - paso * 0.03 - 0.09 * r
-  );
-  ponerHueso(glb, POSE_ARMA[4][0], POSE_ARMA[4][1] + 0.16 * r, POSE_ARMA[4][2] - 0.08 * r, POSE_ARMA[4][3]);
-  ponerHueso(glb, POSE_ARMA[5][0], POSE_ARMA[5][1] + 0.2 * r, POSE_ARMA[5][2] + 0.08 * r, POSE_ARMA[5][3]);
+  for (const [nombre, x, y, z] of POSE_ARMA) {
+    const [kx, ky, kz] = RECOIL_ARMA[nombre] ?? [0, 0, 0];
+    const esMano = nombre === 'LeftHand' || nombre === 'RightHand';
+    const esAntebrazo = nombre === 'LeftForeArm' || nombre === 'RightForeArm';
+    const respX = esMano ? 0 : resp;
+    const pasoX = esAntebrazo ? paso * 0.04 : 0;
+    const pasoZ = nombre === 'LeftForeArm' ? paso * 0.03 : nombre === 'RightForeArm' ? -paso * 0.03 : 0;
+    ponerHueso(glb, nombre, x + respX + pasoX + kx * r, y + ky * r, z + pasoZ + kz * r);
+  }
 }
 
 const _quatRetroceso = new THREE.Quaternion();

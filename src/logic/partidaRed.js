@@ -4,6 +4,7 @@
 import { ARMAS, crearProyectil, avanzarProyectiles } from './proyectiles.js';
 import { resolverArmaRed } from './arsenal.js';
 import { APARICIONES_RED } from '../mundo/ciudad.js';
+import { APARICIONES_VECINDARIO } from '../mundo/vecindario.js';
 import {
   EQUIPO_AMBAR,
   EQUIPO_CIAN,
@@ -14,6 +15,7 @@ import {
   equipoDeIndice,
   limiteDeModo,
   nombreEquipo,
+  normalizarMapaRed,
   normalizarModoRed,
   siguienteAparicion,
 } from './modosRed.js';
@@ -32,10 +34,12 @@ export {
   LIMITE_EQUIPOS_RED,
   LIMITE_RED,
   MAX_JUGADORES_RED,
+  MAPAS_RED,
   MODOS_RED,
   equipoDeIndice,
   limiteDeModo,
   nombreEquipo,
+  normalizarMapaRed,
   normalizarModoRed,
   siguienteAparicion,
 } from './modosRed.js';
@@ -46,12 +50,17 @@ export const ALCANCE_ORIGEN_RED = 3;
 
 // Las apariciones viven en el mapa (mundo/ciudad.js): 30 puntos alrededor del
 // Distrito 09 ampliado, intercalados por equipo (par = Cian, impar = Ámbar).
-export { APARICIONES_RED };
+export { APARICIONES_RED, APARICIONES_VECINDARIO };
 
-function crearJugador(id, nombre, indice, opciones = {}, modo = 'todos') {
+export function aparicionesDeMapa(mapa) {
+  return normalizarMapaRed(mapa) === 'vecindario' ? APARICIONES_VECINDARIO : APARICIONES_RED;
+}
+
+function crearJugador(id, nombre, indice, opciones = {}, modo = 'todos', mapa = 'distrito') {
   const clase = normalizarClase(opciones?.clase);
   const vida = vidaDeClase(clase);
   const modoLimpio = normalizarModoRed(modo);
+  const totalApariciones = aparicionesDeMapa(mapa).length;
   const n = Math.max(0, Math.floor(Number(indice) || 0));
   const equipo =
     modoLimpio === 'equipos'
@@ -73,7 +82,7 @@ function crearJugador(id, nombre, indice, opciones = {}, modo = 'todos') {
     respawnEn: 0,
     disparoEn: -Infinity,
     ultimaPos: null,
-    aparicion: Math.abs(n) % APARICIONES_RED.length,
+    aparicion: Math.abs(n) % totalApariciones,
     proteccion: 0,
     // Escudo cinético de la Pesada sincronizado desde su pestaña (0 = inactivo).
     escudo: 0,
@@ -83,13 +92,16 @@ function crearJugador(id, nombre, indice, opciones = {}, modo = 'todos') {
 export function crearPartidaRed({
   limite = null,
   modo = 'todos',
+  mapa = 'distrito',
   jugadores = [],
   ahora = Date.now(),
 } = {}) {
   const modoLimpio = normalizarModoRed(modo);
+  const mapaLimpio = normalizarMapaRed(mapa);
   const partida = {
     tipo: 'red',
     modo: modoLimpio,
+    mapa: mapaLimpio,
     limite: Math.max(1, Math.floor(Number(limite) || limiteDeModo(modoLimpio))),
     estado: 'espera',
     tiempo: 0,
@@ -107,7 +119,7 @@ export function crearPartidaRed({
     if (indice >= MAX_JUGADORES_RED) break;
     const id = String(j.id);
     if (partida.jugadores[id]) continue;
-    partida.jugadores[id] = crearJugador(id, j.nombre, indice, j, modoLimpio);
+    partida.jugadores[id] = crearJugador(id, j.nombre, indice, j, modoLimpio, mapaLimpio);
     indice += 1;
   }
   return partida;
@@ -145,7 +157,7 @@ export function agregarJugadorRed(partida, jugador, ahora = Date.now()) {
   if (partida.estado === 'terminada') return null;
   if (Object.keys(partida.jugadores).length >= MAX_JUGADORES_RED) return null;
   const indice = Object.keys(partida.jugadores).length;
-  const nuevo = crearJugador(id, jugador.nombre, indice, jugador, partida.modo);
+  const nuevo = crearJugador(id, jugador.nombre, indice, jugador, partida.modo, partida.mapa);
   partida.jugadores[id] = nuevo;
   partida.actualizado = ahora;
   return nuevo;
@@ -270,7 +282,7 @@ export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora
         jugador.vida = jugador.vidaMax;
         jugador.escudo = 0;
         jugador.proteccion = PROTECCION_RED;
-        jugador.aparicion = siguienteAparicion(jugador.aparicion, modo, APARICIONES_RED.length);
+        jugador.aparicion = siguienteAparicion(jugador.aparicion, modo, aparicionesDeMapa(partida.mapa).length);
         eventos.renacimientos.push({
           id: jugador.id,
           aparicion: jugador.aparicion,
@@ -423,6 +435,7 @@ export function serializarPartidaRed(partida) {
   return {
     estado: partida.estado,
     modo: normalizarModoRed(partida.modo),
+    mapa: normalizarMapaRed(partida.mapa),
     limite: partida.limite,
     tiempo: partida.tiempo,
     ganador: partida.ganador ? { ...partida.ganador } : null,
@@ -451,9 +464,12 @@ export function serializarPartidaRed(partida) {
 
 export function partidaDesdeSnapshotRed(snapshot, { ahora = Date.now() } = {}) {
   const modo = normalizarModoRed(snapshot?.modo);
+  const mapa = normalizarMapaRed(snapshot?.mapa);
+  const totalApariciones = aparicionesDeMapa(mapa).length;
   const partida = {
     tipo: 'red',
     modo,
+    mapa,
     limite: Math.max(1, Math.floor(Number(snapshot?.limite) || limiteDeModo(modo))),
     estado: snapshot?.estado ?? 'espera',
     tiempo: Number(snapshot?.tiempo) || 0,
@@ -469,12 +485,12 @@ export function partidaDesdeSnapshotRed(snapshot, { ahora = Date.now() } = {}) {
   };
   for (const j of snapshot?.jugadores ?? []) {
     if (!j || j.id == null) continue;
-    const aparicion = Math.abs(Number(j.aparicion) || 0) % APARICIONES_RED.length;
+    const aparicion = Math.abs(Number(j.aparicion) || 0) % totalApariciones;
     const base = crearJugador(j.id, j.nombre, aparicion, {
       clase: j.clase,
       camuflaje: j.camuflaje,
       equipo: j.equipo,
-    }, modo);
+    }, modo, mapa);
     partida.jugadores[String(j.id)] = {
       ...base,
       puntos: Math.max(0, Math.floor(Number(j.puntos) || 0)),
@@ -519,6 +535,7 @@ export function resumenJugadorRed(fuente, id) {
     ganador: fuente?.ganador ?? null,
     nombre: propio?.nombre ?? 'UNIDAD',
     modo,
+    mapa: normalizarMapaRed(fuente?.mapa),
     equipo: modo === 'equipos' ? (propio?.equipo ?? null) : null,
     puntosEquipo,
     equipoGanador: fuente?.ganador?.equipo ?? null,

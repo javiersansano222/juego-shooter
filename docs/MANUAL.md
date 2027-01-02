@@ -1,4 +1,4 @@
-# Manual de IRON VEIL 1.4.1
+# Manual de IRON VEIL 1.5.0
 
 Guía para jugar, configurar y solucionar problemas. Para el detalle técnico y de diseño consulta el
 [README](../README.md), la [guía de defensa](DEFENSA.md) y el [historial de cambios](../CHANGELOG.md).
@@ -14,8 +14,8 @@ Guía para jugar, configurar y solucionar problemas. Para el detalle técnico y 
 
 **Opción A — paquete publicado (recomendada)**
 
-1. Descarga `iron-veil-1.4.1-web.zip` desde la release:
-   https://github.com/javiersansano222/juego-shooter/releases/tag/v1.4.1
+1. Descarga `iron-veil-1.5.0-web.zip` desde la release:
+   https://github.com/javiersansano222/juego-shooter/releases/tag/v1.5.0
 2. Descomprímelo y, desde esa carpeta, ejecuta `python Vatio` (Python 3). El lanzador sirve `dist/` en
    `127.0.0.1` y abre el juego en una ventana del navegador.
 3. Alternativa sin lanzador: sirve la carpeta `dist/` con cualquier servidor estático, por ejemplo
@@ -46,8 +46,8 @@ Si el puerto 5173 está ocupado por un servidor anterior, ciérralo antes de vol
 | Cuenta atrás | 3-2-1-¡YA! en misiones de puntos y multijugador |
 | Partida | Juego activo con HUD, objetivo, vida, arma y marcador |
 | Pausa | Solo en campaña: congela la partida y ofrece reanudar, reiniciar, ajustes, ayuda o salir |
-| Resultado | Medalla, datos, clasificación, barra de XP y desbloqueos |
-| Multijugador | Menú de sala, vestíbulo con código y selector de modo (hasta 30 operativos), partida a 10 o duelo por equipos a 20, y ranking local |
+| Resultado | Medalla, datos, podio con el top 3, clasificación completa, barra de XP y desbloqueos |
+| Multijugador | Menú de sala, vestíbulo con código, selector de modo y de mapa (Distrito 09 / Vecindario, hasta 30 operativos), partida a 10 o duelo por equipos a 20, podio final y ranking local |
 
 ## 3. Controles
 
@@ -145,11 +145,12 @@ placa pectoral en Pesada, mochila con antena y brazalete en Explorador, cargador
    operativos** (`x / 30 OPERATIVOS` en el vestíbulo).
 2. En la primera pestaña: **MULTIJUGADOR → CREAR SALA**. Se genera un código de 4 letras.
 3. En las demás: **MULTIJUGADOR**, escribe el código y pulsa **UNIRSE**.
-4. El **anfitrión** (el jugador más antiguo) elige el **MODO DE PARTIDA** y pulsa **EMPEZAR PARTIDA** (o
-   **EMPEZAR DUELO**) cuando hay al menos dos unidades. Los invitados ven el modo sincronizado pero no
-   pueden cambiarlo.
-5. Al terminar se muestra la clasificación y el anfitrión guarda el resultado en el ranking local
-   (`vatio:ranking:v1`).
+4. El **anfitrión** (el jugador más antiguo) elige el **MODO DE PARTIDA**, el **MAPA** (Distrito 09 o Vecindario) y
+   pulsa **EMPEZAR PARTIDA** (o **EMPEZAR DUELO**) cuando hay al menos dos unidades. Los invitados ven el modo
+   y el mapa sincronizados pero no pueden cambiarlos.
+5. Al terminar se muestra el **podio con el top 3** de la partida (1.º al centro en dorado, 2.º a la izquierda en
+   plata y 3.º a la derecha en bronce), la clasificación completa y el anfitrión guarda el resultado en el
+   ranking local (`vatio:ranking:v1`).
 
 **Modos de partida**
 
@@ -158,16 +159,26 @@ placa pectoral en Pesada, mochila con antena y brazalete en Explorador, cargador
 | Todos contra todos | Primero a **10 bajas** | Sin equipos | Cada operativo suma sus propias bajas |
 | Duelo por equipos | Primero a **20 bajas de equipo** | **CIAN** (sur/este) vs **ÁMBAR** (norte/oeste), 15 apariciones cada uno | Equipos alternos por índice ordenado de sala; sin fuego amigo (las balas atraviesan a los compañeros); el respawn conserva el bando y avanza dos apariciones en el anillo |
 
-- El mapa es el **Distrito 09 ampliado (280×280 m)**: casco antiguo, anillo exterior, dos pasarelas, dos
-  escalerillas a azoteas y 30 puntos de aparición repartidos entre ambos bandos.
+**Mapas**
+
+- **Distrito 09 (280 × 280 m):** ciudad neón de noche con casco antiguo, anillo exterior, dos pasarelas, dos
+  escalerillas a azoteas, contenedores y coches de cobertura, y 30 puntos de aparición repartidos entre ambos
+  bandos.
+- **Vecindario (120 × 120 m, desde la 1.5.0):** barrio residencial diurno con 10 casas con porche, parque
+  central con fuente, gazebo octogonal y torre de juegos con escalera y tobogán, 24 árboles, 4 coches, bancos,
+  farolas, setos y vallas blancas, césped y flores, partículas de agua y pétalos y nubes volumétricas. Tiene su
+  propio sol con sombras dinámicas y 30 apariciones libres (15 por equipo). El anfitrión lo elige en el
+  vestíbulo y el cambio se sincroniza al instante con toda la sala; el fondo del vestíbulo muestra el mapa
+  elegido.
 - El marcador del HUD muestra CIAN a la izquierda y ÁMBAR a la derecha, con `· TÚ` en el bando propio y el
   objetivo «PRIMERO A 20»; la tabla lateral lista hasta 30 jugadores ordenados por bando y el resultado
-  declara el equipo ganador y la clasificación con distintivos.
+  declara el equipo ganador, la clasificación con distintivos y el podio de los tres mejores.
 - El host simula las reglas y las balas, valida cadencia, origen y propiedad del arma, y envía estado a 5 Hz;
-  los clientes envían posición e input a 15 Hz e interpolan 100 ms en el pasado. El modo viaja en el
-  vestíbulo (evento `modo` y latido del anfitrión) y en cada snapshot de partida.
+  los clientes envían posición e input a 15 Hz e interpolan 100 ms en el pasado. El modo y el mapa viajan en el
+  vestíbulo (eventos `modo` y `mapa` y latido del anfitrión) y en cada snapshot de partida.
 - Si el anfitrión cierra su pestaña, el siguiente jugador hereda la partida con el último snapshot (modo,
-  puntos de equipo y bandos incluidos) y puede cambiar el modo de la sala si vuelve al vestíbulo.
+  mapa, puntos de equipo y bandos incluidos) y puede cambiar el modo o el mapa de la sala si vuelve al
+  vestíbulo.
 - Clase y camuflaje se comparten al entrar y en cada snapshot; el host resuelve el arma con el `armaId`
   validado contra la dotación de la clase.
 - Supabase es opcional: el adaptador y `supabase/ranking.sql` (con RLS) están listos, sin conexión por
@@ -237,7 +248,7 @@ al instante y se guardan en `localStorage` (`vatio:ajustes:v1`); los gráficos u
 
 ## 11. Créditos y licencias
 
-- **IRON VEIL** es un proyecto propio (código y diseño). Versión 1.4.1.
+- **IRON VEIL** es un proyecto propio (código y diseño). Versión 1.5.0.
 - **Poly Haven (CC0):** HDRI 2K, asfalto y props GLB (banco, papelera, aire acondicionado).
 - **ambientCG (CC0):** fachadas, hormigón y texturas de armas (`Metal009`, `Plastic006`).
 - **Grab3D (CC0):** *Sci-Fi Soldier* riggeado, base del operativo GLB.

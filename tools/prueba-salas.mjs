@@ -129,6 +129,47 @@ await prueba('dos clientes se ven, se mueven y el anfitrión coincide', async ()
   }
 });
 
+await prueba('la sala sincroniza el mapa y solo el anfitrión lo cambia', async () => {
+  const eventosB = [];
+  const a = crearSalaLocal({ codigo: 'MAPX', nombre: 'UNIDAD-AAA' });
+  await esperar(5);
+  const b = crearSalaLocal({
+    codigo: 'MAPX',
+    nombre: 'UNIDAD-BBB',
+    alEvento: (e) => eventosB.push(e),
+  });
+  try {
+    a.entrar();
+    b.entrar();
+    await esperar(250);
+    afirmar(a.mapa === 'distrito' && b.mapa === 'distrito', 'la sala debería empezar en el Distrito 09');
+    afirmar(b.cambiarMapa('vecindario') === false, 'un invitado no debería poder cambiar el mapa');
+    await esperar(80);
+    afirmar(a.mapa === 'distrito' && b.mapa === 'distrito', 'el intento del invitado no cambia el mapa');
+
+    afirmar(a.cambiarMapa('vecindario') === true, 'el anfitrión debería poder elegir el Vecindario');
+    await esperar(220);
+    afirmar(a.mapa === 'vecindario' && b.mapa === 'vecindario', 'B debería recibir el mapa Vecindario');
+
+    a.iniciarPartida({ limite: 10, inicio: 4000, modo: 'todos', mapa: 'vecindario' });
+    await esperar(120);
+    const inicio = eventosB.find((e) => e.tipo === 'empezar');
+    afirmar(
+      !!inicio && inicio.mapa === 'vecindario' && inicio.modo === 'todos' && inicio.limite === 10,
+      'el evento de inicio debería llevar el mapa elegido'
+    );
+    a.salir();
+    await esperar(250);
+    afirmar(
+      b.esAnfitrion && b.mapa === 'vecindario' && b.cambiarMapa('distrito') === true && b.mapa === 'distrito',
+      'el nuevo anfitrión conserva el mapa y puede cambiarlo'
+    );
+  } finally {
+    a.salir();
+    b.salir();
+  }
+});
+
 await prueba('la sala rechaza un código inválido', () => {
   let fallo = false;
   try {

@@ -342,6 +342,34 @@ export function crearHUD({ alMenu = null } = {}) {
     .resultado .ranking .puesto { width: 16px; color: #7189b1; font-size: 10px; }
     .resultado .ranking .quien { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .resultado .ranking .puntos { color: var(--v-ambar); font-weight: 700; }
+    .resultado .ranking .podio { display: flex; align-items: flex-end; justify-content: center; gap: 10px;
+                                  margin: 8px 0 14px; padding: 8px 6px 0; }
+    .resultado .ranking .podio-puesto { flex: 1 1 0; max-width: 150px; min-width: 0; display: flex;
+                                         flex-direction: column; align-items: center; text-align: center; }
+    .resultado .ranking .podio-medalla { width: 30px; height: 30px; margin-bottom: 5px; border-radius: 50%;
+                                          display: grid; place-items: center; font-size: 12px; font-weight: 800;
+                                          color: #17130a; border: 2px solid rgba(255, 255, 255, 0.5);
+                                          box-shadow: 0 0 18px rgba(255, 209, 102, 0.35); }
+    .resultado .ranking .podio-nombre { max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+                                         white-space: nowrap; color: #f2faff; font-size: 12px; font-weight: 700; }
+    .resultado .ranking .podio-puntos { margin-top: 1px; color: var(--v-ambar); font-size: 11px; font-weight: 700; }
+    .resultado .ranking .podio-equipo { margin-top: 3px; }
+    .resultado .ranking .podio-bloque { width: 100%; margin-top: 7px; border-radius: 7px 7px 0 0;
+                                         display: grid; place-items: center; font-size: 18px; font-weight: 800;
+                                         color: rgba(17, 15, 9, 0.72); border: 1px solid rgba(255, 255, 255, 0.28);
+                                         border-bottom: 0; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+    .resultado .ranking .podio-puesto.primero .podio-bloque { height: 78px;
+      background: linear-gradient(180deg, #ffe89a, #ffc24a 55%, #c98a1c); }
+    .resultado .ranking .podio-puesto.primero .podio-medalla {
+      background: linear-gradient(160deg, #fff3b8, #ffc94d); color: #3a2704; }
+    .resultado .ranking .podio-puesto.segundo .podio-bloque { height: 58px;
+      background: linear-gradient(180deg, #eef4ff, #b9c7dd 55%, #7e8fa8); }
+    .resultado .ranking .podio-puesto.segundo .podio-medalla {
+      background: linear-gradient(160deg, #ffffff, #b8c7de); color: #263041; }
+    .resultado .ranking .podio-puesto.tercero .podio-bloque { height: 44px;
+      background: linear-gradient(180deg, #ffd0a6, #d98b55 55%, #9b5a2c); }
+    .resultado .ranking .podio-puesto.tercero .podio-medalla {
+      background: linear-gradient(160deg, #ffd6ad, #cc7e45); color: #3a1d08; }
 
     .resultado .r-caja-der { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
     .resultado .desbloqueos { padding: 14px 14px 13px; text-align: left; color: #d3e4ff; font-size: 11px; line-height: 1.5;
@@ -826,7 +854,12 @@ export function crearHUD({ alMenu = null } = {}) {
       tabla.innerHTML = '';
       const titulo = document.createElement('div');
       titulo.className = 'tabla-titulo';
-      titulo.textContent = modo === 'equipos' ? 'TABLA · DUELO POR EQUIPOS' : 'TABLA · DISTRITO 09';
+      titulo.textContent =
+        modo === 'equipos'
+          ? 'TABLA · DUELO POR EQUIPOS'
+          : opciones?.mapa === 'vecindario'
+            ? 'TABLA · VECINDARIO'
+            : 'TABLA · DISTRITO 09';
       tabla.appendChild(titulo);
       const orden = [...jugadores].sort(
         (a, b) =>
@@ -898,11 +931,14 @@ export function crearHUD({ alMenu = null } = {}) {
       }
       rRanking.innerHTML = '';
       if (def.clasificacion?.length) {
-        const titulo = document.createElement('div');
-        titulo.className = 'titulo';
-        titulo.textContent = 'CLASIFICACIÓN DE LA PARTIDA';
-        rRanking.appendChild(titulo);
-        def.clasificacion.forEach((j, i) => {
+        const crearChipEquipo = (j) => {
+          if (j.equipo !== 0 && j.equipo !== 1) return null;
+          const equipo = document.createElement('span');
+          equipo.className = `equipo ${j.equipo === 0 ? 'cian' : 'ambar'}`;
+          equipo.textContent = j.equipo === 0 ? 'CIAN' : 'ÁMBAR';
+          return equipo;
+        };
+        const filaRanking = (j, i) => {
           const fila = document.createElement('div');
           fila.className = 'fila';
           const puesto = document.createElement('span');
@@ -912,17 +948,60 @@ export function crearHUD({ alMenu = null } = {}) {
           quien.className = 'quien';
           quien.textContent = j.nombre;
           fila.append(puesto, quien);
-          if (j.equipo === 0 || j.equipo === 1) {
-            const equipo = document.createElement('span');
-            equipo.className = `equipo ${j.equipo === 0 ? 'cian' : 'ambar'}`;
-            equipo.textContent = j.equipo === 0 ? 'CIAN' : 'ÁMBAR';
-            fila.appendChild(equipo);
-          }
+          const chip = crearChipEquipo(j);
+          if (chip) fila.appendChild(chip);
           const puntos = document.createElement('span');
           puntos.className = 'puntos';
           puntos.textContent = `${j.puntos} pts`;
           fila.append(puntos);
-          rRanking.appendChild(fila);
+          return fila;
+        };
+        // Podio con los tres mejores de la partida: 2.º a la izquierda, 1.º en
+        // el centro sobre el bloque más alto y 3.º a la derecha.
+        const tituloPodio = document.createElement('div');
+        tituloPodio.className = 'titulo';
+        tituloPodio.textContent = 'PODIO · TOP 3 DE LA PARTIDA';
+        rRanking.appendChild(tituloPodio);
+        const podio = document.createElement('div');
+        podio.className = 'podio';
+        const top = def.clasificacion.slice(0, 3);
+        const orden = top.length >= 3 ? [1, 0, 2] : top.map((_, i) => i);
+        const ordinales = ['1.º', '2.º', '3.º'];
+        const clasesPodio = ['primero', 'segundo', 'tercero'];
+        for (const i of orden) {
+          const j = top[i];
+          const puesto = document.createElement('div');
+          puesto.className = `podio-puesto ${clasesPodio[i]}`;
+          puesto.dataset.puesto = String(i + 1);
+          const medalla = document.createElement('div');
+          medalla.className = 'podio-medalla';
+          medalla.textContent = `${i + 1}`;
+          const nombre = document.createElement('div');
+          nombre.className = 'podio-nombre';
+          nombre.textContent = j.nombre;
+          const puntos = document.createElement('div');
+          puntos.className = 'podio-puntos';
+          puntos.textContent = `${j.puntos} pts`;
+          puesto.append(medalla, nombre, puntos);
+          const chip = crearChipEquipo(j);
+          if (chip) {
+            chip.classList.add('podio-equipo');
+            puesto.appendChild(chip);
+          }
+          const bloque = document.createElement('div');
+          bloque.className = 'podio-bloque';
+          bloque.textContent = ordinales[i];
+          puesto.appendChild(bloque);
+          podio.appendChild(puesto);
+        }
+        rRanking.appendChild(podio);
+
+        const tituloLista = document.createElement('div');
+        tituloLista.className = 'titulo';
+        tituloLista.textContent = 'CLASIFICACIÓN DE LA PARTIDA';
+        rRanking.appendChild(tituloLista);
+        def.clasificacion.forEach((j, i) => {
+          rRanking.appendChild(filaRanking(j, i));
         });
       }
       rDesbloqueos.innerHTML = '';

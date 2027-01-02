@@ -1,4 +1,4 @@
-// Comprobaciones de publicación 1.4.1: coherencia de versión, scripts,
+// Comprobaciones de publicación 1.5.0: coherencia de versión, scripts,
 // documentación, recursos críticos y limpieza del árbol de trabajo.
 // Se ejecuta dentro de `npm run pruebas`.
 import fs from 'node:fs';
@@ -29,15 +29,15 @@ const lock = JSON.parse(leer('package-lock.json'));
 const versionSrc = leer('src/version.js');
 const versionModulo = /export const VERSION = '([^']+)'/.exec(versionSrc)?.[1];
 
-prueba('la versión 1.4.1 coincide en paquete, lockfile, módulo y HTML', () => {
-  afirmar(pkg.version === '1.4.1', 'package.json no está en 1.4.1');
-  afirmar(lock.version === '1.4.1' && lock.packages?.['']?.version === '1.4.1', 'package-lock.json no está en 1.4.1');
-  afirmar(versionModulo === '1.4.1', 'src/version.js no declara VERSION 1.4.1');
-  afirmar(leer('index.html').includes('<meta name="version" content="1.4.1" />'), 'index.html no declara la versión 1.4.1');
+prueba('la versión 1.5.0 coincide en paquete, lockfile, módulo y HTML', () => {
+  afirmar(pkg.version === '1.5.0', 'package.json no está en 1.5.0');
+  afirmar(lock.version === '1.5.0' && lock.packages?.['']?.version === '1.5.0', 'package-lock.json no está en 1.5.0');
+  afirmar(versionModulo === '1.5.0', 'src/version.js no declara VERSION 1.5.0');
+  afirmar(leer('index.html').includes('<meta name="version" content="1.5.0" />'), 'index.html no declara la versión 1.5.0');
 });
 
 prueba('los scripts y dependencias de desarrollo y producción están completos', () => {
-  for (const script of ['dev', 'start', 'build', 'preview', 'pruebas', 'humo', 'simular', 'captura', 'armas']) {
+  for (const script of ['dev', 'start', 'build', 'preview', 'pruebas', 'humo', 'simular', 'captura', 'armas', 'vecindario']) {
     afirmar(typeof pkg.scripts?.[script] === 'string' && pkg.scripts[script].length > 0, `falta el script ${script}`);
   }
   afirmar(pkg.scripts.pruebas.includes('prueba-release.mjs'), 'npm run pruebas no incluye prueba-release');
@@ -60,8 +60,8 @@ prueba('la documentación de publicación, manual y defensa existe y está compl
     afirmar(tamano(archivo) >= minimo, `${archivo} parece incompleto (${tamano(archivo)} bytes)`);
   }
   const readme = leer('README.md');
-  afirmar(readme.includes('1.4.1'), 'README no menciona la versión 1.4.1');
-  afirmar(readme.includes('releases/tag/v1.4.1'), 'README no enlaza la release v1.4.1');
+  afirmar(readme.includes('1.5.0'), 'README no menciona la versión 1.5.0');
+  afirmar(readme.includes('releases/tag/v1.5.0'), 'README no enlaza la release v1.5.0');
   afirmar(readme.includes('docs/MANUAL.md') && readme.includes('docs/DEFENSA.md'), 'README no enlaza manual y defensa');
   const manual = leer('docs/MANUAL.md').toLowerCase();
   afirmar(manual.includes('wall-run') && manual.includes('multijugador'), 'el manual no cubre movimiento y multijugador');
@@ -73,6 +73,8 @@ prueba('la documentación de publicación, manual y defensa existe y está compl
 
 prueba('los recursos críticos de la release están presentes', () => {
   const recursos = [
+    'public/modelos/vecindario/vecindario.glb',
+    'tools/blender_vecindario.py',
     'public/modelos/personaje/operativo.glb',
     'public/modelos/armas/vk7.glb',
     'public/modelos/armas/k9.glb',
@@ -98,7 +100,7 @@ prueba('los recursos críticos de la release están presentes', () => {
 prueba('el lanzador y el árbol del proyecto están listos para publicar', () => {
   afirmar(existe('Vatio'), 'falta el lanzador Vatio');
   const lanzador = leer('Vatio');
-  afirmar(lanzador.includes('IRON VEIL 1.4.1') && lanzador.includes('"dist"'), 'el lanzador no apunta a dist/ ni muestra IRON VEIL 1.4.1');
+  afirmar(lanzador.includes('IRON VEIL 1.5.0') && lanzador.includes('"dist"'), 'el lanzador no apunta a dist/ ni muestra IRON VEIL 1.5.0');
   for (const temporal of ['rig-test.html', 'ver.html', 'muerte-test.html', 'tools/_tmp_s7.mjs']) {
     afirmar(!existe(temporal), `queda un archivo temporal de pruebas: ${temporal}`);
   }

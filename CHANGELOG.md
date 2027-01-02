@@ -4,6 +4,34 @@ Todas las versiones relevantes del proyecto. El detalle de sesiones y fases vive
 [README.md](README.md) y [diseno.md](diseno.md); el manual de juego está en
 [docs/MANUAL.md](docs/MANUAL.md) y la guía de exposición en [docs/DEFENSA.md](docs/DEFENSA.md).
 
+## [1.5.0] — 2027-01-02 — «Vecindario, podio y arma al hombro»
+
+Nuevo mapa multijugador modelado con Blender, podio con el top 3 de la partida y corrección del arma en tercera persona.
+
+### Podio de la partida
+
+- **`src/ui/hud.js`:** la pantalla de resultado muestra un podio con los tres mejores jugadores (1.º en el bloque central dorado, 2.º a la izquierda en plata y 3.º a la derecha en bronce), con medalla, nombre, puntos y distintivo de equipo cuando se juega por bandos. Debajo se mantiene la clasificación completa. Con dos jugadores se muestran solo los dos primeros puestos.
+
+### Fusil al hombro
+
+- **`src/render/personaje.js`:** el fusil en tercera persona deja de estar centrado sobre el pecho y pasa a ir encarado al hombro derecho: culata en el hombro, cañón con leve convergencia, mano derecha en la empuñadura y izquierda en el guardamanos. `POSE_ARMA` incluye hombros, brazos, antebrazos y manos; el arma se ancla a escala 0,72 en `(-0,128; 1,416; 0,297)`. Se conserva el retroceso de disparo de la 1.4.1.
+
+### Mapa Vecindario (multijugador)
+
+- **Datos puros (`src/mundo/vecindario.js`):** barrio residencial de 120 × 120 m con 10 casas (4 grandes, 2 laterales y 4 pequeñas), porches, 4 coches, 8 setos con cuatro entradas al parque, 16 vallas blancas, fuente central, gazebo octogonal, torre de juegos con escalera y tobogán, 8 bancos, 12 farolas y 24 árboles. 113 cajas de colisión y 30 apariciones libres (15 por equipo).
+- **Modelos con Blender (`tools/blender_vecindario.py`, `npm run vecindario`):** Blender 4.2 exporta `public/modelos/vecindario/vecindario.glb` con las plantillas `PROP_*`: casas con tejado a dos aguas, porche, ventanas, puertas, chimenea y materiales por nombre; fuente hueca, gazebo, juegos, dos árboles, banco, farola, buzón, coche y arbusto.
+- **Render (`src/render/vecindario.js`):** `InstancedMesh` para casas (color por instancia de pared y tejado), árboles del mapa y del anillo lejano, bancos, farolas, coches, buzones, arbustos, setos, vallas (~miles de piezas), ~1.700 matas de césped con viento en shader y flores con color por instancia. Materiales PBR procedurales (césped, tabla horizontal, teja, madera, corteza, piedra, metal, cristal físico, agua transparente) y texturas de asfalto y pavimento. Sol propio con sombra ortogonal ±64 m, luces de relleno y entorno PMREM diurno (`src/render/entorno.js`).
+- **Nubes volumétricas y partículas:** el cielo de `src/render/escena.js` añade un modo Vecindario con nubes volumétricas raymarched (fbm animado por viento, sombreado hacia el sol y transmisión; 8 pasos en MEDIA, 5 en BAJA y 10 en ALTA). `vecindario.js` añade 150 partículas de agua en la fuente y 320 pétalos/polen animados en el vertex shader. `pixel.js` incorpora etalonaje diurno y bloom moderado para este entorno.
+- **Vestíbulo y red:** `MAPAS_RED` y `normalizarMapaRed` (`src/logic/modosRed.js`); el anfitrión elige Distrito 09 o Vecindario en el vestíbulo y `salaLocal` lo sincroniza (latido y evento `mapa`). `partidaRed` guarda el mapa en la partida y en los snapshots (se conserva al heredar el anfitrión) y usa `APARICIONES_VECINDARIO`; `main.js` cambia el escenario, la cámara aérea, colisiones, reapariciones y textos de HUD/entrada/tabla/resultado.
+- **Medido en navegador (1280×720, RX 6600):** ~145–152 llamadas de dibujo, ~133 k triángulos y 75 fps con vsync en el Vecindario.
+
+### Pruebas y publicación
+
+- `npm run pruebas`: 8 suites, **111 comprobaciones** (3 nuevas: sincronización del mapa en la sala; estructura, apariciones libres y 120×120 del Vecindario; mapa y apariciones en partida/snapshot).
+- `npm run humo`: **116 comprobaciones** (selector de mapa y sincronización host/invitado, cambio de escenario, podio en resultado y en equipos).
+- `npm run build` verificado. Capturas nuevas `sesion-13-vecindario.png`, `sesion-13-vecindario-aerea.png` y `sesion-13-vestibulo-vecindario.png`.
+- Versión **1.5.0** en paquete, lockfile, `src/version.js`, HTML, `Vatio`, API y menú; documentación y `prueba-release` actualizadas; tag `v1.5.0` y release de GitHub con `iron-veil-1.5.0-web.zip`.
+
 ## [1.4.1] — 2027-01-02 — «Animación de disparo en personajes»
 
 Los operativos en tercera persona (bots y jugadores remotos) dejan de verse estáticos al disparar: el arma

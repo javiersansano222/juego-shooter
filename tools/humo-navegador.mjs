@@ -79,8 +79,8 @@ try {
     'la portada da paso al menú principal de IRON VEIL con el botón Jugar'
   );
   afirmar(
-    titulo.version === versionPaquete && versionPaquete === '1.4.1' &&
-      titulo.pie.includes('v1.4.1') && titulo.versionMenu.includes('v1.4.1'),
+    titulo.version === versionPaquete && versionPaquete === '1.5.0' &&
+      titulo.pie.includes('v1.5.0') && titulo.versionMenu.includes('v1.5.0'),
     `la versión de publicación coincide en paquete, API y menú (v${titulo.version})`
   );
   await pagina.screenshot({ path: 'capturas/sesion-06-titulo.png' });
@@ -1142,15 +1142,15 @@ try {
   await pagina.screenshot({ path: 'capturas/sesion-06-vestibulo.png' });
 
   const lobbyModos = await pagina.evaluate(`({
-    botones: [...document.querySelectorAll('.lobby-modo-btn')].map((b) => b.dataset.modo),
-    activo: document.querySelector('.lobby-modo-btn.activa')?.dataset.modo,
+    botones: [...document.querySelectorAll('.lobby-modo-btn[data-modo]')].map((b) => b.dataset.modo),
+    activo: document.querySelector('.lobby-modo-btn[data-modo].activa')?.dataset.modo,
     capacidad: document.querySelector('.lobby-capacidad')?.textContent ?? '',
     max: juego.maxJugadoresRed,
     nota: document.querySelector('.lobby-modo-nota')?.textContent ?? '',
   })`);
   const lobbyModosB = await paginaB.evaluate(`({
-    deshabilitados: [...document.querySelectorAll('.lobby-modo-btn')].every((b) => b.disabled),
-    activo: document.querySelector('.lobby-modo-btn.activa')?.dataset.modo,
+    deshabilitados: [...document.querySelectorAll('.lobby-modo-btn[data-modo]')].every((b) => b.disabled),
+    activo: document.querySelector('.lobby-modo-btn[data-modo].activa')?.dataset.modo,
   })`);
   afirmar(
     lobbyModos.botones.join(',') === 'todos,equipos' && lobbyModos.activo === 'todos' &&
@@ -1159,18 +1159,64 @@ try {
     'el vestíbulo ofrece los dos modos, el aforo de 30 y solo el anfitrión puede cambiarlos'
   );
 
+  const lobbyMapas = await pagina.evaluate(`({
+    botones: [...document.querySelectorAll('.lobby-mapa-btn')].map((b) => b.dataset.mapa),
+    activo: document.querySelector('.lobby-mapa-btn.activa')?.dataset.mapa ?? null,
+    nota: document.querySelector('.lobby-mapa-nota')?.textContent ?? '',
+  })`);
+  const lobbyMapasB = await paginaB.evaluate(`({
+    deshabilitados: [...document.querySelectorAll('.lobby-mapa-btn')].every((b) => b.disabled),
+    activo: document.querySelector('.lobby-mapa-btn.activa')?.dataset.mapa ?? null,
+  })`);
+  afirmar(
+    lobbyMapas.botones.join(',') === 'distrito,vecindario' && lobbyMapas.activo === 'distrito' &&
+      lobbyMapas.nota.length > 20 && lobbyMapasB.deshabilitados && lobbyMapasB.activo === 'distrito',
+    'el vestíbulo ofrece Distrito 09 y Vecindario y solo el anfitrión elige el mapa'
+  );
+  await pagina.bringToFront();
+  await pagina.evaluate(`document.querySelector('.lobby-mapa-btn[data-mapa="vecindario"]').click()`);
+  await esperar(550);
+  const mapaHost = await pagina.evaluate(`({
+    sala: juego.mapaSala,
+    activo: document.querySelector('.lobby-mapa-btn.activa')?.dataset.mapa ?? null,
+    entorno: juego.entornoVisible,
+  })`);
+  const mapaInv = await paginaB.evaluate(`({
+    sala: juego.mapaSala,
+    activo: document.querySelector('.lobby-mapa-btn.activa')?.dataset.mapa ?? null,
+  })`);
+  afirmar(
+    mapaHost.sala === 'vecindario' && mapaHost.activo === 'vecindario' && mapaHost.entorno === 'vecindario' &&
+      mapaInv.sala === 'vecindario' && mapaInv.activo === 'vecindario',
+    'elegir Vecindario cambia el escenario en el anfitrión y se sincroniza con el invitado'
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-13-vestibulo-vecindario.png' });
+  await pagina.evaluate(`document.querySelector('.lobby-mapa-btn[data-mapa="distrito"]').click()`);
+  await esperar(450);
+  const mapaVuelta = await pagina.evaluate(`({
+    sala: juego.mapaSala,
+    activo: document.querySelector('.lobby-mapa-btn.activa')?.dataset.mapa ?? null,
+    entorno: juego.entornoVisible,
+  })`);
+  const mapaVueltaB = await paginaB.evaluate(`juego.mapaSala`);
+  afirmar(
+    mapaVuelta.sala === 'distrito' && mapaVuelta.activo === 'distrito' && mapaVuelta.entorno === 'ciudad' &&
+      mapaVueltaB === 'distrito',
+    'volver a Distrito 09 restaura el escenario de la ciudad en las dos pestañas'
+  );
+
   await pagina.evaluate(`document.querySelector('.lobby-modo-btn[data-modo="equipos"]').click()`);
   await esperar(300);
   const equiposHost = await pagina.evaluate(`({
     modo: juego.modoSala,
-    activo: document.querySelector('.lobby-modo-btn.activa')?.dataset.modo,
+    activo: document.querySelector('.lobby-modo-btn[data-modo].activa')?.dataset.modo,
     boton: document.querySelector('.menu-a-arena').textContent,
     equipos: [...document.querySelectorAll('.menu-lista .equipo')].map((e) => e.textContent),
     nota: document.querySelector('.lobby-modo-nota').textContent,
   })`);
   const equiposInv = await paginaB.evaluate(`({
     modo: juego.modoSala,
-    activo: document.querySelector('.lobby-modo-btn.activa')?.dataset.modo,
+    activo: document.querySelector('.lobby-modo-btn[data-modo].activa')?.dataset.modo,
     equipos: [...document.querySelectorAll('.menu-lista .equipo')].map((e) => e.textContent),
   })`);
   afirmar(
@@ -1413,6 +1459,9 @@ try {
     visible: !document.querySelector('.resultado').classList.contains('oculto'),
     ranking: juego.ranking.length,
     filasRanking: document.querySelectorAll('.resultado .ranking .fila').length,
+    podioPuestos: document.querySelectorAll('.resultado .podio .podio-puesto').length,
+    podioPrimero: document.querySelector('.resultado .podio .podio-puesto[data-puesto="1"] .podio-nombre')?.textContent ?? null,
+    ganador: juego.snapshotRed?.ganador?.nombre ?? null,
   })`);
   const resultadoB = await paginaB.evaluate(`({
     pantalla: juego.pantalla,
@@ -1420,6 +1469,9 @@ try {
     boton: document.querySelector('.resultado button').textContent,
     visible: !document.querySelector('.resultado').classList.contains('oculto'),
     filasRanking: document.querySelectorAll('.resultado .ranking .fila').length,
+    podioPuestos: document.querySelectorAll('.resultado .podio .podio-puesto').length,
+    podioPrimero: document.querySelector('.resultado .podio .podio-puesto[data-puesto="1"] .podio-nombre')?.textContent ?? null,
+    ganador: juego.snapshotRed?.ganador?.nombre ?? null,
   })`);
   afirmar(
     resultadoA.pantalla === 'resultadoRed' && resultadoA.visible && resultadoA.titulo === 'Victoria' &&
@@ -1428,6 +1480,12 @@ try {
       resultadoB.pantalla === 'resultadoRed' && resultadoB.visible && resultadoB.titulo === 'Derrota' &&
       resultadoB.boton === 'Volver al vestíbulo' && resultadoB.filasRanking === 2,
     'la partida termina en las dos pestañas con la clasificación y guarda el ranking'
+  );
+  afirmar(
+    resultadoA.podioPuestos === 2 && resultadoB.podioPuestos === 2 &&
+      !!resultadoA.podioPrimero && resultadoA.podioPrimero === resultadoA.ganador &&
+      resultadoB.podioPrimero === resultadoB.ganador,
+    `el podio de la partida corona al ganador en el primer puesto (${resultadoA.podioPrimero})`
   );
   await pagina.screenshot({ path: 'capturas/sesion-06-resultado.png' });
 
@@ -1609,6 +1667,7 @@ try {
     datos: document.querySelector('.resultado').innerText.replace(/\\s+/g, ' ').trim(),
     filas: document.querySelectorAll('.resultado .ranking .fila').length,
     equipos: [...document.querySelectorAll('.resultado .ranking .equipo')].map((e) => e.textContent),
+    podio: document.querySelectorAll('.resultado .podio .podio-puesto').length,
   })`);
   const resultadoEquiposB = await paginaB.evaluate(`({
     pantalla: juego.pantalla,
@@ -1623,8 +1682,8 @@ try {
       resultadoEquiposB.pantalla === 'resultadoRed' && resultadoEquiposB.titulo === 'Derrota' &&
       resultadoEquiposA.datos.includes('CIAN 20') && resultadoEquiposA.datos.includes('EQUIPO CIAN') &&
       resultadoEquiposA.filas === 2 && resultadoEquiposA.equipos.includes('CIAN') &&
-      resultadoEquiposA.equipos.includes('ÁMBAR'),
-    'la victoria de equipo decide la partida por 20 con clasificación por bandos'
+      resultadoEquiposA.equipos.includes('ÁMBAR') && resultadoEquiposA.podio === 2,
+    'la victoria de equipo decide la partida por 20 con clasificación por bandos y podio'
   );
   await pagina.screenshot({ path: 'capturas/sesion-09-resultado-equipos.png' });
   await pagina.evaluate(`document.querySelector('.resultado button').click()`);

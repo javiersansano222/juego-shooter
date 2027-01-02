@@ -30,6 +30,32 @@ export function normalizarModoRed(modo) {
   return String(modo ?? '').trim().toLowerCase() === 'equipos' ? 'equipos' : 'todos';
 }
 
+// Mapas multijugador disponibles. El anfitrión elige uno en el vestíbulo y se
+// sincroniza con la sala y la partida. `distrito` es el Distrito 09 de siempre;
+// `vecindario` es el barrio residencial con parque central.
+export const MAPAS_RED = Object.freeze({
+  distrito: Object.freeze({
+    id: 'distrito',
+    nombre: 'DISTRITO 09',
+    corto: 'DISTRITO 09',
+    descripcion: 'Ciudad neón de 280 × 280 m con azoteas, pasarelas y calles.',
+  }),
+  vecindario: Object.freeze({
+    id: 'vecindario',
+    nombre: 'VECINDARIO',
+    corto: 'VECINDARIO',
+    descripcion: 'Barrio residencial con parque, fuente, gazebo, juegos y calles arboladas.',
+  }),
+});
+
+export function normalizarMapaRed(mapa) {
+  return String(mapa ?? '').trim().toLowerCase() === 'vecindario' ? 'vecindario' : 'distrito';
+}
+
+export function nombreMapaRed(mapa) {
+  return MAPAS_RED[normalizarMapaRed(mapa)].nombre;
+}
+
 export function limitesDeModo(modo) {
   const id = normalizarModoRed(modo);
   return { modo: id, limite: MODOS_RED[id].limite };

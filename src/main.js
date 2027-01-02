@@ -48,6 +48,7 @@ import {
 import { ARMAS, crearProyectil, avanzarProyectiles, direccionDesdeAngulos } from './logic/proyectiles.js';
 import { APARICION, CAJAS } from './mundo/arena1.js';
 import { CIUDAD, APARICIONES_RED } from './mundo/ciudad.js';
+import { VECINDARIO, APARICIONES_VECINDARIO } from './mundo/vecindario.js';
 import { CAMPANA } from './mundo/campana.js';
 import { MISIONES, PROLOGO, EPILOGO, ENTRADA_RED } from './historia/guion.js';
 import { generarCodigo, normalizarCodigo, ordenarJugadores } from './logic/salas.js';
@@ -57,8 +58,10 @@ import {
   LIMITE_EQUIPOS_RED,
   MAX_JUGADORES_RED,
   MODOS_RED,
+  MAPAS_RED,
   equipoDeIndice,
   nombreEquipo,
+  normalizarMapaRed,
   normalizarModoRed,
 } from './logic/modosRed.js';
 import { crearSalaLocal } from './red/salaLocal.js';
@@ -112,6 +115,7 @@ let calidadGrafica = leerCalidad();
 // 55 fps o por encima de 58 fps. Se reinicia al cambiar de preset o de misión.
 let adaptativo = { nivel: 0, bajo: 0, alto: 0 };
 let fpsSuave = 0;
+let ultimoEntorno = 'arena';
 const ajustesLocal = crearAjustesLocal();
 let ajustes = ajustesLocal.leer();
 configurarRenderer(renderer, calidadGrafica);
@@ -165,7 +169,21 @@ const despliegue = crearDespliegue({
 const entrada = crearEntrada();
 const camaraEntrada = crearCamaraEntrada(camara);
 const mapa = crearMapa(CAJAS);
-const mapaRed = crearMapa(CIUDAD);
+const mapaRedDistrito = crearMapa(CIUDAD);
+const mapaRedVecindario = crearMapa(VECINDARIO);
+let mapaRedActual = 'distrito';
+
+function mapaRedDeJuego() {
+  return mapaRedActual === 'vecindario' ? mapaRedVecindario : mapaRedDistrito;
+}
+
+function aparicionesRedDeJuego() {
+  return mapaRedActual === 'vecindario' ? APARICIONES_VECINDARIO : APARICIONES_RED;
+}
+
+function nombreMapaActual() {
+  return (MAPAS_RED[normalizarMapaRed(mapaRedActual)] ?? MAPAS_RED.distrito).nombre;
+}
 
 const FIXED = 1 / 120;
 const REAPARICION_BOT = 2.5;
@@ -758,7 +776,8 @@ function equipoEnSala(id = sala?.id) {
 function spawnDeJugador(id = sala?.id) {
   const lista = jugadoresDeSala();
   const indice = lista.findIndex((j) => String(j.id) === id);
-  return APARICIONES_RED[(indice >= 0 ? indice : 0) % APARICIONES_RED.length];
+  const apariciones = aparicionesRedDeJuego();
+  return apariciones[(indice >= 0 ? indice : 0) % apariciones.length];
 }
 
 function colocarEnArenaRed() {
@@ -785,7 +804,8 @@ function colocarEnArenaRed() {
 }
 
 function renacerPropio(indice = 0) {
-  const a = APARICIONES_RED[Math.abs(Number(indice) || 0) % APARICIONES_RED.length];
+  const apariciones = aparicionesRedDeJuego();
+  const a = apariciones[Math.abs(Number(indice) || 0) % apariciones.length];
   estado = crearEstado(a.x, a.y, a.z, a.yaw);
   vista.control.yaw = a.yaw;
   vista.control.pitch = 0;
@@ -793,7 +813,7 @@ function renacerPropio(indice = 0) {
   ojoSuave = 1.52;
   reiniciarMunicion();
   hud.ponerVida(jugador.vida, jugador.vidaMax);
-  hud.avisar('De vuelta al distrito', 900);
+  hud.avisar(mapaRedActual === 'vecindario' ? 'De vuelta al vecindario' : 'De vuelta al distrito', 900);
 }
 
 function estadoPropioRed() {
@@ -810,9 +830,12 @@ function actualizarHudRed(snapshot) {
   if (!snapshot || !Array.isArray(snapshot.jugadores)) return;
   const oculto = hudOcultoPorDespliegue();
   const modo = normalizarModoRed(snapshot.modo ?? modoRedActual);
+  const mapa = normalizarMapaRed(snapshot.mapa ?? mapaRedActual);
   const limite = Math.max(1, Math.floor(Number(snapshot.limite) || (modo === 'equipos' ? LIMITE_EQUIPOS_RED : LIMITE_RED)));
   modoRedActual = modo;
+  mapaRedActual = mapa;
   limiteRedActual = limite;
+  const nombreMapa = (MAPAS_RED[mapa] ?? MAPAS_RED.distrito).nombre;
   const yo = snapshot.jugadores.find((j) => String(j.id) === String(sala?.id)) ?? null;
   const orden = [...snapshot.jugadores].sort(
     (a, b) =>
@@ -840,10 +863,10 @@ function actualizarHudRed(snapshot) {
         etiquetaAmbar,
         etiquetaCian
       );
-      hud.mostrarTablaRed(snapshot.jugadores, sala?.id, { modo });
+      hud.mostrarTablaRed(snapshot.jugadores, sala?.id, { modo, mapa });
       hud.ponerObjetivo(
         `DUELO POR EQUIPOS · PRIMERO A ${limite}`,
-        `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
+        `${nombreMapa} · SALA ${sala?.codigo ?? ''}`
       );
     } else {
       hud.ponerMarcador(
@@ -853,10 +876,10 @@ function actualizarHudRed(snapshot) {
         rival?.nombre ?? 'LÍDER',
         'TÚ'
       );
-      hud.mostrarTablaRed(snapshot.jugadores, sala?.id, { modo });
+      hud.mostrarTablaRed(snapshot.jugadores, sala?.id, { modo, mapa });
       hud.ponerObjetivo(
         `ELIMINACIÓN · PRIMERO A ${limite}`,
-        `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
+        `${nombreMapa} · SALA ${sala?.codigo ?? ''}`
       );
     }
     hud.actualizarTiempo(snapshot.tiempo ?? 0);
@@ -1029,6 +1052,7 @@ function comprobarAnfitrionRed() {
     if (!partidaRed && snapshotRed && snapshotRed.estado !== 'terminada') {
       partidaRed = partidaDesdeSnapshotRed(snapshotRed);
       modoRedActual = partidaRed.modo;
+      mapaRedActual = partidaRed.mapa;
       limiteRedActual = partidaRed.limite;
       sincronizarPartidaRed();
       redCuentaAtras = partidaRed.estado === 'espera' ? Math.max(redCuentaAtras, 2.5) : 0;
@@ -1077,11 +1101,16 @@ function alEventoSala(datos) {
   const anfitrionActual = sala.anfitrion?.id;
   if (datos.tipo === 'empezar') {
     if (datos.id !== anfitrionActual) return;
-    entrarArenaRed({ modo: datos.modo, limite: datos.limite, inicio: datos.inicio });
+    entrarArenaRed({ modo: datos.modo, mapa: datos.mapa, limite: datos.limite, inicio: datos.inicio });
     return;
   }
   if (datos.tipo === 'modo') {
     // salaLocal ya actualiza su modo; refrescamos el vestíbulo si sigue abierto.
+    if (datos.id === anfitrionActual) refrescarVestibulo();
+    return;
+  }
+  if (datos.tipo === 'mapa') {
+    // El anfitrión cambió el mapa: salaLocal ya lo actualizó.
     if (datos.id === anfitrionActual) refrescarVestibulo();
     return;
   }
@@ -1126,7 +1155,7 @@ function pasoPartidaHost() {
   for (const j of sala.jugadores) if (j.pos) posiciones[j.id] = j.pos;
 
   const eventos = pasoPartidaRed(partidaRed, FIXED, {
-    cajas: mapaRed.cajas,
+    cajas: mapaRedDeJuego().cajas,
     posiciones,
     ahora: Date.now(),
   });
@@ -1241,6 +1270,8 @@ function terminarPartidaRed(fuente) {
   menu.mostrarRanking(rankingLocal.leer());
 
   const esEquipos = modoPartida === 'equipos';
+  const mapaPartida = normalizarMapaRed(snapshot.mapa ?? mapaRedActual);
+  const nombreMapaPartida = (MAPAS_RED[mapaPartida] ?? MAPAS_RED.distrito).nombre;
   const clasificacion = [...snapshot.jugadores]
     .sort(
       (a, b) =>
@@ -1275,7 +1306,7 @@ function terminarPartidaRed(fuente) {
 
   hud.mostrarResultado(
     {
-      sistema: `DISTRITO 09 · ${esEquipos ? 'DUELO POR EQUIPOS' : 'ELIMINACIÓN'} · SALA ${sala?.codigo ?? ''}`,
+      sistema: `${nombreMapaPartida} · ${esEquipos ? 'DUELO POR EQUIPOS' : 'ELIMINACIÓN'} · SALA ${sala?.codigo ?? ''}`,
       titulo: gano ? 'Victoria' : 'Derrota',
       clase: gano ? 'victoria' : 'derrota',
       clasificacion,
@@ -1327,18 +1358,21 @@ function empezarPartidaRed() {
   }
   const ahora = Date.now();
   const modoSala = normalizarModoRed(sala.modo);
+  const mapaSala = normalizarMapaRed(sala.mapa);
   const limite = modoSala === 'equipos' ? LIMITE_EQUIPOS_RED : LIMITE_RED;
   modoRedActual = modoSala;
+  mapaRedActual = mapaSala;
   limiteRedActual = limite;
   partidaRed = crearPartidaRed({
     limite,
     modo: modoSala,
+    mapa: mapaSala,
     jugadores,
     ahora,
   });
   redFinMostrado = false;
-  sala.iniciarPartida({ limite, inicio: ahora + INTRO_RED_MS, modo: modoSala });
-  entrarArenaRed({ modo: modoSala, limite, inicio: ahora + INTRO_RED_MS });
+  sala.iniciarPartida({ limite, inicio: ahora + INTRO_RED_MS, modo: modoSala, mapa: mapaSala });
+  entrarArenaRed({ modo: modoSala, mapa: mapaSala, limite, inicio: ahora + INTRO_RED_MS });
 }
 
 function cerrarSalaSilenciosa() {
@@ -1352,6 +1386,7 @@ function cerrarSalaSilenciosa() {
   snapshotRed = null;
   idAnfitrionRed = null;
   modoRedActual = 'todos';
+  mapaRedActual = 'distrito';
   limiteRedActual = LIMITE_RED;
   redCuentaAtras = 0;
   redFinMostrado = false;
@@ -1552,6 +1587,7 @@ function refrescarVestibulo() {
   // Si ya estamos en la arena, los cambios de los demás no reabren el vestíbulo.
   if (pantalla !== 'sala' || jugando) return;
   const modoSala = normalizarModoRed(sala.modo);
+  const mapaSala = normalizarMapaRed(sala.mapa);
   const lista = ordenarJugadores(sala.yo, sala.jugadores);
   const conEquipo = lista.map((j, i) => ({
     ...j,
@@ -1569,6 +1605,7 @@ function refrescarVestibulo() {
     anfitrion: conEquipo[0] ?? sala.anfitrion,
     esAnfitrion: sala.esAnfitrion,
     modo: modoSala,
+    mapa: mapaSala,
     maxJugadores: MAX_JUGADORES_RED,
   });
 }
@@ -1578,6 +1615,16 @@ function cambiarModoSala(nuevoModo) {
   const modoSala = normalizarModoRed(nuevoModo);
   const ok = sala.cambiarModo(modoSala);
   if (!ok) return false;
+  refrescarVestibulo();
+  return true;
+}
+
+function cambiarMapaSala(nuevoMapa) {
+  if (!sala || !sala.esAnfitrion) return false;
+  const mapaSala = normalizarMapaRed(nuevoMapa);
+  const ok = sala.cambiarMapa(mapaSala);
+  if (!ok) return false;
+  mapaRedActual = mapaSala;
   refrescarVestibulo();
   return true;
 }
@@ -1635,6 +1682,9 @@ function entrarArenaRed(info = {}) {
   const modoSala = normalizarModoRed(
     info.modo ?? partidaRed?.modo ?? snapshotRed?.modo ?? sala.modo ?? 'todos'
   );
+  const mapaSala = normalizarMapaRed(
+    info.mapa ?? partidaRed?.mapa ?? snapshotRed?.mapa ?? sala.mapa ?? 'distrito'
+  );
   const limite = Math.max(
     1,
     Math.floor(
@@ -1643,7 +1693,9 @@ function entrarArenaRed(info = {}) {
     )
   );
   modoRedActual = modoSala;
+  mapaRedActual = mapaSala;
   limiteRedActual = limite;
+  const nombreMapa = (MAPAS_RED[mapaSala] ?? MAPAS_RED.distrito).nombre;
   jugando = false;
   pantalla = 'arena';
   modo = 'red';
@@ -1662,15 +1714,15 @@ function entrarArenaRed(info = {}) {
     const etiquetaCian = `${nombreEquipo(EQUIPO_CIAN)}${miEquipo === EQUIPO_CIAN ? ' · TÚ' : ''}`;
     const etiquetaAmbar = `${nombreEquipo(EQUIPO_AMBAR)}${miEquipo === EQUIPO_AMBAR ? ' · TÚ' : ''}`;
     hud.mostrarMarcador(0, 0, limite, etiquetaAmbar, etiquetaCian);
-    hud.mostrarTablaRed([], sala.id, { modo: modoSala });
+    hud.mostrarTablaRed([], sala.id, { modo: modoSala, mapa: mapaSala });
     hud.ponerObjetivo(
       `DUELO POR EQUIPOS · PRIMERO A ${limite}`,
-      `DISTRITO 09 · SALA ${sala.codigo}`
+      `${nombreMapa} · SALA ${sala.codigo}`
     );
   } else {
     hud.mostrarMarcador(0, 0, limite, 'LÍDER', 'TÚ');
-    hud.mostrarTablaRed([], sala.id, { modo: 'todos' });
-    hud.ponerObjetivo(`ELIMINACIÓN · PRIMERO A ${limite}`, `DISTRITO 09 · SALA ${sala.codigo}`);
+    hud.mostrarTablaRed([], sala.id, { modo: 'todos', mapa: mapaSala });
+    hud.ponerObjetivo(`ELIMINACIÓN · PRIMERO A ${limite}`, `${nombreMapa} · SALA ${sala.codigo}`);
   }
   hud.actualizarTiempo(0);
   hud.ponerVida(jugador.vida, jugador.vidaMax);
@@ -1949,7 +2001,7 @@ function iniciarEntradaRed() {
   let rival;
   let titulo;
   let objetivo;
-  let sistema = `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`;
+  let sistema = `${nombreMapaActual()} · SALA ${sala?.codigo ?? ''}`;
   if (modoSala === 'equipos') {
     const miEquipo = equipoEnSala(sala?.id) ?? EQUIPO_CIAN;
     rival = `EQUIPO ${nombreEquipo(1 - miEquipo)}`;
@@ -1971,7 +2023,7 @@ function iniciarEntradaRed() {
     clave: modoSala === 'equipos' ? 'red-equipos' : 'red',
     sistema,
     titulo,
-    lugar: ENTRADA_RED.lugar,
+    lugar: mapaRedActual === 'vecindario' ? 'VECINDARIO · PARQUE CENTRAL' : ENTRADA_RED.lugar,
     objetivo,
     rival,
     lineas: ENTRADA_RED.lineas,
@@ -2111,7 +2163,7 @@ function entrarFaseDespliegue(fase) {
       const etiquetaAmbar = `${nombreEquipo(EQUIPO_AMBAR)}${miEquipo === EQUIPO_AMBAR ? ' · TÚ' : ''}`;
       hud.ponerObjetivo(
         `DUELO POR EQUIPOS · PRIMERO A ${limiteRedActual}`,
-        `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
+        `${nombreMapaActual()} · SALA ${sala?.codigo ?? ''}`
       );
       hud.ponerVida(jugador.vida, jugador.vidaMax);
       hud.actualizarTiempo(0);
@@ -2124,12 +2176,12 @@ function entrarFaseDespliegue(fase) {
       if (snapshotRed) actualizarHudRed(snapshotRed);
       else {
         hud.mostrarMarcador(0, 0, limiteRedActual, etiquetaAmbar, etiquetaCian);
-        hud.mostrarTablaRed([], sala?.id, { modo: 'equipos' });
+        hud.mostrarTablaRed([], sala?.id, { modo: 'equipos', mapa: mapaRedActual });
       }
     } else {
       hud.ponerObjetivo(
         `ELIMINACIÓN · PRIMERO A ${LIMITE_RED}`,
-        `DISTRITO 09 · SALA ${sala?.codigo ?? ''}`
+        `${nombreMapaActual()} · SALA ${sala?.codigo ?? ''}`
       );
       hud.ponerVida(jugador.vida, jugador.vidaMax);
       hud.actualizarTiempo(0);
@@ -2142,7 +2194,7 @@ function entrarFaseDespliegue(fase) {
       if (snapshotRed) actualizarHudRed(snapshotRed);
       else {
         hud.mostrarMarcador(0, 0, LIMITE_RED, 'LÍDER', 'TÚ');
-        hud.mostrarTablaRed([], sala?.id, { modo: 'todos' });
+        hud.mostrarTablaRed([], sala?.id, { modo: 'todos', mapa: mapaRedActual });
       }
     }
     f3.poner('anfitrion', sala?.anfitrion.nombre ?? '—');
@@ -2553,7 +2605,7 @@ function pasoLogicaRed() {
   const propio = estadoPropioRed();
   const puedeJugar = redCuentaAtras <= 0 && (!propio || propio.vivo);
   if (puedeJugar) {
-    estado = paso(estado, leerInput(), mapaRed, FIXED, {
+    estado = paso(estado, leerInput(), mapaRedDeJuego(), FIXED, {
       velocidad: obtenerClase(perfil.clase).velocidad,
       clase: perfil.clase,
     });
@@ -2573,7 +2625,7 @@ function pasoLogicaRed() {
   pasoRecargaJugador(FIXED);
 
   // Las balas visuales solo chocan con el mundo. El daño lo decide el host.
-  const resultado = avanzarProyectiles(proyectiles, { cajas: mapaRed.cajas, objetivos: [] }, FIXED);
+  const resultado = avanzarProyectiles(proyectiles, { cajas: mapaRedDeJuego().cajas, objetivos: [] }, FIXED);
   proyectiles = resultado.proyectiles;
   for (const golpe of resultado.golpes) combate.impacto(golpe.x, golpe.y, golpe.z);
 
@@ -2699,7 +2751,11 @@ function bucle() {
   const alturaOjo = estado && estado.deslizando ? 0.62 : 1.52;
   ojoSuave += (alturaOjo - ojoSuave) * Math.min(1, dt * 14);
   const enTitulo = enMenu && pantalla === 'titulo';
-  const enCiudad = modo === 'red' || pantalla === 'multijugador' || pantalla === 'sala';
+  const enRed = modo === 'red' || pantalla === 'multijugador' || pantalla === 'sala';
+  const mapaVisible = normalizarMapaRed(sala ? sala.mapa : mapaRedActual);
+  const entorno = enRed ? (mapaVisible === 'vecindario' ? 'vecindario' : 'ciudad') : 'arena';
+  const enCiudad = entorno === 'ciudad';
+  ultimoEntorno = entorno;
 
   // Efectos de cámara (solo presentación): cabeceo al caminar y absorción al
   // aterrizar. No alteran la posición simulada del jugador ni la lógica.
@@ -2743,7 +2799,12 @@ function bucle() {
     camara.position.set(-1.5 + vaiven, 3.25 + Math.sin(tiempo * 0.23) * 0.12, 19);
     camara.lookAt(0.5 + vaiven * 0.2, 4.05, 12);
   } else if (enMenu) {
-    if (enCiudad) {
+    if (entorno === 'vecindario') {
+      // Vista aérea del vecindario detrás de los menús de multijugador.
+      const ang = tiempo * 0.05;
+      camara.position.set(Math.sin(ang) * 56, 36, Math.cos(ang) * 56);
+      camara.lookAt(0, 2.5, 0);
+    } else if (enCiudad) {
       // Vista aérea del Distrito 09 detrás de los menús de multijugador.
       const ang = tiempo * 0.045;
       camara.position.set(Math.sin(ang) * 64, 46, Math.cos(ang) * 64);
@@ -2815,7 +2876,7 @@ function bucle() {
 
   // En el menú principal la vitrina se coloca delante de la cámara, dentro del
   // marco transparente del panel de perfil, para enseñar al operativo en vivo.
-  const vitrinaEnMenu = enMenu && pantalla === 'menu' && !enCiudad;
+  const vitrinaEnMenu = enMenu && pantalla === 'menu' && !enRed;
   if (vitrinaEnMenu) {
     camara.updateMatrixWorld();
     _rayoVitrina.set(0.585, 0.37, 0.5).unproject(camara).sub(camara.position).normalize();
@@ -2829,7 +2890,7 @@ function bucle() {
     vitrinaVisible: enTitulo || vitrinaEnMenu,
     vitrinaEnMenu,
     enMenu,
-    entorno: enCiudad ? 'ciudad' : 'arena',
+    entorno,
   });
   actualizarRemotos(dt);
   combate.actualizar({
@@ -2843,7 +2904,7 @@ function bucle() {
   const armaVisible = jugando && jugador.vida > 0 && (modo !== 'red' || redPropioVivo) && !emote;
   arma.mostrar(armaVisible);
   arma.ponerEntorno(
-    enCiudad ? entornosActivos.ciudad : entornosActivos.arena,
+    entornosActivos[entorno] ?? entornosActivos.arena,
     entornosActivos.fuente === 'hdri' ? 0.68 : 1.1
   );
   arma.actualizar(dt, {
@@ -2870,7 +2931,7 @@ function bucle() {
     : 0;
   const metricas = pixel.render(escena, camara, dt, armaVisible, {
     velocidad: velocidadEfecto,
-    entorno: enCiudad ? 'ciudad' : 'arena',
+    entorno,
   });
 
   // Preset AUTO: vigila los fps en partida y ajusta el escalón de rendimiento.
@@ -2971,6 +3032,7 @@ const menu = crearMenu({
   alEntrarArena: empezarPartidaRed,
   alSalirSala: salirDeSala,
   alCambiarModo: cambiarModoSala,
+  alCambiarMapa: cambiarMapaSala,
   alElegirClase: elegirClase,
   alElegirCamuflaje: elegirCamuflaje,
   alElegirCalidad: cambiarCalidadGrafica,
@@ -3079,7 +3141,10 @@ window.juego = {
   get anfitrionRed() { return sala ? sala.anfitrion.nombre : null; },
   get remotosRed() { return remotos.length; },
   get modoSala() { return sala?.modo ?? null; },
+  get mapaSala() { return sala?.mapa ?? null; },
+  get entornoVisible() { return ultimoEntorno; },
   get modoRed() { return normalizarModoRed(snapshotRed?.modo ?? partidaRed?.modo ?? modoRedActual); },
+  get mapaRed() { return normalizarMapaRed(snapshotRed?.mapa ?? partidaRed?.mapa ?? mapaRedActual); },
   get puntosEquipoRed() { return snapshotRed?.puntosEquipo ?? partidaRed?.puntosEquipo ?? null; },
   get maxJugadoresRed() { return MAX_JUGADORES_RED; },
   get equipoRed() {
@@ -3175,16 +3240,20 @@ window.juego = {
   entrarArena() {
     if (!sala) return;
     const modoSala = normalizarModoRed(sala.modo);
+    const mapaSala = normalizarMapaRed(sala.mapa);
+    mapaRedActual = mapaSala;
     if (!partidaRed && sala.esAnfitrion) {
       partidaRed = crearPartidaRed({
         limite: modoSala === 'equipos' ? LIMITE_EQUIPOS_RED : LIMITE_RED,
         modo: modoSala,
+        mapa: mapaSala,
         jugadores: jugadoresDeSala(),
         ahora: Date.now(),
       });
     }
-    entrarArenaRed({ modo: modoSala });
+    entrarArenaRed({ modo: modoSala, mapa: mapaSala });
   },
+  cambiarMapaSala(mapa) { return cambiarMapaSala(mapa); },
   iniciarPartidaRed() {
     empezarPartidaRed();
   },

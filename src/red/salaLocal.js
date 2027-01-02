@@ -3,7 +3,7 @@
 // entrar / mover / irALaArena / disparar / enviarPartida / salir.
 import { crearListaJugadores, normalizarCodigo, validarCodigo } from '../logic/salas.js';
 import { normalizarCamuflajeLibre, normalizarClase } from '../logic/progresion.js';
-import { normalizarModoRed } from '../logic/modosRed.js';
+import { normalizarMapaRed, normalizarModoRed } from '../logic/modosRed.js';
 
 const PREFIJO = 'vatio:sala:';
 
@@ -18,6 +18,7 @@ export function crearSalaLocal({
   clase = null,
   camuflaje = null,
   modo = 'todos',
+  mapa = 'distrito',
   alCambiar = null,
   alEvento = null,
 }) {
@@ -33,6 +34,7 @@ export function crearSalaLocal({
   let claseActual = normalizarClase(clase);
   let camuflajeActual = normalizarCamuflajeLibre(camuflaje);
   let modoActual = normalizarModoRed(modo);
+  let mapaActual = normalizarMapaRed(mapa);
   let enArena = false;
   let cerrada = false;
   let ultimaPartida = null;
@@ -52,7 +54,10 @@ export function crearSalaLocal({
       ...extra,
     };
     // Solo el anfitrión publica el modo de partida en su latido.
-    if (anfitrion()?.id === id) mensaje.modo = modoActual;
+    if (anfitrion()?.id === id) {
+      mensaje.modo = modoActual;
+      mensaje.mapa = mapaActual;
+    }
     canal.postMessage(mensaje);
   }
 
@@ -115,10 +120,15 @@ export function crearSalaLocal({
         ? normalizarModoRed(datos.modo) !== modoActual
         : false;
       if (cambioModo) modoActual = normalizarModoRed(datos.modo);
+      const cambioMapa = datos.mapa != null && datos.id === anfitrion()?.id
+        ? normalizarMapaRed(datos.mapa) !== mapaActual
+        : false;
+      if (cambioMapa) mapaActual = normalizarMapaRed(datos.mapa);
 
       const cambioVisible =
         eraNuevo ||
         cambioModo ||
+        cambioMapa ||
         previo.enArena !== !!datos.enArena ||
         previo.nombre !== datos.nombre ||
         previo.clase !== clase ||
@@ -132,6 +142,16 @@ export function crearSalaLocal({
       const nuevo = normalizarModoRed(datos.modo);
       if (nuevo !== modoActual) {
         modoActual = nuevo;
+        notificar();
+      }
+      return;
+    }
+
+    if (datos.tipo === 'mapa') {
+      if (!esDelAnfitrion(datos)) return;
+      const nuevo = normalizarMapaRed(datos.mapa);
+      if (nuevo !== mapaActual) {
+        mapaActual = nuevo;
         notificar();
       }
       return;
@@ -216,8 +236,13 @@ export function crearSalaLocal({
       enviar('estado');
       notificar();
     },
-    iniciarPartida({ limite = 10, inicio = Date.now() + 3350, modo = modoActual } = {}) {
-      enviar('empezar', { limite, inicio, modo: normalizarModoRed(modo) });
+    iniciarPartida({ limite = 10, inicio = Date.now() + 3350, modo = modoActual, mapa = mapaActual } = {}) {
+      enviar('empezar', {
+        limite,
+        inicio,
+        modo: normalizarModoRed(modo),
+        mapa: normalizarMapaRed(mapa),
+      });
     },
     cambiarModo(nuevo) {
       if (cerrada || anfitrion()?.id !== id) return false;
@@ -228,8 +253,20 @@ export function crearSalaLocal({
       notificar();
       return true;
     },
+    cambiarMapa(nuevo) {
+      if (cerrada || anfitrion()?.id !== id) return false;
+      const limpio = normalizarMapaRed(nuevo);
+      if (limpio === mapaActual) return true;
+      mapaActual = limpio;
+      enviar('mapa', { mapa: limpio });
+      notificar();
+      return true;
+    },
     get modo() {
       return modoActual;
+    },
+    get mapa() {
+      return mapaActual;
     },
     enviarDisparo(disparo) {
       enviar('disparo', { disparo });

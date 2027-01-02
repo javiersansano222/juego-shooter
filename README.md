@@ -2,11 +2,11 @@
 
 FPS 3D con wall-run y apoyo de mano: campaña en una arena neón de atardecer espacial y multijugador en el Distrito 09 ampliado, una ciudad de 280×280 m con calles, azoteas, pasarelas y un anillo exterior para **30 operativos**. Incluye salas por código, **todos contra todos** y **duelo por equipos** (CIAN vs ÁMBAR) e historia corta contra bots.
 
-Mundo de Chispa. **Versión 1.4.1 — animación de disparo en bots y remotos (corrección).** Los operativos en tercera persona ya no quedan estáticos al disparar: el fusil se mantiene visible y brazos, manos y arma retroceden con cada disparo, con el fogonazo en la boca del fusil. Se apoya en la 1.4.0 (IA táctica con coberturas, habilidades con contrajuego y calidad automática), la 1.3.1 (equipo táctico detallado, gore realista y render optimizado), el arsenal realista de la 1.2.0, el Distrito 09 ampliado para 30 jugadores, el duelo por equipos y el apoyo de mano en pared de la 1.1.0. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
+Mundo de Chispa. **Versión 1.5.0 — Vecindario, podio y arma al hombro.** El multijugador estrena un segundo mapa, el **Vecindario**: un barrio residencial de 120 × 120 m con casas, parque central, fuente, gazebo, juegos infantiles, árboles, césped, flores, vallas y nubes volumétricas, modelado con Blender e instancing, con sombras dinámicas, partículas y materiales PBR. El vestíbulo permite al anfitrión elegir entre Distrito 09 y Vecindario. La pantalla de resultado incorpora un **podio con el top 3 de la partida** y el fusil en tercera persona pasa a ir encarado al hombro derecho (antes quedaba sobre el pecho), conservando la animación de disparo de la 1.4.1. Se apoya en la 1.4.0 (IA táctica con coberturas, habilidades con contrajuego y calidad automática), la 1.3.1 (equipo táctico detallado, gore realista y render optimizado), el arsenal realista de la 1.2.0, el Distrito 09 ampliado para 30 jugadores, el duelo por equipos y el apoyo de mano en pared de la 1.1.0. El proyecto nació como *Vatio* (título provisional) y se publica como **IRON VEIL**.
 
 El diseño completo (qué entra, qué queda fuera y el guion de la historia): **[diseno.md](diseno.md)**.
 
-**Publicación:** [release v1.4.1](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.4.1) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
+**Publicación:** [release v1.5.0](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.5.0) · [Manual de juego](docs/MANUAL.md) · [Guía de defensa](docs/DEFENSA.md) · [Historial de cambios](CHANGELOG.md).
 
 **Motor:** Three.js 0.187 sobre WebGL2 (renderer PBR con tone mapping ACES Filmic, sombras PCF suaves y
 posprocesado propio), empaquetado con Vite 8. La interfaz y el HUD son DOM/CSS, el audio es Web Audio procedural
@@ -18,33 +18,35 @@ y toda la lógica de juego (movimiento, bots, proyectiles, red, ranking) es Java
 npm install
 npm start          # arranca el juego en http://127.0.0.1:5173 y lo abre en el navegador
 npm run dev        # servidor de desarrollo en http://127.0.0.1:5173 (sin abrir el navegador)
-npm run pruebas    # lógica pura en node, sin navegador (8 suites, 108 comprobaciones)
-npm run humo       # navegador real: menú, ajustes/ayuda, pausa, campaña, arsenal, red y equipos (112 comprobaciones)
+npm run pruebas    # lógica pura en node, sin navegador (8 suites, 111 comprobaciones)
+npm run humo       # navegador real: menú, ajustes/ayuda, pausa, campaña, arsenal, red, mapas y podio (116 comprobaciones)
 npm run simular    # 450 partidas por misión: balance de las misiones 3, 4 y 5
 npm run captura    # captura sin pantalla → capturas/actual.png
 npm run preview    # sirve el build de producción (dist/) en localhost
 npm run armas      # regenera los GLB de las seis armas desde los modelos procedurales
+npm run vecindario # regenera vecindario.glb con Blender (requiere blender en el PATH)
 npm run build      # build de producción en dist/
 python Vatio       # lanzador opcional: sirve dist/ y abre el navegador (requiere Python 3)
 ```
 
-## Publicación 1.4.1
+## Publicación 1.5.0
 
-La versión **1.4.1** está publicada en GitHub Releases con el tag `v1.4.1` y el paquete jugable
-[`iron-veil-1.4.1-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.4.1), que
+La versión **1.5.0** está publicada en GitHub Releases con el tag `v1.5.0` y el paquete jugable
+[`iron-veil-1.5.0-web.zip`](https://github.com/javiersansano222/juego-shooter/releases/tag/v1.5.0), que
 contiene el build de producción (`dist/`), el lanzador `Vatio`, un `LEEME.txt` con instrucciones y los
-créditos. Las releases **1.4.0**, **1.3.1**, **1.3.0**, **1.2.0**, **1.1.0** y **1.0.0** permanecen disponibles como
+créditos. Las releases **1.4.1**, **1.4.0**, **1.3.1**, **1.3.0**, **1.2.0**, **1.1.0** y **1.0.0** permanecen disponibles como
 hitos anteriores. Para jugar sin instalar Node: descomprimir el ZIP y ejecutar `python Vatio` (Python 3), o
 servir `dist/` con cualquier servidor estático. Requisitos: navegador de escritorio con WebGL2; el
 multijugador local usa dos o más pestañas del mismo navegador (hasta 30 operativos).
 
 - **Manual de juego:** [docs/MANUAL.md](docs/MANUAL.md) — arranque, controles, estados, campaña, clases,
-  camuflajes, multijugador (todos contra todos y duelo por equipos), ajustes, solución de problemas y créditos.
+  camuflajes, multijugador (todos contra todos, duelo por equipos y mapas Distrito 09 / Vecindario), ajustes,
+  solución de problemas y créditos.
 - **Guía de defensa:** [docs/DEFENSA.md](docs/DEFENSA.md) — resumen ejecutivo, guion de demo de 8–10
   minutos, arquitectura, decisiones, evidencia de calidad, preguntas frecuentes y postmortem.
-- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.4.1, 1.4.0, 1.3.1, 1.3.0, 1.2.0, 1.1.0, 1.0.0, 0.7.0 y resumen de sesiones 1–6.
-- **Verificación de la release:** `npm run pruebas` (8 suites puras, 108 comprobaciones), `npm run humo`
-  (112 comprobaciones en navegador real), `npm run build` y comprobación del build en `vite preview`.
+- **Historial:** [CHANGELOG.md](CHANGELOG.md) — 1.5.0, 1.4.1, 1.4.0, 1.3.1, 1.3.0, 1.2.0, 1.1.0, 1.0.0, 0.7.0 y resumen de sesiones 1–6.
+- **Verificación de la release:** `npm run pruebas` (8 suites puras, 111 comprobaciones), `npm run humo`
+  (116 comprobaciones en navegador real), `npm run build` y comprobación del build en `vite preview`.
   La suite `tools/prueba-release.mjs` valida versión, scripts, documentación, recursos críticos, lanzador
   y limpieza del árbol antes de publicar.
 
@@ -455,6 +457,16 @@ urbanos PBR (ambientCG/Poly Haven); HDRI 4K opcional y texturas en KTX2/WebP si 
 - **Bots y multijugador (`src/main.js`):** los bots de campaña y los disparos de red (`agregarProyectilVisual`) usan `combate.fuegoBot`, de modo que los personajes dejan de verse estáticos al disparar y el arma aparece y se mueve también en los operativos remotos.
 - **Verificación:** `npm run humo` añade una comprobación que monta un operativo GLB, dispara y comprueba que los seis huesos de brazos y manos cambian, que el fusil está visible, que retrocede en posición y giro y que vuelve a la pose; total 112 comprobaciones de humo y 108 puras. Release `v1.4.1`.
 
+## Sesión 13: Vecindario, podio y arma al hombro (1.5.0)
+
+- **Podio de la partida (`src/ui/hud.js`):** la pantalla de resultado muestra un podio con el **top 3** de mejores jugadores (1.º en el bloque dorado central, 2.º en el plateado izquierdo y 3.º en el bronce derecho), con medalla, nombre, puntos y distintivo de equipo si es duelo por equipos. Debajo se conserva la clasificación completa; con dos jugadores el podio muestra solo los dos primeros puestos. Funciona igual en todos contra todos y en duelo por equipos.
+- **Fusil al hombro (`src/render/personaje.js`):** el rifle en tercera persona pasa a estar encarado al hombro derecho: la culata descansa en el hombro (x negativa = lado derecho del modelo en ejes Mixamo), el cañón tiene una leve convergencia hacia la línea de visión y las manos lo sujetan por la empuñadura y el guardamanos. `POSE_ARMA` incluye ahora hombros, brazos, antebrazos y manos (hombro derecho -0,252/-0,025/-0,084; brazo izquierdo -0,417/-0,689/-0,222; antebrazo derecho -0,792/1,565/-0,273…) y el fusil se ancla a escala 0,72 en `(-0,128; 1,416; 0,297)`. Se mantiene el retroceso de disparo y la animación de bots y remotos de la 1.4.1.
+- **Mapa Vecindario — lógica (`src/mundo/vecindario.js`):** dato puro de 120 × 120 m con 113 cajas de colisión: 10 casas (4 grandes en las esquinas, 2 laterales giradas 90° y 4 pequeñas al norte y al sur), porches de 0,36 m, 4 coches aparcados, 8 tramos de seto alrededor del parque con cuatro entradas, 16 vallas blancas, fuente central, gazebo octogonal con escalón, torre de juegos con 6 peldaños de subida y 5 de tobogán, 8 bancos, 12 farolas y 24 árboles con colisión solo en el tronco. Apariciones: 30 puntos intercalados (15 por equipo) libres de obstáculos; `CALLES_VECINDARIO` describe calles en anillo, accesos, caminos y aceras.
+- **Mapa Vecindario — render (`src/render/vecindario.js`):** modelos exportados desde **Blender 4.2** con `tools/blender_vecindario.py` (`npm run vecindario`) a `public/modelos/vecindario/vecindario.glb`: dos plantillas de casa (grande 20 × 16 × 5,6 m y pequeña 14 × 12 × 3,8 m) con tejado a dos aguas, porche, ventanas con marco, puertas y chimenea; fuente octogonal hueca, gazebo, juegos, dos árboles (redondo y conífero), banco, farola, buzón, coche y arbusto. El render los instancia con `InstancedMesh`: casas con color por instancia (7 paredes y 3 tejados), 24 árboles del mapa + anillo de árboles lejanos, 8 bancos, 12 farolas, 4 coches, buzones, arbustos, ~1.700 matas de césped con viento en shader, flores con color por instancia, tablillas y largueros de valla y setos. Materiales PBR procedurales (césped, tabla horizontal, teja, madera, corteza, piedra, metal, cristal físico, agua transparente) y texturas de asfalto/pavimento del proyecto.
+- **Cielo, sombras y partículas:** el shader del cielo añade un modo diurno con **nubes volumétricas** (marcha por una capa de 0,22–0,64 con fbm animado por viento, sombreado hacia el sol y acumulación con transmisión; 8 pasos en MEDIA, 5 en BAJA y 10 en ALTA). El vecindario tiene su propio sol direccional con sombra ortogonal de ±64 m y mapa 1024/2048 según calidad, luz hemisférica y de relleno; 150 partículas de agua en la fuente y 320 pétalos/polen flotando, animadas en el vertex shader; el entorno PMREM diurno se añade a `entorno.js` y el etalonaje de `pixel.js` tiene un modo vecindario más limpio y con menos bloom. Medido en navegador a 1280×720: ~145–152 llamadas de dibujo, ~133 k triángulos y 75 fps con vsync.
+- **Multijugador y vestíbulo:** `MAPAS_RED` y `normalizarMapaRed` en `modosRed.js`; el anfitrión elige mapa en el vestíbulo (botones Distrito 09 / Vecindario, el invitado los ve deshabilitados), `salaLocal` sincroniza el mapa por latido y evento `mapa`, y `partidaRed` lo guarda en la partida y en los snapshots (se conserva al heredar el anfitrión) y elige las apariciones del mapa. `main.js` cambia de entorno y de cámara aérea, usa el mapa correcto para colisiones, disparos y reapariciones y muestra el nombre del mapa en HUD, entrada, tabla y resultado. El fondo de los menús de multijugador muestra el mapa elegido.
+- **Pruebas y evidencia:** `npm run pruebas` suma 3 comprobaciones (sincronización del mapa en la sala, estructura y apariciones libres del Vecindario y mapa en partida/snapshot; total 111). `npm run humo` suma 4 comprobaciones (selector de mapa y sincronización, cambio de escenario al elegir y volver, podio con el ganador en el primer puesto; total 116). Capturas nuevas `sesion-13-vecindario.png`, `sesion-13-vecindario-aerea.png` y `sesion-13-vestibulo-vecindario.png`; `sesion-06-resultado.png` regenerada con el podio.
+
 ## Sonido
 
 El audio combina Web Audio procedural con clips generados para el proyecto en `public/audio/`, sin servicios externos.
@@ -716,6 +728,7 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - [x] **Sesión 11.1** — **1.3.1**: corrección de la pose de brazos y del rifle en tercera persona; equipo táctico en lotes compartidos con color por vértice y geometría ligera; gore instanciado (gotas/niebla/chispas en tres lotes y charcos/salpicaduras en seis `InstancedMesh`); manos y texturas compartidas entre armas; 75 fps estables sin tirones; capturas `sesion-11-*` regeneradas y release `v1.3.1`
 - [x] **Sesión 12** — **1.4.0**: IA táctica con perfiles, coberturas derivadas del mapa, asomos, repliegue y flancos; dos contenedores de cobertura en la arena; habilidades con contrajuego (Impulso, Escudo cinético frontal que absorbe 55 y ralentiza, Paso aéreo + pulso de rastreo); escudo sincronizado en red; preset gráfico AUTO con escalado adaptativo e histéresis; precarga de las seis armas; 108 comprobaciones puras y 111 de humo; captura `sesion-12-ia-habilidades.png` y release `v1.4.0`
 - [x] **Sesión 12.1** — **1.4.1**: animación de disparo en personajes (retroceso de brazos, manos y fusil, fusil visible en la pose de tiro y fogonazo en la boca real del arma) para bots y remotos; comprobación de humo de la animación (112 de humo y 108 puras); release `v1.4.1`
+- [x] **Sesión 13** — **1.5.0**: podio con el top 3 en la pantalla de resultado; fusil en tercera persona encarado al hombro derecho con ambas manos; mapa **Vecindario** de 120 × 120 m modelado con Blender (`vecindario.glb`), instancing, sombras, partículas, nubes volumétricas y PBR, seleccionable en el vestíbulo y sincronizado en red; 111 comprobaciones puras y 116 de humo; capturas `sesion-13-*` y release `v1.5.0`
 
 ## Evidencia visual
 
@@ -753,6 +766,9 @@ Si hace falta más o menos presión, los números están en `CAMPANA` (`src/mund
 - `capturas/sesion-11-personajes.png` — hoja de contacto de los operativos de Asalto, Pesada y Explorador (equipo táctico y rifle en tercera persona de frente y de espaldas)
 - `capturas/sesion-11-gore.png` - hoja de contacto del gore: antes del impacto, estallido con gotas, niebla y salpicaduras, despojos volando, estallido craneal y charcos con restos en el suelo
 - `capturas/sesion-12-ia-habilidades.png` - hoja de contacto de la 1.4.0: bots combatiendo entre los contenedores de cobertura, escudo cinético de la Pesada absorbiendo un impacto y pulso de rastreo del Explorador con marcador de distancia
+- `capturas/sesion-13-vecindario.png` - partida en el nuevo mapa Vecindario: calle con casas, vallas, árboles, césped, farolas y nubes volumétricas
+- `capturas/sesion-13-vecindario-aerea.png` - vista aérea del Vecindario completo con el parque central, la fuente, el gazebo, los juegos, las diez casas y el anillo de árboles
+- `capturas/sesion-13-vestibulo-vecindario.png` - vestíbulo con el selector de mapa y Vecindario elegido
 - `capturas/sesion-05-*.png` — título, menú, multijugador, vestíbulo y arena de la sesión 5
 - `capturas/sesion-04-*.png` — campaña completa: prólogo, cuenta atrás, torneo, derrota, final y epílogo
 
