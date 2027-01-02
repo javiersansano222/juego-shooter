@@ -1529,21 +1529,27 @@ function montarOperadorGLB(grupo, proto, opciones) {
   let retrocesoFusil = null;
   if (opciones.arma !== false) {
     fusil = eq.fusil;
-    // Fusil encarado al hombro derecho: la culata descansa en el bolsillo del
-    // hombro (x negativa = lado derecho del modelo), el cañón apunta al frente
-    // con una leve convergencia hacia la línea de visión y las manos lo sujetan
-    // por la empuñadura y el guardamanos. Antes iba centrado sobre el pecho.
-    fusil.position.set(-0.128, 1.416, 0.297);
-    fusil.quaternion.setFromEuler(new THREE.Euler(-0.015, 0.09, 0.03, 'YXZ'));
     fusil.scale.setScalar(0.72);
-    anclar(fusil, torso);
+    // Dos posturas para el fusil, ambas ancladas al torso en espacio modelo:
+    // - arma: encarado al hombro derecho (culata en el hombro, cañón al frente).
+    // - reposo: portado en diagonal baja entre las manos, lejos del pecho.
+    const anclarPose = (pos, rot) => {
+      modelo.add(fusil);
+      fusil.position.fromArray(pos);
+      fusil.quaternion.setFromEuler(new THREE.Euler(rot[0], rot[1], rot[2], 'YXZ'));
+      fusil.scale.setScalar(0.72);
+      modelo.updateMatrixWorld(true);
+      torso.attach(fusil);
+      return { pos: fusil.position.clone(), quat: fusil.quaternion.clone() };
+    };
+    const poseArma = anclarPose(FUSIL_ARMA.pos, FUSIL_ARMA.rot);
+    const poseReposo = anclarPose(FUSIL_REPOSO.pos, FUSIL_REPOSO.rot);
     // Ejes de retroceso en el espacio local del hueso del torso: hacia atrás
-    // (-Z del modelo) y giro de alza alrededor de +X del modelo. Así el fusil
-    // retrocede al disparar aunque el hueso tenga ejes Mixamo arbitrarios.
+    // (-Z del modelo) y giro de alza alrededor de +X del modelo.
     const invTorso = quatEnModelo(torso, modelo).invert();
     retrocesoFusil = {
-      pos: fusil.position.clone(),
-      quat: fusil.quaternion.clone(),
+      arma: poseArma,
+      reposo: poseReposo,
       atras: new THREE.Vector3(0, 0, -1).applyQuaternion(invTorso),
       ejeAlza: new THREE.Vector3(1, 0, 0).applyQuaternion(invTorso),
     };
@@ -1591,28 +1597,44 @@ function quatEnModelo(obj, raiz) {
   return q;
 }
 
-// Marca un disparo del personaje: dispara la animación de retroceso de brazos,
-// manos y fusil (la consume `animarOperativoGLB`).
+// Transformaciones del fusil en espacio modelo para las dos posturas.
+const FUSIL_ARMA = { pos: [-0.195, 1.408, 0.295], rot: [-0.015, 0.15, 0.02] };
+const FUSIL_REPOSO = { pos: [-0.16, 1.25, 0.16], rot: [0.42, 0.22, 0.08] };
+
+// Marca un disparo del personaje: dispara la animación de retroceso y sube el
+// arma al hombro durante ~1,1 s antes de volver a la postura de reposo.
 const DURACION_RETROCESO = 0.26;
+const DURACION_APUNTADO = 1.15;
 export function dispararPersonaje(grupo) {
   const u = grupo?.userData;
   if (!u) return;
   u.fuegoTiempo = DURACION_RETROCESO;
+  u.aimTiempo = DURACION_APUNTADO;
 }
 
-// Pose de arma con el fusil encarado al hombro derecho: los hombros orientan
-// el brazo, el codo derecho dobla la mano hacia la empuñadura y el izquierdo
-// sostiene el guardamanos. Ángulos en ejes del modelo (ver `ponerHueso`).
-const POSE_ARMA = [
-  ['LeftShoulder', -0.287, -0.583, -0.042],
-  ['RightShoulder', -0.252, -0.025, -0.084],
-  ['LeftArm', -0.417, -0.689, -0.222],
-  ['RightArm', -0.064, 0.454, 0.142],
-  ['LeftForeArm', -0.795, -0.439, -0.010],
-  ['RightForeArm', -0.792, 1.565, -0.273],
-  ['LeftHand', 0.2, 0, 0.2],
-  ['RightHand', 0.2, 0, -0.1],
-];
+// Poses de brazos y manos (ejes del modelo). `objetivo`: fusil encarado al
+// hombro derecho; `reposo`: portado en diagonal baja, con las dos manos.
+const POSE_OBJETIVO = {
+  LeftShoulder: [-0.301, -0.58, -0.05],
+  LeftArm: [-0.389, -0.761, -0.213],
+  LeftForeArm: [-0.831, -0.431, -0.086],
+  LeftHand: [0.2, 0, 0.2],
+  RightShoulder: [-0.121, -0.063, -0.005],
+  RightArm: [-0.08, 0.382, 0.075],
+  RightForeArm: [-0.867, 1.348, -0.276],
+  RightHand: [0.2, 0, -0.1],
+};
+const POSE_REPOSO = {
+  LeftShoulder: [-0.174, -0.622, -0.071],
+  LeftArm: [-0.396, -0.393, -0.227],
+  LeftForeArm: [-0.482, -0.12, -0.909],
+  LeftHand: [0.2, 0, 0.2],
+  RightShoulder: [0.287, 0.227, 0.047],
+  RightArm: [0.352, 0.316, 0.195],
+  RightForeArm: [-1.003, 1.246, -0.454],
+  RightHand: [0.2, 0, -0.1],
+};
+const HUESOS_ARMA = Object.keys(POSE_OBJETIVO);
 
 // Cuánto retrocede cada hueso con el disparo (factor 0..1 sobre `fuego`).
 const RECOIL_ARMA = {
@@ -1626,15 +1648,20 @@ const RECOIL_ARMA = {
   RightHand: [0.16, -0.06, 0],
 };
 
-function aplicarPoseArma(glb, t, movimiento = 0, fuego = 0) {
+function aplicarPoseArma(glb, t, movimiento = 0, fuego = 0, aim = 1) {
   const resp = Math.sin(t * 1.6) * 0.012;
   const paso = movimiento ? Math.sin(t * 9) : 0;
-  const r = fuego;
-  for (const [nombre, x, y, z] of POSE_ARMA) {
+  const r = fuego * (0.35 + 0.65 * aim);
+  for (const nombre of HUESOS_ARMA) {
+    const a = POSE_REPOSO[nombre];
+    const b = POSE_OBJETIVO[nombre];
+    const x = a[0] + (b[0] - a[0]) * aim;
+    const y = a[1] + (b[1] - a[1]) * aim;
+    const z = a[2] + (b[2] - a[2]) * aim;
     const [kx, ky, kz] = RECOIL_ARMA[nombre] ?? [0, 0, 0];
     const esMano = nombre === 'LeftHand' || nombre === 'RightHand';
     const esAntebrazo = nombre === 'LeftForeArm' || nombre === 'RightForeArm';
-    const respX = esMano ? 0 : resp;
+    const respX = esMano ? 0 : resp * (0.65 + 0.35 * aim);
     const pasoX = esAntebrazo ? paso * 0.04 : 0;
     const pasoZ = nombre === 'LeftForeArm' ? paso * 0.03 : nombre === 'RightForeArm' ? -paso * 0.03 : 0;
     ponerHueso(glb, nombre, x + respX + pasoX + kx * r, y + ky * r, z + pasoZ + kz * r);
@@ -1642,16 +1669,72 @@ function aplicarPoseArma(glb, t, movimiento = 0, fuego = 0) {
 }
 
 const _quatRetroceso = new THREE.Quaternion();
-function aplicarRetrocesoFusil(glb, fuego) {
+const _posBase = new THREE.Vector3();
+const _quatBase = new THREE.Quaternion();
+function aplicarRetrocesoFusil(glb, fuego, aim = 1) {
   const base = glb.retrocesoFusil;
   if (!glb.fusil || !base) return;
-  glb.fusil.position.copy(base.pos).addScaledVector(base.atras, 0.07 * fuego);
-  _quatRetroceso.setFromAxisAngle(base.ejeAlza, -0.14 * fuego);
-  glb.fusil.quaternion.copy(base.quat).premultiply(_quatRetroceso);
+  // Interpola entre la postura de reposo y la de hombro.
+  _posBase.copy(base.reposo.pos).lerp(base.arma.pos, aim);
+  _quatBase.copy(base.reposo.quat).slerp(base.arma.quat, aim);
+  glb.fusil.position.copy(_posBase).addScaledVector(base.atras, 0.07 * fuego * aim);
+  _quatRetroceso.setFromAxisAngle(base.ejeAlza, -0.14 * fuego * aim);
+  glb.fusil.quaternion.copy(_quatBase).premultiply(_quatRetroceso);
+}
+
+// Claves de pose para la ejecución cuerpo a cuerpo (estilo Titanfall): el
+// atacante agarra, golpea y remata; la víctima se retuerce y cae hacia atrás.
+const CLAVES_EJECUCION = {
+  atacante: [
+    { t: 0, pose: { Spine01: [0.2, 0, 0], Head: [-0.05, 0, 0], LeftArm: [-0.85, -0.35, 0.3], LeftForeArm: [-0.6, 0.4, 0], RightArm: [-0.8, 0.3, 0.15], RightForeArm: [-0.8, 0.7, -0.2] } },
+    { t: 0.28, pose: { Spine01: [0.35, 0, 0], Head: [-0.1, 0, 0], LeftArm: [-1.25, -0.35, 0.35], LeftForeArm: [-0.35, 0.2, 0], RightArm: [-0.9, 0.35, 0.15], RightForeArm: [-0.5, 0.7, -0.2] } },
+    { t: 0.5, pose: { Spine01: [0.3, 0.3, 0], Head: [-0.05, 0.15, 0], LeftArm: [-1.25, -0.35, 0.4], LeftForeArm: [-0.5, 0.3, 0], RightArm: [-1.55, 0.1, 0.25], RightForeArm: [-0.25, 0.35, 0] } },
+    { t: 0.7, pose: { Spine01: [0.45, -0.3, 0], Head: [-0.1, -0.15, 0], LeftArm: [-1.05, -0.45, 0.35], LeftForeArm: [-0.75, 0.4, 0], RightArm: [-1.65, -0.15, 0.05], RightForeArm: [-0.12, 0.15, 0] } },
+    { t: 1.0, pose: { Spine01: [0.22, 0.1, 0], Head: [-0.05, 0, 0], LeftArm: [-0.7, -0.4, 0.3], LeftForeArm: [-0.8, 0.4, 0], RightArm: [-1.0, 0.4, 0.1], RightForeArm: [-0.8, 0.8, -0.1] } },
+    { t: 1.35, pose: { Spine01: [0.04, 0, 0], Head: [-0.12, 0, 0], LeftArm: [-0.15, -0.2, 0.35], LeftForeArm: [-0.3, -0.1, 0.1], RightArm: [-0.15, 0.2, 0.35], RightForeArm: [-0.3, 0.1, -0.1] } },
+  ],
+  victima: [
+    { t: 0, pose: { Spine01: [0.05, 0, 0], Head: [0, 0, 0], LeftArm: [-0.35, -0.4, 0.35], LeftForeArm: [-0.9, 0.4, 0.1], RightArm: [-0.35, 0.4, 0.35], RightForeArm: [-0.9, 0.5, -0.1] } },
+    { t: 0.28, pose: { Spine01: [-0.18, 0, 0], Head: [0.14, 0, 0], LeftArm: [-0.95, -0.4, 0.6], LeftForeArm: [-0.8, 0.5, 0], RightArm: [-0.95, 0.4, 0.6], RightForeArm: [-0.8, 0.5, 0] } },
+    { t: 0.62, pose: { Spine01: [-0.38, 0, 0.14], Head: [0.25, 0, 0.15], LeftArm: [-0.6, -0.5, 0.9], LeftForeArm: [-1.0, 0.4, 0], RightArm: [-0.6, 0.5, 0.9], RightForeArm: [-1.0, 0.4, 0] } },
+    { t: 0.95, pose: { Spine01: [-0.3, 0, 0.1], Head: [0.3, 0, 0.2], LeftArm: [-0.2, -0.5, 0.5], LeftForeArm: [-0.4, 0.2, 0], RightArm: [-0.2, 0.5, 0.5], RightForeArm: [-0.4, 0.2, 0] } },
+    { t: 1.35, pose: { Spine01: [0.1, 0, 0.12], Head: [0.35, 0, 0.25], LeftArm: [0.15, -0.45, 0.25], LeftForeArm: [-0.2, 0.1, 0], RightArm: [0.15, 0.45, 0.25], RightForeArm: [-0.2, 0.1, 0], LeftUpLeg: [-0.25, 0, 0], RightUpLeg: [-0.15, 0, 0] } },
+  ],
+};
+
+function aplicarPosePorClaves(glb, claves, tiempo) {
+  let a = claves[0];
+  let b = claves[claves.length - 1];
+  for (let i = 0; i < claves.length - 1; i++) {
+    if (tiempo >= claves[i].t && tiempo <= claves[i + 1].t) {
+      a = claves[i];
+      b = claves[i + 1];
+      break;
+    }
+    if (tiempo > claves[claves.length - 1].t) {
+      a = claves[claves.length - 1];
+      b = a;
+    }
+  }
+  const k = a === b ? 0 : Math.max(0, Math.min(1, (tiempo - a.t) / (b.t - a.t)));
+  for (const nombre of Object.keys(a.pose)) {
+    const va = a.pose[nombre];
+    const vb = b.pose[nombre] ?? va;
+    ponerHueso(
+      glb,
+      nombre,
+      va[0] + (vb[0] - va[0]) * k,
+      va[1] + (vb[1] - va[1]) * k,
+      va[2] + (vb[2] - va[2]) * k
+    );
+  }
 }
 
 function animarOperativoGLB(u, dt, velocidad, gesto) {
   const glb = u.glb;
+  const gestoDatos = gesto && typeof gesto === 'object' ? gesto : null;
+  const nombreGesto = gestoDatos ? gestoDatos.nombre : gesto;
+  const tiempoGesto = gestoDatos && Number.isFinite(gestoDatos.t) ? gestoDatos.t : null;
   u.t += dt;
   const t = u.t;
   if (glb.muerto) {
@@ -1661,8 +1744,16 @@ function animarOperativoGLB(u, dt, velocidad, gesto) {
   }
   const tieneArma = !!u.tieneArma;
   if (u.fuegoTiempo > 0) u.fuegoTiempo = Math.max(0, u.fuegoTiempo - dt);
+  if (u.aimTiempo > 0) u.aimTiempo = Math.max(0, u.aimTiempo - dt);
   // Curva del retroceso: golpe fuerte al disparar y vuelta rápida a la pose.
   const fuego = u.fuegoTiempo > 0 ? Math.pow(u.fuegoTiempo / DURACION_RETROCESO, 1.5) : 0;
+  // Peso de la postura de hombro (1) frente a la de reposo (0), con subida y
+  // bajada suaves al disparar.
+  const aimObjetivo = u.aimTiempo > 0 ? 1 : 0;
+  const aimPrevio = Number.isFinite(u.aim) ? u.aim : 0;
+  const aimNuevo = aimPrevio + (aimObjetivo - aimPrevio) * Math.min(1, dt * 12);
+  u.aim = Math.abs(aimNuevo - aimObjetivo) < 0.003 ? aimObjetivo : aimNuevo;
+  const pesoAim = u.aim;
 
   if (gesto) {
     if (glb.activa) {
@@ -1672,7 +1763,8 @@ function animarOperativoGLB(u, dt, velocidad, gesto) {
     restaurarHuesos(glb);
     if (glb.fusil) glb.fusil.visible = false;
     glb.modelo.position.y = 0;
-    if (gesto === 'saludar') {
+    glb.modelo.rotation.x = 0;
+    if (nombreGesto === 'saludar') {
       // Brazo derecho en alto, saludo con antebrazo; el izquierdo relajado.
       ponerHueso(glb, 'RightArm', -0.1, 0.25, -2.0);
       ponerHueso(glb, 'RightForeArm', -0.2, 0, -1.2 + Math.sin(t * 9) * 0.32);
@@ -1681,7 +1773,7 @@ function animarOperativoGLB(u, dt, velocidad, gesto) {
       ponerHueso(glb, 'LeftForeArm', -0.12, 0, 0.05);
       ponerHueso(glb, 'Spine01', 0, 0, Math.sin(t * 5) * 0.03);
       ponerHueso(glb, 'Head', -0.05, -0.08, 0.04);
-    } else if (gesto === 'celebrar') {
+    } else if (nombreGesto === 'celebrar') {
       // Ambos brazos en victoria, puños al ritmo.
       const ritmo = Math.sin(t * 9);
       ponerHueso(glb, 'LeftArm', -0.2, -0.2, 1.55 + ritmo * 0.16);
@@ -1691,7 +1783,7 @@ function animarOperativoGLB(u, dt, velocidad, gesto) {
       ponerHueso(glb, 'Spine01', -0.08, Math.sin(t * 4.5) * 0.1, 0);
       ponerHueso(glb, 'Head', -0.12 + Math.sin(t * 4.5) * 0.04, 0, 0);
       glb.modelo.position.y = Math.abs(Math.sin(t * 7.5)) * 0.07;
-    } else if (gesto === 'provocar') {
+    } else if (nombreGesto === 'provocar') {
       // Seña con la mano derecha a la altura del pecho, palma arriba.
       ponerHueso(glb, 'RightArm', -1.05, 0.15, 0.2);
       ponerHueso(glb, 'RightForeArm', -0.3, 0.85 + Math.sin(t * 8) * 0.3, 0);
@@ -1700,7 +1792,7 @@ function animarOperativoGLB(u, dt, velocidad, gesto) {
       ponerHueso(glb, 'LeftForeArm', -0.15, 0, 0.05);
       ponerHueso(glb, 'Spine01', 0.08, 0, 0);
       ponerHueso(glb, 'Head', 0.04, Math.sin(t * 3) * 0.1, 0);
-    } else if (gesto === 'bailar') {
+    } else if (nombreGesto === 'bailar') {
       const ritmo = Math.sin(t * 8);
       const ritmo2 = Math.cos(t * 8);
       ponerHueso(glb, 'Hips', 0, ritmo * 0.16, Math.sin(t * 8) * 0.09);
@@ -1713,10 +1805,24 @@ function animarOperativoGLB(u, dt, velocidad, gesto) {
       ponerHueso(glb, 'LeftUpLeg', Math.max(0, ritmo) * 0.22, 0, 0);
       ponerHueso(glb, 'RightUpLeg', Math.max(0, -ritmo) * 0.22, 0, 0);
       glb.modelo.position.y = Math.abs(Math.sin(t * 8)) * 0.055;
+    } else if (nombreGesto === 'ejecucion') {
+      const tg = tiempoGesto ?? t;
+      aplicarPosePorClaves(glb, CLAVES_EJECUCION.atacante, tg);
+      // Pequeño impulso del cuerpo al golpear.
+      const golpe = Math.max(0, 1 - Math.abs(tg - 0.62) / 0.2);
+      glb.modelo.position.y = golpe * 0.06;
+    } else if (nombreGesto === 'ejecutado') {
+      const tg = tiempoGesto ?? t;
+      aplicarPosePorClaves(glb, CLAVES_EJECUCION.victima, tg);
+      const caida = Math.max(0, Math.min(1, (tg - 0.68) / 0.58));
+      const suave = caida * caida * (3 - 2 * caida);
+      glb.modelo.rotation.x = -1.42 * suave;
+      glb.modelo.position.y = Math.sin(Math.min(1, tg / 0.4) * Math.PI) * 0.08;
     }
   } else {
     if (glb.fusil) glb.fusil.visible = tieneArma;
     glb.modelo.position.y = 0;
+    glb.modelo.rotation.x = 0;
     const moviendo = velocidad > 0.25;
     if (!moviendo) {
       if (glb.activa) {
@@ -1725,7 +1831,7 @@ function animarOperativoGLB(u, dt, velocidad, gesto) {
       }
       restaurarHuesos(glb);
       if (tieneArma) {
-        aplicarPoseArma(glb, t, 0, fuego);
+        aplicarPoseArma(glb, t, 0, fuego, pesoAim);
       } else {
         // Desarmado: brazos relajados junto al cuerpo.
         ponerHueso(glb, 'LeftArm', 0.04, 0.05, -0.28);
@@ -1754,7 +1860,7 @@ function animarOperativoGLB(u, dt, velocidad, gesto) {
         glb.acciones[nombre].timeScale = Math.max(0.65, Math.min(1.75, velocidad / base));
         glb.mixer.update(dt);
         if (tieneArma) {
-          aplicarPoseArma(glb, t, 1, fuego);
+          aplicarPoseArma(glb, t, 1, fuego, pesoAim);
           ponerHueso(glb, 'Spine01', 0.1, 0, 0);
           ponerHueso(glb, 'Head', -0.08, 0, 0);
         }
@@ -1762,10 +1868,10 @@ function animarOperativoGLB(u, dt, velocidad, gesto) {
     }
   }
 
-  aplicarRetrocesoFusil(glb, tieneArma ? fuego : 0);
+  aplicarRetrocesoFusil(glb, tieneArma ? fuego : 0, pesoAim);
   u.anillo.rotation.z = t * 0.8;
   u.anillo.material.opacity =
-    (gesto ? 0.55 : 0.42) + (gesto === 'bailar' ? 0.2 : 0.14) * Math.sin(t * (gesto ? 6 : 3.2));
+    (gesto ? 0.55 : 0.42) + (nombreGesto === 'bailar' ? 0.2 : 0.14) * Math.sin(t * (gesto ? 6 : 3.2));
   u.nucleo.scale.setScalar(0.9 + 0.16 * Math.sin(t * 6));
   if (u.placa) u.placa.position.y = u.baseEtiquetaY + Math.sin(t * 2.6) * 0.05;
 }
@@ -1780,6 +1886,7 @@ function animarMuerteOperativoGLB(grupo, u, t, duracion) {
     }
     restaurarHuesos(glb);
     glb.modelo.position.y = 0;
+    glb.modelo.rotation.x = 0;
     // Suelta el fusil: cae junto al cuerpo.
     ponerHueso(glb, 'LeftArm', 0.12, -0.15, 0.35);
     ponerHueso(glb, 'RightArm', 0.12, 0.15, -0.35);

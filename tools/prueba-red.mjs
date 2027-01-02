@@ -16,6 +16,7 @@ import {
   nombreEquipo,
   normalizarModoRed,
   registrarDisparoRed,
+  ejecutarJugadorRed,
   validarDisparoRed,
   pasoPartidaRed,
   serializarPartidaRed,
@@ -27,6 +28,13 @@ import {
   normalizarMapaRed,
 } from '../src/logic/partidaRed.js';
 import { APARICIONES_RED, CIUDAD } from '../src/mundo/ciudad.js';
+import {
+  EJECUCION,
+  faseEjecucion,
+  elegirObjetivoEjecucion,
+  esPorDetras,
+  victimaEjecutable,
+} from '../src/logic/ejecuciones.js';
 import {
   VECINDARIO,
   APARICIONES_VECINDARIO,
@@ -433,8 +441,14 @@ await prueba('el Vecindario ofrece 30 apariciones libres, 15 por bando y estruct
       cuenta('gazebo') === 1 &&
       cuenta('juegos') >= 10 &&
       cuenta('banco') === 8 &&
-      cuenta('farola') === 12,
-    `faltan elementos del Vecindario (casas ${cuenta('casa')}, árboles ${cuenta('arbol')}, juegos ${cuenta('juegos')})`
+      cuenta('farola') === 12 &&
+      cuenta('pod') === 10 &&
+      cuenta('barrera') === 12 &&
+      cuenta('cajas') === 8 &&
+      cuenta('jardinera') === 8 &&
+      cuenta('kiosko') === 4 &&
+      VECINDARIO.length >= 150,
+    `faltan elementos del Vecindario (casas ${cuenta('casa')}, árboles ${cuenta('arbol')}, juegos ${cuenta('juegos')}, cajas ${VECINDARIO.length})`
   );
 });
 
@@ -467,6 +481,79 @@ await prueba('la partida en red conserva el mapa y usa las apariciones del Vecin
   );
   const porDefecto = crearPartidaRed({ jugadores });
   afirmar(porDefecto.mapa === 'distrito', 'sin mapa explícito debería usarse el Distrito 09');
+});
+
+console.log('Ejecuciones');
+
+await prueba('las ejecuciones exigen cercanía y espalda o vida baja', () => {
+  const victima = { id: 'v', x: 0, y: 0, z: 0, yaw: 0, vida: 100, vidaMax: 100, vivo: true };
+  const detras = { id: 'a', x: 0, y: 0, z: 1.5, yaw: Math.PI };
+  const delante = { id: 'a', x: 0, y: 0, z: -1.5, yaw: 0 };
+  const lejos = { id: 'a', x: 0, y: 0, z: 4, yaw: 0 };
+  afirmar(esPorDetras(detras, victima) && !esPorDetras(delante, victima), 'detrás sí, delante no');
+  afirmar(victimaEjecutable(detras, victima), 'por detrás se puede ejecutar aunque esté sano');
+  afirmar(!victimaEjecutable(delante, victima), 'de frente y sano no se puede');
+  afirmar(!victimaEjecutable(lejos, victima), 'demasiado lejos no se puede');
+  const herida = { ...victima, id: 'v2', vida: 40 };
+  afirmar(victimaEjecutable(delante, herida), 'herido por debajo del 45 % se puede desde cualquier lado');
+  afirmar(!victimaEjecutable(detras, { ...victima, vivo: false }), 'un muerto no se ejecuta');
+  afirmar(!victimaEjecutable(detras, { ...victima, proteccion: 0.8 }), 'la protección al reaparecer lo impide');
+  afirmar(EJECUCION.alcance >= 2 && EJECUCION.umbralVida === 0.45, 'parámetros de ejecución razonables');
+  const elegido = elegirObjetivoEjecucion(detras, [
+    { ...victima, id: 'lejos', z: 0 },
+    herida,
+  ]);
+  afirmar(!!elegido, 'debería elegir un objetivo válido');
+  const f0 = faseEjecucion(0);
+  const fMedia = faseEjecucion(0.7);
+  const fFin = faseEjecucion(EJECUCION.duracion + 1);
+  afirmar(
+    f0.nombre === 'acercar' && !f0.impacto && fMedia.impacto && fFin.terminada && fFin.progreso === 1,
+    'las fases de la ejecución avanzan e impactan a mitad'
+  );
+});
+
+await prueba('la ejecución en red valida, remata y respeta recarga y bando', () => {
+  const jugadores = [
+    { id: 'ana', nombre: 'ANA' },
+    { id: 'beto', nombre: 'BETO' },
+    { id: 'caro', nombre: 'CARO' },
+  ];
+  const partida = crearPartidaRed({ modo: 'todos', jugadores });
+  iniciarPartidaRed(partida, 1000);
+  actualizarPosicionRed(partida, 'ana', { x: 0, y: 0, z: 1.5, yaw: 0 });
+  actualizarPosicionRed(partida, 'beto', { x: 0, y: 0, z: 0, yaw: 0 });
+  actualizarPosicionRed(partida, 'caro', { x: 0, y: 0, z: 30, yaw: 0 });
+  const front = crearPartidaRed({ modo: 'todos', jugadores });
+  iniciarPartidaRed(front, 1000);
+  actualizarPosicionRed(front, 'ana', { x: 0, y: 0, z: -1.5, yaw: 0 });
+  actualizarPosicionRed(front, 'beto', { x: 0, y: 0, z: 0, yaw: 0 });
+  afirmar(
+    ejecutarJugadorRed(front, 'ana', 'beto', { ahora: 2000 }).ok === false,
+    'de frente y con vida completa no debería permitir ejecutar'
+  );
+  const r1 = ejecutarJugadorRed(partida, 'ana', 'beto', { ahora: 5000 });
+  afirmar(
+    r1.ok && r1.eventos.bajas.length === 1 && r1.eventos.bajas[0].ejecucion === true &&
+      partida.jugadores.ana.puntos === 1 && partida.jugadores.beto.vivo === false &&
+      partida.jugadores.beto.muertes === 1 && r1.eventos.bajas[0].puntos === 1,
+    'la ejecución por la espalda remata y anota la baja'
+  );
+  actualizarPosicionRed(partida, 'caro', { x: 0, y: 0, z: 1.2, yaw: 0 });
+  const r2 = ejecutarJugadorRed(partida, 'ana', 'caro', { ahora: 5500 });
+  afirmar(r2.ok === false, 'la ejecución debería entrar en recarga');
+  const r3 = ejecutarJugadorRed(partida, 'ana', 'caro', { ahora: 5000 + EJECUCION.recarga * 1000 + 10 });
+  afirmar(r3.ok === true && partida.jugadores.ana.puntos === 2, 'tras la recarga se puede volver a ejecutar');
+
+  const equipos = crearPartidaRed({ modo: 'equipos', jugadores });
+  iniciarPartidaRed(equipos, 1000);
+  actualizarPosicionRed(equipos, 'ana', { x: 0, y: 0, z: 1.5, yaw: 0 });
+  actualizarPosicionRed(equipos, 'caro', { x: 0, y: 0, z: 0, yaw: 0 });
+  afirmar(
+    equipos.jugadores.ana.equipo === equipos.jugadores.caro.equipo &&
+      ejecutarJugadorRed(equipos, 'ana', 'caro', { ahora: 2000 }).ok === false,
+    'en equipos no se ejecuta a un compañero'
+  );
 });
 
 console.log('Clases y camuflajes en red');

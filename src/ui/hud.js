@@ -397,6 +397,56 @@ export function crearHUD({ alMenu = null } = {}) {
     .resultado .desbloqueo-texto b { display: block; margin: 2px 0; font-size: 12px; color: #f2faff; letter-spacing: 0.08em; }
     .resultado .desbloqueo-texto small { display: block; font-size: 9px; line-height: 1.4; color: #91a9ce; }
     .resultado > button { margin-top: 18px; }
+    /* Resultado de multijugador con podio 3D: panel a la izquierda y
+       escenario de los operativos en la mitad derecha. */
+    .capa.resultado.con-podio {
+      justify-content: flex-start;
+      align-items: center;
+      padding: 18px 0 18px 3vw;
+      background: linear-gradient(90deg, rgba(3, 5, 14, 0.9) 0%, rgba(3, 5, 14, 0.8) 34%,
+                  rgba(3, 5, 14, 0.22) 55%, rgba(3, 5, 14, 0) 100%);
+    }
+    .capa.resultado.con-podio .panel.resultado {
+      width: min(590px, 46vw);
+      padding: 20px 22px 18px;
+      max-height: 95vh;
+      overflow-y: auto;
+      background: linear-gradient(155deg, rgba(18, 17, 46, 0.94), rgba(7, 8, 22, 0.96));
+    }
+    .capa.resultado.con-podio .resultado h1 { font-size: clamp(26px, 3vw, 38px); }
+    .capa.resultado.con-podio .resultado .r-caja-der { gap: 8px; }
+    .capa.resultado.con-podio .resultado .ranking .podio { display: none; }
+    .capa.resultado.con-podio .resultado .ranking .titulo:first-child { display: none; }
+    .capa.resultado.con-podio .resultado .parrafos { margin-bottom: 8px; }
+    .capa.resultado.con-podio .resultado .dato { padding: 6px 9px; }
+    .capa.resultado.con-podio .resultado > button { margin-top: 12px; }
+    @media (max-width: 980px) {
+      .capa.resultado.con-podio {
+        justify-content: center;
+        padding: 24px;
+        background: radial-gradient(ellipse at 50% 44%, rgba(9, 12, 32, 0.72), rgba(3, 4, 12, 0.94) 78%);
+      }
+      .capa.resultado.con-podio .panel.resultado { width: min(780px, 94vw); }
+    }
+    #hud-ejecucion {
+      position: fixed; left: 50%; top: 21%; transform: translate(-50%, -50%) skewX(-8deg);
+      z-index: 26; pointer-events: none; text-align: center; opacity: 0;
+      transition: opacity 0.18s ease; font-family: var(--v-mono);
+    }
+    #hud-ejecucion.visible { opacity: 1; animation: ejec-pop 0.32s ease-out; }
+    #hud-ejecucion span {
+      display: block; font-size: 12px; font-weight: 800; letter-spacing: 0.42em;
+      color: #ff7a66; text-shadow: 0 0 18px rgba(255, 90, 70, 0.85);
+    }
+    #hud-ejecucion b {
+      display: block; margin-top: 4px; font-size: clamp(24px, 3.2vw, 42px); font-weight: 900;
+      letter-spacing: 0.06em; color: #fff4ea;
+      text-shadow: 0 0 26px rgba(255, 110, 80, 0.75), 0 2px 0 #421015;
+    }
+    @keyframes ejec-pop {
+      0% { transform: translate(-50%, -50%) skewX(-8deg) scale(1.55); opacity: 0; }
+      100% { transform: translate(-50%, -50%) skewX(-8deg) scale(1); opacity: 1; }
+    }
 
     @media (max-width: 960px) {
       #hud-pistas { display: none; }
@@ -533,6 +583,13 @@ export function crearHUD({ alMenu = null } = {}) {
   const emoteEl = document.createElement('div');
   emoteEl.id = 'hud-emote';
   document.body.appendChild(emoteEl);
+
+  // Aviso grande de ejecución cuerpo a cuerpo.
+  const ejecucionAviso = document.createElement('div');
+  ejecucionAviso.id = 'hud-ejecucion';
+  ejecucionAviso.innerHTML = '<span>EJECUCIÓN</span><b></b>';
+  document.body.appendChild(ejecucionAviso);
+  let ejecucionTimer = 0;
 
   const impacto = document.createElement('div');
   impacto.id = 'impacto';
@@ -780,6 +837,19 @@ export function crearHUD({ alMenu = null } = {}) {
       void vineta.offsetWidth;
       vineta.classList.add('dano');
     },
+    mostrarEjecucion(nombre) {
+      const b = ejecucionAviso.querySelector('b');
+      if (b) b.textContent = nombre ? `EJECUCIÓN · ${nombre}` : 'EJECUCIÓN';
+      ejecucionAviso.classList.remove('visible');
+      void ejecucionAviso.offsetWidth;
+      ejecucionAviso.classList.add('visible');
+      clearTimeout(ejecucionTimer);
+      ejecucionTimer = setTimeout(() => ejecucionAviso.classList.remove('visible'), 1700);
+    },
+    ocultarEjecucion() {
+      clearTimeout(ejecucionTimer);
+      ejecucionAviso.classList.remove('visible');
+    },
     avisar(texto, ms = 2600) {
       aviso.textContent = texto;
       aviso.classList.add('visible');
@@ -907,7 +977,7 @@ export function crearHUD({ alMenu = null } = {}) {
       rSistema.textContent = def.sistema;
       rTitulo.textContent = def.titulo;
       const clase = def.clase ? ` ${def.clase}` : '';
-      resultado.className = `capa resultado${clase}`;
+      resultado.className = `capa resultado${clase}${def.conPodio ? ' con-podio' : ''}`;
       const conProgreso = !!def.progreso;
       rPanel.classList.toggle('sin-caja', !conProgreso);
       rMedalla.textContent =
@@ -964,7 +1034,8 @@ export function crearHUD({ alMenu = null } = {}) {
         rRanking.appendChild(tituloPodio);
         const podio = document.createElement('div');
         podio.className = 'podio';
-        const top = def.clasificacion.slice(0, 3);
+        const podium = Array.isArray(def.podio) && def.podio.length ? def.podio : def.clasificacion;
+        const top = podium.slice(0, 3);
         const orden = top.length >= 3 ? [1, 0, 2] : top.map((_, i) => i);
         const ordinales = ['1.º', '2.º', '3.º'];
         const clasesPodio = ['primero', 'segundo', 'tercero'];

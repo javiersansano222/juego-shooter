@@ -57,6 +57,13 @@ COLORES = {
     'Plastico_Amarillo': (0.95, 0.76, 0.20, 1),
     'Plastico_Azul': (0.20, 0.48, 0.80, 1),
     'Agua': (0.30, 0.66, 0.82, 1),
+    'Panel_Solar': (0.035, 0.07, 0.18, 1),
+    'Neon_Cian': (0.12, 0.82, 1.0, 1),
+    'Neon_Ambar': (1.0, 0.58, 0.16, 1),
+    'Neon_Rosa': (1.0, 0.24, 0.6, 1),
+    'Neon_Verde': (0.3, 1.0, 0.55, 1),
+    'Metal_Tech': (0.12, 0.16, 0.22, 1),
+    'Holograma': (0.24, 0.75, 0.95, 1),
 }
 MATERIALES = {}
 
@@ -80,6 +87,19 @@ def material(nombre):
     elif nombre == 'Farol':
         bsdf.inputs['Emission Color'].default_value = (1.0, 0.8, 0.45, 1)
         bsdf.inputs['Emission Strength'].default_value = 2.5
+    elif nombre == 'Panel_Solar':
+        bsdf.inputs['Metallic'].default_value = 0.75
+        bsdf.inputs['Roughness'].default_value = 0.12
+    elif nombre.startswith('Neon_') or nombre == 'Holograma':
+        col = COLORES.get(nombre, (0.3, 0.9, 1.0, 1))
+        bsdf.inputs['Base Color'].default_value = col
+        bsdf.inputs['Emission Color'].default_value = col
+        bsdf.inputs['Emission Strength'].default_value = 3.2 if nombre.startswith('Neon_') else 2.0
+        bsdf.inputs['Roughness'].default_value = 0.28
+    elif nombre == 'Metal_Tech':
+        bsdf.inputs['Metallic'].default_value = 0.82
+        bsdf.inputs['Roughness'].default_value = 0.34
+        bsdf.inputs['Base Color'].default_value = COLORES.get(nombre, (0.12, 0.16, 0.22, 1))
     elif nombre.startswith('Metal'):
         bsdf.inputs['Metallic'].default_value = 0.85
         bsdf.inputs['Roughness'].default_value = 0.35
@@ -169,6 +189,21 @@ def esfera(nombre, centro, radio, mat, subdiv=2, escala=(1.0, 1.0, 1.0)):
     aplicar(obj)
     for poligono in obj.data.polygons:
         poligono.use_smooth = True
+    return obj
+
+
+def toro(nombre, centro, radio, tubo, mat):
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=radio,
+        minor_radius=tubo,
+        major_segments=28,
+        minor_segments=8,
+        location=b(centro),
+    )
+    obj = bpy.context.active_object
+    obj.name = nombre
+    obj.data.materials.append(mat)
+    aplicar(obj)
     return obj
 
 
@@ -302,6 +337,49 @@ def casa_grande():
     ventana(p, 2.2, 4.2, -D / 2 - 0.06, 1.7, 1.25, 'back', False)
 
     porche(p, D / 2, 6.0, 2.5, 2.4)
+
+    # --- Estilo futurista: paneles solares, antenas y tiras de neón ---------
+    inclinacion = math.atan(RH / (D / 2 + 0.6))
+    for px in (-5.8, 0.0, 5.8):
+        zc = D / 2 - 3.1
+        yc = H + RH * (1 - zc / (D / 2 + 0.6)) + 0.1
+        p.append(caja('panel-solar-marco', (px, yc - 0.01, zc), (2.62, 0.06, 2.4), material('Metal_Claro'), rot_x=inclinacion))
+        p.append(caja('panel-solar', (px, yc + 0.03, zc), (2.44, 0.07, 2.22), material('Panel_Solar'), rot_x=inclinacion))
+        p.append(caja('panel-neon', (px, yc + 0.075, zc + 0.95), (2.3, 0.03, 0.06), material('Neon_Cian'), rot_x=inclinacion))
+        p.append(caja('panel-neon-2', (px, yc + 0.075, zc - 0.95), (2.3, 0.03, 0.06), material('Neon_Cian'), rot_x=inclinacion))
+        for px2 in (-1.08, 1.08):
+            p.append(caja('panel-neon-lado', (px + px2, yc + 0.075, zc), (0.05, 0.03, 1.9), material('Neon_Cian'), rot_x=inclinacion))
+    # Antena de comunicaciones con baliza y radomo en el tejado.
+    zAnt = -2.2
+    yBaseAnt = H + RH * (1 - abs(zAnt) / (D / 2 + 0.6))
+    p.append(cilindro('antena-mastil', (7.6, yBaseAnt + 1.1, zAnt), 0.05, 0.09, 2.2, material('Metal_Claro'), 8))
+    p.append(esfera('antena-baliza', (7.6, yBaseAnt + 2.24, zAnt), 0.16, material('Neon_Cian'), 1))
+    p.append(caja('antena-brazo', (7.1, yBaseAnt + 1.55, zAnt), (0.9, 0.05, 0.05), material('Metal_Claro')))
+    p.append(cilindro('radomo', (-7.4, yBaseAnt + 0.55, zAnt), 0.42, 0.55, 0.75, material('Blanco'), 12))
+    p.append(cilindro('radomo-base', (-7.4, yBaseAnt + 0.12, zAnt), 0.6, 0.6, 0.12, material('Metal_Tech'), 12))
+    p.append(toro('radomo-neon', (-7.4, yBaseAnt + 0.78, zAnt), 0.34, 0.025, material('Neon_Ambar')))
+    # Caja de energía en la vertiente trasera.
+    p.append(caja('energia-tejado', (3.8, H + RH * 0.72, -3.6), (2.0, 0.5, 1.1), material('Metal_Tech')))
+    p.append(caja('energia-tira', (3.8, H + RH * 0.72 + 0.27, -3.6), (1.7, 0.045, 0.12), material('Neon_Ambar')))
+    # Unidades técnicas y conductos en los laterales.
+    for lado in (-1, 1):
+        xl = lado * (W / 2 + 0.18)
+        p.append(caja('unidad-muro', (xl, 2.35, -4.6), (0.3, 0.9, 1.1), material('Metal_Tech')))
+        p.append(caja('unidad-luz', (xl + lado * 0.17, 2.5, -4.6), (0.04, 0.08, 0.8), material('Neon_Cian' if lado > 0 else 'Neon_Rosa')))
+        p.append(caja('conducto', (xl - lado * 0.05, 3.05, 0.5), (0.12, 0.12, D * 0.55), material('Metal_Tech')))
+        p.append(caja('conducto-neon', (xl + lado * 0.04, 3.05, 0.5), (0.04, 0.045, D * 0.45), material('Neon_Cian')))
+    # Tiras de neón en la fachada principal y en el porche.
+    p.append(caja('fachada-neon-sup', (0, H - 0.22, D / 2 + 0.09), (W * 0.72, 0.075, 0.05), material('Neon_Cian')))
+    p.append(caja('fachada-neon-inf', (0, 0.92, D / 2 + 0.1), (W * 0.24, 0.055, 0.045), material('Neon_Ambar')))
+    for lado in (-1, 1):
+        p.append(caja('puerta-neon', (lado * 0.78, 1.28, D / 2 + 0.16), (0.06, 2.0, 0.04), material('Neon_Cian')))
+        p.append(caja('esquina-neon', (lado * (W / 2 + 0.06), H / 2, D / 2 + 0.09), (0.07, H * 0.8, 0.05), material('Neon_Cian')))
+    # Terminal doméstico de pared junto a la puerta.
+    p.append(caja('terminal', (2.25, 1.72, D / 2 + 0.1), (1.0, 0.85, 0.12), material('Metal_Tech')))
+    p.append(caja('terminal-holo', (2.25, 1.78, D / 2 + 0.17), (0.76, 0.52, 0.03), material('Holograma')))
+    p.append(caja('terminal-luz', (2.25, 1.26, D / 2 + 0.17), (0.8, 0.05, 0.04), material('Neon_Ambar')))
+    p.append(toro('antena-aro', (7.6, yBaseAnt + 1.55, zAnt), 0.28, 0.03, material('Neon_Cian')))
+    p.append(caja('porche-neon', (0, 0.36 + 2.5 - 0.12, D / 2 + 2.85), (6.35, 0.055, 0.06), material('Neon_Cian')))
     return unir(p, 'PROP_CasaGrande')
 
 
@@ -330,6 +408,31 @@ def casa_pequena():
     ventana(p, 3.4, 1.65, -D / 2 - 0.06, 1.7, 1.3, 'back', False)
 
     porche(p, D / 2, 4.0, 2.05, 2.1)
+
+    # Detalles futuristas de la casa pequeña.
+    inclinacion = math.atan(RH / (D / 2 + 0.5))
+    for px in (-3.6, 3.6):
+        zc = D / 2 - 2.2
+        yc = H + RH * (1 - zc / (D / 2 + 0.5)) + 0.09
+        p.append(caja('panel-solar-marco', (px, yc - 0.01, zc), (2.2, 0.055, 2.0), material('Metal_Claro'), rot_x=inclinacion))
+        p.append(caja('panel-solar', (px, yc + 0.03, zc), (2.04, 0.06, 1.84), material('Panel_Solar'), rot_x=inclinacion))
+    zAnt = -1.6
+    yBaseAnt = H + RH * (1 - abs(zAnt) / (D / 2 + 0.5))
+    p.append(cilindro('antena-mastil', (-5.1, yBaseAnt + 0.9, zAnt), 0.04, 0.07, 1.8, material('Metal_Claro'), 8))
+    p.append(esfera('antena-baliza', (-5.1, yBaseAnt + 1.83, zAnt), 0.13, material('Neon_Rosa'), 1))
+    p.append(caja('energia-muro', (W / 2 + 0.18, 1.9, -3.4), (0.28, 0.75, 0.95), material('Metal_Tech')))
+    p.append(caja('energia-luz', (W / 2 + 0.34, 2.02, -3.4), (0.04, 0.07, 0.7), material('Neon_Cian')))
+    p.append(caja('conducto-lado', (-W / 2 - 0.05, 2.75, 0.2), (0.1, 0.1, D * 0.5), material('Metal_Tech')))
+    p.append(caja('conducto-neon', (-W / 2 - 0.12, 2.75, 0.2), (0.035, 0.04, D * 0.42), material('Neon_Ambar')))
+    p.append(caja('fachada-neon', (0, H - 0.2, D / 2 + 0.09), (W * 0.68, 0.06, 0.045), material('Neon_Cian')))
+    for lado in (-1, 1):
+        p.append(caja('puerta-neon', (lado * 0.7, 1.22, D / 2 + 0.16), (0.05, 1.85, 0.04), material('Neon_Cian')))
+        p.append(caja('esquina-neon', (lado * (W / 2 + 0.06), H / 2, D / 2 + 0.09), (0.06, H * 0.8, 0.045), material('Neon_Cian')))
+    p.append(caja('terminal', (2.3, 1.52, D / 2 + 0.1), (0.85, 0.78, 0.11), material('Metal_Tech')))
+    p.append(caja('terminal-holo', (2.3, 1.58, D / 2 + 0.16), (0.64, 0.46, 0.03), material('Holograma')))
+    p.append(caja('terminal-luz', (2.3, 1.1, D / 2 + 0.16), (0.68, 0.045, 0.04), material('Neon_Ambar')))
+    p.append(toro('antena-aro', (-5.1, yBaseAnt + 1.25, zAnt), 0.22, 0.025, material('Neon_Cian')))
+    p.append(caja('porche-neon', (0, 0.36 + 2.05 - 0.1, D / 2 + 2.25), (4.35, 0.05, 0.055), material('Neon_Cian')))
     return unir(p, 'PROP_CasaPequena')
 
 
@@ -357,6 +460,10 @@ def fuente():
     p.append(cilindro('columna-alta', (0, 2.55, 0), 0.26, 0.35, 0.9, piedra, 10))
     p.append(cono('cuenco-alto', (0, 3.05, 0), 0.18, 0.78, 0.28, claro, 12))
     p.append(esfera('remate', (0, 3.42, 0), 0.22, material('Metal_Claro'), 1))
+    p.append(toro('neon-pila', (0, 1.15, 0), 3.08, 0.045, material('Neon_Cian')))
+    p.append(toro('neon-cuenco', (0, 2.2, 0), 1.52, 0.035, material('Neon_Cian')))
+    p.append(toro('neon-cuenco-alto', (0, 3.21, 0), 0.74, 0.025, material('Neon_Ambar')))
+    p.append(esfera('nucleo-neon', (0, 3.72, 0), 0.15, material('Neon_Cian'), 1))
     return unir(p, 'PROP_Fuente')
 
 
@@ -382,7 +489,9 @@ def gazebo():
             p.append(caja('barandilla', (cx, 1.15, cz), (largo, 0.1, 0.1), blanco, giro))
             p.append(caja('barandilla-baja', (cx, 0.72, cz), (largo, 0.08, 0.08), madera, giro))
     p.append(cono('tejado', (0, 4.1, 0), 4.15, 0.05, 2.0, teja, 8))
-    p.append(esfera('remate', (0, 5.2, 0), 0.22, material('Metal_Claro'), 1))
+    p.append(esfera('remate', (0, 5.2, 0), 0.22, material('Neon_Ambar'), 1))
+    p.append(toro('neon-alero', (0, 3.22, 0), 2.75, 0.04, material('Neon_Cian')))
+    p.append(toro('neon-base', (0, 0.39, 0), 3.24, 0.035, material('Neon_Ambar')))
     p.append(caja('escalon', (0, 0.09, 3.65), (1.6, 0.18, 0.9), madera))
     return unir(p, 'PROP_Gazebo')
 
@@ -403,8 +512,11 @@ def juegos():
             p.append(caja('poste', (x, 1.45, z), (0.18, 2.9, 0.18), oscura))
     p.append(caja('baranda-n', (11.475, 2.75, -15.9), (4.9, 0.12, 0.12), azul))
     p.append(caja('baranda-s', (11.475, 2.75, -12.1), (4.9, 0.12, 0.12), rojo))
+    p.append(caja('neon-plataforma', (11.475, 2.13, -11.92), (4.9, 0.045, 0.05), material('Neon_Cian')))
+    p.append(caja('neon-poste-a', (9.05, 2.2, -12.02), (0.05, 0.06, 0.06), material('Neon_Cian')))
+    p.append(caja('neon-poste-b', (13.9, 2.2, -12.02), (0.05, 0.06, 0.06), material('Neon_Cian')))
     p.append(cono('techo', (11.475, 4.0, -14.0), 3.0, 0.05, 1.5, rojo, 4, math.pi / 4))
-    p.append(esfera('remate', (11.475, 4.85, -14.0), 0.18, amarillo, 1))
+    p.append(esfera('remate', (11.475, 4.85, -14.0), 0.18, material('Neon_Ambar'), 1))
 
     # Escalera de 6 peldaños (x 6.25..8.95, z -14.8..-13.2).
     for i in range(6):
@@ -453,6 +565,7 @@ def arbol_a():
     ]
     for (cx, cy, cz), r, mat in blobs:
         p.append(esfera('copa', (cx, cy, cz), r, material(mat), 2))
+    p.append(toro('aro-neon', (0, 0.07, 0), 0.62, 0.025, material('Neon_Cian')))
     return unir(p, 'PROP_ArbolA')
 
 
@@ -462,6 +575,7 @@ def arbol_b():
     p.append(cono('copa-baja', (0, 2.5, 0), 1.55, 0.75, 1.95, material('Hojas_Oscuro'), 10))
     p.append(cono('copa-media', (0, 3.55, 0), 1.25, 0.55, 1.75, material('Hojas'), 10))
     p.append(cono('copa-alta', (0, 4.55, 0), 0.9, 0.05, 1.55, material('Hojas_Claro'), 10))
+    p.append(toro('aro-neon', (0, 0.07, 0), 0.62, 0.025, material('Neon_Verde')))
     return unir(p, 'PROP_ArbolB')
 
 
@@ -478,44 +592,57 @@ def banco():
         p.append(caja('pata', (x, 0.24, 0.02), (0.08, 0.48, 0.52), oscuro))
         p.append(caja('respaldo-poste', (x, 0.63, -0.27), (0.08, 0.55, 0.08), oscuro))
         p.append(caja('brazo', (x, 0.68, 0.0), (0.09, 0.07, 0.56), oscuro))
+    p.append(caja('neon-asiento', (0, 0.43, 0.26), (1.62, 0.035, 0.04), material('Neon_Cian')))
     return unir(p, 'PROP_Banco')
 
 
 def farola():
     p = []
     oscuro = material('Metal_Oscuro')
-    p.append(cilindro('base', (0, 0.13, 0), 0.17, 0.22, 0.26, oscuro, 8))
-    p.append(cilindro('poste', (0, 1.75, 0), 0.065, 0.08, 3.05, oscuro, 8))
-    p.append(caja('brazo', (0.16, 3.28, 0), (0.4, 0.08, 0.08), oscuro))
-    p.append(caja('farol', (0.34, 3.1, 0), (0.3, 0.36, 0.3), material('Farol')))
-    p.append(cono('tejadillo', (0.34, 3.38, 0), 0.26, 0.03, 0.22, oscuro, 4, math.pi / 4))
+    tech = material('Metal_Tech')
+    p.append(cilindro('base', (0, 0.14, 0), 0.2, 0.27, 0.28, tech, 8))
+    p.append(toro('base-neon', (0, 0.32, 0), 0.22, 0.03, material('Neon_Ambar')))
+    p.append(cilindro('poste', (0, 1.75, 0), 0.065, 0.1, 3.0, tech, 8))
+    p.append(caja('brazo', (0.18, 3.22, 0), (0.42, 0.09, 0.09), oscuro))
+    p.append(caja('cabezal', (0.38, 3.1, 0), (0.38, 0.14, 0.32), tech))
+    p.append(caja('luz', (0.38, 2.98, 0), (0.28, 0.09, 0.24), material('Neon_Cian')))
+    p.append(caja('luz-barra', (0.38, 3.25, 0), (0.3, 0.035, 0.08), material('Neon_Ambar')))
+    p.append(toro('aro-poste', (0, 2.55, 0), 0.2, 0.025, material('Neon_Cian')))
     return unir(p, 'PROP_Farola')
 
 
 def buzon():
     p = []
-    p.append(caja('poste', (0, 0.5, 0), (0.09, 1.0, 0.09), material('Madera_Oscura')))
-    p.append(caja('buzon', (0, 1.12, 0.06), (0.44, 0.28, 0.62), material('Blanco')))
-    p.append(caja('bandera', (0.24, 1.24, -0.12), (0.05, 0.24, 0.05), material('Plastico_Rojo')))
+    p.append(caja('poste', (0, 0.5, 0), (0.11, 1.0, 0.11), material('Metal_Tech')))
+    p.append(caja('buzon', (0, 1.12, 0.06), (0.46, 0.3, 0.64), material('Metal_Tech')))
+    p.append(caja('buzon-marco', (0, 1.3, 0.06), (0.5, 0.05, 0.68), material('Metal_Claro')))
+    p.append(caja('buzon-luz', (0, 1.14, 0.39), (0.3, 0.055, 0.035), material('Neon_Cian')))
+    p.append(caja('bandera', (0.25, 1.28, -0.16), (0.05, 0.22, 0.05), material('Neon_Rosa')))
     return unir(p, 'PROP_Buzon')
 
 
 def coche():
     p = []
     pintura = material('Coche_Pintura')
-    p.append(caja('carroceria', (0, 0.58, 0), (4.5, 0.7, 1.9), pintura))
-    p.append(caja('cabina', (-0.15, 1.1, 0), (2.35, 0.62, 1.68), pintura))
-    # Cristales laterales, delantero y trasero
+    tech = material('Metal_Tech')
+    p.append(caja('carroceria', (0, 0.68, 0), (4.5, 0.62, 1.9), pintura))
+    p.append(caja('falda', (0, 0.34, 0), (4.2, 0.16, 1.8), tech))
+    p.append(caja('cabina', (-0.15, 1.12, 0), (2.35, 0.52, 1.68), pintura))
+    p.append(caja('techo-neon', (-0.15, 1.4, 0), (1.8, 0.035, 0.08), material('Neon_Cian')))
     for lado in (-1, 1):
-        p.append(caja('cristal-lado', (-0.15, 1.13, lado * 0.855), (2.0, 0.42, 0.04), material('Cristal'), uv=False))
-    p.append(caja('cristal-frente', (1.02, 1.1, 0), (0.05, 0.42, 1.5), material('Cristal'), rot_x=0.0, uv=False))
-    p.append(caja('cristal-detras', (-1.32, 1.1, 0), (0.05, 0.42, 1.5), material('Cristal'), uv=False))
+        p.append(caja('cristal-lado', (-0.15, 1.15, lado * 0.855), (2.0, 0.36, 0.04), material('Cristal'), uv=False))
+        p.append(caja('tira-lateral', (0, 0.68, lado * 0.955), (3.7, 0.05, 0.035), material('Neon_Cian')))
+    p.append(caja('cristal-frente', (1.02, 1.12, 0), (0.05, 0.38, 1.5), material('Cristal'), uv=False))
+    p.append(caja('cristal-detras', (-1.32, 1.12, 0), (0.05, 0.38, 1.5), material('Cristal'), uv=False))
+    # Propulsores de suspensión en lugar de ruedas.
     for x in (-1.45, 1.45):
         for lado in (-1, 1):
-            p.append(cilindro('rueda', (x, 0.37, lado * 0.9), 0.37, 0.37, 0.28, material('Neumatico'), 12,
-                              rot=(math.pi / 2, 0, 0)))
-    p.append(caja('parachoques-d', (2.3, 0.5, 0), (0.16, 0.2, 1.82), material('Metal_Claro')))
-    p.append(caja('parachoques-t', (-2.3, 0.5, 0), (0.16, 0.2, 1.82), material('Metal_Claro')))
+            p.append(cilindro('propulsor', (x, 0.26, lado * 0.78), 0.3, 0.36, 0.2, tech, 12))
+            p.append(cilindro('propulsor-luz', (x, 0.13, lado * 0.78), 0.23, 0.25, 0.055, material('Neon_Cian'), 12))
+    p.append(caja('parachoques-d', (2.3, 0.55, 0), (0.16, 0.2, 1.82), material('Metal_Claro')))
+    p.append(caja('parachoques-t', (-2.3, 0.55, 0), (0.16, 0.2, 1.82), material('Metal_Claro')))
+    p.append(caja('faro-d', (2.28, 0.76, 0), (0.05, 0.09, 1.3), material('Neon_Cian')))
+    p.append(caja('faro-t', (-2.28, 0.76, 0), (0.05, 0.09, 1.3), material('Neon_Rosa')))
     for lado in (-1, 1):
         p.append(caja('faro', (2.27, 0.72, lado * 0.62), (0.06, 0.16, 0.32), material('Farol')))
         p.append(caja('piloto', (-2.27, 0.72, lado * 0.62), (0.06, 0.16, 0.32), material('Plastico_Rojo')))
@@ -527,7 +654,95 @@ def arbusto():
     p.append(esfera('bola-a', (0, 0.5, 0), 0.62, material('Hojas'), 2, (1.0, 1.0, 1.0)))
     p.append(esfera('bola-b', (0.48, 0.42, 0.2), 0.46, material('Hojas_Claro'), 2))
     p.append(esfera('bola-c', (-0.42, 0.44, -0.16), 0.5, material('Hojas_Oscuro'), 2))
+    p.append(esfera('flor-a', (0.28, 0.86, 0.12), 0.075, material('Neon_Rosa'), 1))
+    p.append(esfera('flor-b', (-0.34, 0.78, -0.1), 0.07, material('Neon_Ambar'), 1))
     return unir(p, 'PROP_Arbusto')
+
+
+def pod():
+    p = []
+    tech = material('Metal_Tech')
+    claro = material('Metal_Claro')
+    p.append(caja('base', (0, 0.08, 0), (4.2, 0.16, 3.2), material('Piedra')))
+    p.append(caja('cuerpo', (0, 1.31, 0), (3.9, 2.3, 2.9), tech))
+    p.append(caja('techo', (0, 2.52, 0), (4.05, 0.18, 3.05), material('Blanco')))
+    p.append(caja('panel-solar', (0, 2.64, 0), (3.2, 0.06, 2.2), material('Panel_Solar')))
+    p.append(caja('panel-neon', (0, 2.68, 1.06), (2.9, 0.035, 0.06), material('Neon_Cian')))
+    p.append(caja('puerta', (0, 1.28, 1.48), (2.5, 2.1, 0.08), material('Blanco')))
+    for x in (-1.32, 1.32):
+        p.append(caja('puerta-neon', (x, 1.28, 1.56), (0.06, 2.0, 0.04), material('Neon_Cian')))
+    p.append(caja('puerta-neon-sup', (0, 2.36, 1.56), (2.7, 0.06, 0.04), material('Neon_Cian')))
+    p.append(caja('puerta-ventana', (0, 1.55, 1.53), (1.7, 0.55, 0.03), material('Holograma')))
+    for lado in (-1, 1):
+        p.append(caja('lateral-detalle', (lado * 1.98, 1.35, 0), (0.08, 0.9, 1.7), claro))
+        p.append(caja('lateral-neon', (lado * 2.04, 1.35, 0), (0.03, 0.07, 1.4), material('Neon_Ambar')))
+    p.append(cilindro('antena', (1.5, 3.15, -0.8), 0.03, 0.055, 1.0, claro, 6))
+    p.append(esfera('antena-luz', (1.5, 3.66, -0.8), 0.1, material('Neon_Rosa'), 1))
+    return unir(p, 'PROP_Pod')
+
+
+def barrera():
+    p = []
+    tech = material('Metal_Tech')
+    for x in (-1.05, 1.05):
+        p.append(caja('pata', (x, 0.08, 0), (0.36, 0.16, 0.44), tech))
+        p.append(caja('poste', (x, 0.72, 0), (0.16, 1.25, 0.2), tech))
+        p.append(caja('poste-neon', (x, 1.34, 0), (0.18, 0.07, 0.22), material('Neon_Cian')))
+    p.append(caja('panel-marco', (0, 0.78, 0), (2.0, 0.95, 0.12), tech))
+    p.append(caja('panel-holo', (0, 0.78, 0.03), (1.78, 0.78, 0.09), material('Holograma')))
+    p.append(caja('panel-tira-sup', (0, 1.3, 0), (2.2, 0.06, 0.17), material('Neon_Cian')))
+    p.append(caja('panel-tira-inf', (0, 0.27, 0), (2.0, 0.055, 0.17), material('Neon_Ambar')))
+    return unir(p, 'PROP_Barrera')
+
+
+def cajas():
+    p = []
+    tech = material('Metal_Tech')
+    claro = material('Metal_Claro')
+    p.append(caja('caja-a', (0, 0.5, 0), (1.5, 1.0, 1.5), tech))
+    p.append(caja('caja-a-marco', (0, 0.5, 0), (1.56, 0.11, 1.56), claro))
+    p.append(caja('caja-a-luz', (0, 0.85, 0.77), (1.1, 0.07, 0.04), material('Neon_Ambar')))
+    p.append(caja('caja-a-luz2', (0.77, 0.5, 0), (0.04, 0.42, 0.8), material('Neon_Ambar')))
+    p.append(caja('caja-b', (0.12, 1.3, -0.08), (1.05, 0.62, 1.05), tech))
+    p.append(caja('caja-b-tapa', (0.12, 1.64, -0.08), (1.12, 0.06, 1.12), claro))
+    p.append(caja('caja-b-luz', (0.12, 1.58, 0.47), (0.75, 0.055, 0.04), material('Neon_Cian')))
+    return unir(p, 'PROP_Cajas')
+
+
+def jardinera():
+    p = []
+    tech = material('Metal_Tech')
+    claro = material('Metal_Claro')
+    p.append(caja('caja', (0, 0.33, 0), (2.0, 0.66, 0.86), tech))
+    p.append(caja('tapa-sup', (0, 0.68, 0), (2.08, 0.08, 0.94), claro))
+    p.append(caja('tierra', (0, 0.72, 0), (1.86, 0.06, 0.72), material('Tronco')))
+    p.append(caja('neon-frente', (0, 0.44, 0.45), (1.8, 0.06, 0.035), material('Neon_Verde')))
+    p.append(caja('neon-frente2', (0, 0.66, 0.49), (2.0, 0.045, 0.03), material('Neon_Cian')))
+    for (cx, cy, cz), r, mat in [
+        ((0, 1.05, 0), 0.52, 'Hojas'),
+        ((0.6, 0.98, 0.08), 0.38, 'Hojas_Claro'),
+        ((-0.58, 1.0, -0.06), 0.4, 'Hojas_Oscuro'),
+        ((0.08, 1.28, 0.02), 0.34, 'Hojas_Claro'),
+    ]:
+        p.append(esfera('follaje', (cx, cy, cz), r, material(mat), 2))
+    for cx, mat in ((-0.72, 'Neon_Rosa'), (0.52, 'Neon_Ambar')):
+        p.append(esfera('flor-neon', (cx, 1.44, 0.12), 0.09, material(mat), 1))
+    return unir(p, 'PROP_Jardinera')
+
+
+def kiosko():
+    p = []
+    tech = material('Metal_Tech')
+    claro = material('Metal_Claro')
+    p.append(caja('base', (0, 0.1, 0), (1.7, 0.2, 0.9), tech))
+    p.append(caja('pedestal', (0, 0.85, 0), (0.3, 1.3, 0.35), tech))
+    p.append(caja('marco', (0, 1.75, 0), (1.55, 1.15, 0.16), claro))
+    p.append(caja('pantalla', (0, 1.75, 0.07), (1.34, 0.94, 0.08), material('Holograma')))
+    p.append(caja('neon-sup', (0, 2.38, 0), (1.68, 0.07, 0.22), material('Neon_Cian')))
+    p.append(caja('neon-inf', (0, 1.15, 0), (1.4, 0.05, 0.24), material('Neon_Ambar')))
+    p.append(caja('sensor', (0, 0.42, 0.18), (0.5, 0.18, 0.08), tech))
+    p.append(esfera('sensor-luz', (0.44, 0.42, 0.22), 0.05, material('Neon_Verde'), 1))
+    return unir(p, 'PROP_Kiosko')
 
 
 # --- Construcción de plantillas --------------------------------------------
@@ -544,6 +759,11 @@ plantillas = [
     buzon(),
     coche(),
     arbusto(),
+    pod(),
+    barrera(),
+    cajas(),
+    jardinera(),
+    kiosko(),
 ]
 
 # Todas las plantillas tienen origen en el suelo y quedan como objetos raíz.

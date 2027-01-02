@@ -27,6 +27,7 @@ import {
   vidaDeClase,
 } from './progresion.js';
 import { absorberDanoHabilidad } from './habilidadesMovimiento.js';
+import { EJECUCION, victimaEjecutable } from './ejecuciones.js';
 
 export {
   EQUIPO_AMBAR,
@@ -47,6 +48,7 @@ export const VIDA_RED = 100;
 export const REAPARICION_RED = 2.5;
 export const PROTECCION_RED = 1.0;
 export const ALCANCE_ORIGEN_RED = 3;
+export { EJECUCION } from './ejecuciones.js';
 
 // Las apariciones viven en el mapa (mundo/ciudad.js): 30 puntos alrededor del
 // Distrito 09 ampliado, intercalados por equipo (par = Cian, impar = Ámbar).
@@ -81,6 +83,7 @@ function crearJugador(id, nombre, indice, opciones = {}, modo = 'todos', mapa = 
     vidaMax: vida,
     respawnEn: 0,
     disparoEn: -Infinity,
+    ejecucionEn: -Infinity,
     ultimaPos: null,
     aparicion: Math.abs(n) % totalApariciones,
     proteccion: 0,
@@ -262,6 +265,84 @@ function vacio() {
   return { golpes: [], bajas: [], renacimientos: [], fin: null };
 }
 
+// Anota una baja (puntos, marcador de equipo y final de partida). Devuelve
+// true si la partida termina con esta baja. `extra` añade campos al evento
+// (por ejemplo `ejecucion: true`).
+function aplicarBajaRed(partida, atacante, victima, eventos, modo, extra = {}) {
+  if (!atacante || atacante.id === victima.id) return false;
+  // Salvaguarda extra: en equipos nunca se anota una baja a un compañero.
+  if (modo === 'equipos' && atacante.equipo === victima.equipo) return false;
+  atacante.puntos += 1;
+  if (modo === 'equipos') {
+    const equipoAtacante = atacante.equipo === EQUIPO_AMBAR ? EQUIPO_AMBAR : EQUIPO_CIAN;
+    if (!Array.isArray(partida.puntosEquipo)) partida.puntosEquipo = [0, 0];
+    partida.puntosEquipo[equipoAtacante] += 1;
+    partida.puntosEquipo[1 - equipoAtacante] = partida.puntosEquipo[1 - equipoAtacante] || 0;
+    eventos.bajas.push({
+      atacante: atacante.id,
+      victima: victima.id,
+      nombreAtacante: atacante.nombre,
+      nombreVictima: victima.nombre,
+      puntos: atacante.puntos,
+      limite: partida.limite,
+      modo,
+      equipoAtacante,
+      equipoVictima: victima.equipo ?? null,
+      puntosEquipo: [...partida.puntosEquipo],
+      limiteEquipo: partida.limite,
+      ...extra,
+    });
+    if (partida.puntosEquipo[equipoAtacante] >= partida.limite) {
+      partida.estado = 'terminada';
+      partida.ganador = {
+        id: null,
+        tipo: 'equipo',
+        equipo: equipoAtacante,
+        nombre: nombreEquipo(equipoAtacante),
+        puntos: partida.puntosEquipo[equipoAtacante],
+      };
+      eventos.fin = {
+        ganador: { ...partida.ganador },
+        limite: partida.limite,
+        tiempo: partida.tiempo,
+        modo,
+        equipoGanador: equipoAtacante,
+        puntosEquipo: [...partida.puntosEquipo],
+      };
+      partida.proyectiles = [];
+      return true;
+    }
+    return false;
+  }
+  eventos.bajas.push({
+    atacante: atacante.id,
+    victima: victima.id,
+    nombreAtacante: atacante.nombre,
+    nombreVictima: victima.nombre,
+    puntos: atacante.puntos,
+    limite: partida.limite,
+    modo,
+    ...extra,
+  });
+  if (atacante.puntos >= partida.limite) {
+    partida.estado = 'terminada';
+    partida.ganador = {
+      id: atacante.id,
+      nombre: atacante.nombre,
+      puntos: atacante.puntos,
+    };
+    eventos.fin = {
+      ganador: { ...partida.ganador },
+      limite: partida.limite,
+      tiempo: partida.tiempo,
+      modo,
+    };
+    partida.proyectiles = [];
+    return true;
+  }
+  return false;
+}
+
 export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora = Date.now() } = {}) {
   if (!partida || partida.estado !== 'jugando') return vacio();
   const eventos = vacio();
@@ -357,78 +438,57 @@ export function pasoPartidaRed(partida, dt, { cajas = [], posiciones = {}, ahora
     victima.vida = 0;
 
     const atacante = partida.jugadores[golpe.dueno];
-    if (!atacante || atacante.id === victima.id) continue;
-    // Salvaguarda extra: en equipos nunca se anota una baja a un compañero.
-    if (modo === 'equipos' && atacante.equipo === victima.equipo) continue;
-    atacante.puntos += 1;
-    if (modo === 'equipos') {
-      const equipoAtacante = atacante.equipo === EQUIPO_AMBAR ? EQUIPO_AMBAR : EQUIPO_CIAN;
-      if (!Array.isArray(partida.puntosEquipo)) partida.puntosEquipo = [0, 0];
-      partida.puntosEquipo[equipoAtacante] += 1;
-      partida.puntosEquipo[1 - equipoAtacante] = partida.puntosEquipo[1 - equipoAtacante] || 0;
-      eventos.bajas.push({
-        atacante: atacante.id,
-        victima: victima.id,
-        nombreAtacante: atacante.nombre,
-        nombreVictima: victima.nombre,
-        puntos: atacante.puntos,
-        limite: partida.limite,
-        modo,
-        equipoAtacante,
-        equipoVictima: victima.equipo ?? null,
-        puntosEquipo: [...partida.puntosEquipo],
-        limiteEquipo: partida.limite,
-      });
-      if (partida.puntosEquipo[equipoAtacante] >= partida.limite) {
-        partida.estado = 'terminada';
-        partida.ganador = {
-          id: null,
-          tipo: 'equipo',
-          equipo: equipoAtacante,
-          nombre: nombreEquipo(equipoAtacante),
-          puntos: partida.puntosEquipo[equipoAtacante],
-        };
-        eventos.fin = {
-          ganador: { ...partida.ganador },
-          limite: partida.limite,
-          tiempo: partida.tiempo,
-          modo,
-          equipoGanador: equipoAtacante,
-          puntosEquipo: [...partida.puntosEquipo],
-        };
-        partida.proyectiles = [];
-        break;
-      }
-      continue;
-    }
-    eventos.bajas.push({
-      atacante: atacante.id,
-      victima: victima.id,
-      nombreAtacante: atacante.nombre,
-      nombreVictima: victima.nombre,
-      puntos: atacante.puntos,
-      limite: partida.limite,
-      modo,
-    });
-    if (atacante.puntos >= partida.limite) {
-      partida.estado = 'terminada';
-      partida.ganador = {
-        id: atacante.id,
-        nombre: atacante.nombre,
-        puntos: atacante.puntos,
-      };
-      eventos.fin = {
-        ganador: { ...partida.ganador },
-        limite: partida.limite,
-        tiempo: partida.tiempo,
-        modo,
-      };
-      partida.proyectiles = [];
-      break;
-    }
+    if (aplicarBajaRed(partida, atacante, victima, eventos, modo)) break;
   }
 
   return eventos;
+}
+
+// Ejecución cuerpo a cuerpo validada por el anfitrión: remata al objetivo si
+// está cerca y se le sorprende por la espalda o está herido (sentenciado).
+export function ejecutarJugadorRed(partida, atacanteId, victimaId, { ahora = Date.now() } = {}) {
+  const eventos = vacio();
+  if (!partida || partida.estado !== 'jugando') {
+    return { ok: false, motivo: 'La partida no está en marcha' };
+  }
+  const atacante = partida.jugadores[String(atacanteId)];
+  const victima = partida.jugadores[String(victimaId)];
+  if (!atacante || !victima) return { ok: false, motivo: 'Jugador inexistente' };
+  if (String(atacante.id) === String(victima.id)) return { ok: false, motivo: 'No puedes ejecutarte' };
+  if (!atacante.vivo || !victima.vivo) return { ok: false, motivo: 'Jugador fuera de combate' };
+  const modo = normalizarModoRed(partida.modo);
+  if (modo === 'equipos' && atacante.equipo === victima.equipo) {
+    return { ok: false, motivo: 'No se ejecuta a un compañero' };
+  }
+  if (ahora - (Number(atacante.ejecucionEn) || -Infinity) < EJECUCION.recarga * 1000) {
+    return { ok: false, motivo: 'Ejecución en recarga' };
+  }
+  const posA = atacante.ultimaPos;
+  const posV = victima.ultimaPos;
+  if (!posA || !posV) return { ok: false, motivo: 'Sin posición conocida' };
+  const origen = { id: atacante.id, x: posA.x, y: posA.y, z: posA.z, yaw: posA.yaw ?? 0 };
+  const destino = {
+    id: victima.id,
+    x: posV.x,
+    y: posV.y,
+    z: posV.z,
+    yaw: posV.yaw ?? 0,
+    vida: victima.vida,
+    vidaMax: victima.vidaMax,
+    vivo: victima.vivo,
+    proteccion: victima.proteccion,
+  };
+  if (!victimaEjecutable(origen, destino)) {
+    return { ok: false, motivo: 'Objetivo fuera de alcance' };
+  }
+  atacante.ejecucionEn = ahora;
+  victima.vivo = false;
+  victima.muertes += 1;
+  victima.respawnEn = REAPARICION_RED;
+  victima.vida = 0;
+  victima.escudo = 0;
+  aplicarBajaRed(partida, atacante, victima, eventos, modo, { ejecucion: true });
+  return { ok: true, eventos };
 }
 
 export function serializarPartidaRed(partida) {

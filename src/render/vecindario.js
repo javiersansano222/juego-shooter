@@ -326,8 +326,9 @@ function crearTexturaGota() {
 }
 
 // --- Materiales PBR por nombre de material de Blender -----------------------
-const PALETA_PARED = [0xf2e5c8, 0xb7d9ef, 0xf4dd8c, 0xbfe4c9, 0xf6c9a5, 0xd7c5ef, 0xf5f1e6];
-const PALETA_TEJADO = [0xc95d3e, 0x4f6f8f, 0x7c4b33];
+// Paleta futura: cerámicos claros, azules hielo, lavandas y acentos neón.
+const PALETA_PARED = [0xe7eef5, 0xb1d6e8, 0xd4cdf0, 0xc2e6dc, 0xf0dbc4, 0xcbd7e6, 0xf5f2ea];
+const PALETA_TEJADO = [0x3e5b82, 0x4d3f78, 0x2f6c75];
 
 function crearMateriales(tex) {
   const mats = {};
@@ -397,6 +398,58 @@ function crearMateriales(tex) {
   std('Plastico_Rojo', 0xd94a3e, { roughness: 0.48 });
   std('Plastico_Amarillo', 0xf3c33c, { roughness: 0.48 });
   std('Plastico_Azul', 0x3d82cf, { roughness: 0.48 });
+  // --- Materiales futuristas -------------------------------------------------
+  const panel = new THREE.MeshPhysicalMaterial({
+    color: 0x14305c,
+    roughness: 0.14,
+    metalness: 0.72,
+    clearcoat: 1,
+    clearcoatRoughness: 0.08,
+    envMapIntensity: 1.5,
+    emissive: 0x05122a,
+    emissiveIntensity: 0.35,
+  });
+  panel.name = 'Panel_Solar';
+  mats.Panel_Solar = panel;
+  const metalTech = new THREE.MeshPhysicalMaterial({
+    color: 0x2a3544,
+    roughness: 0.4,
+    metalness: 0.82,
+    clearcoat: 0.25,
+    clearcoatRoughness: 0.35,
+    envMapIntensity: 1.1,
+  });
+  metalTech.name = 'Metal_Tech';
+  mats.Metal_Tech = metalTech;
+  const holo = new THREE.MeshPhysicalMaterial({
+    color: 0x1c9fd6,
+    emissive: 0x1490d8,
+    emissiveIntensity: 0.85,
+    roughness: 0.08,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.42,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    envMapIntensity: 1.2,
+  });
+  holo.name = 'Holograma';
+  mats.Holograma = holo;
+  const neon = (nombre, color) => {
+    const m = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(color).multiplyScalar(0.3),
+      emissive: color,
+      emissiveIntensity: 2.1,
+      roughness: 0.32,
+      metalness: 0.15,
+    });
+    m.name = nombre;
+    mats[nombre] = m;
+  };
+  neon('Neon_Cian', 0x35e4ff);
+  neon('Neon_Ambar', 0xffa23d);
+  neon('Neon_Rosa', 0xff4f9f);
+  neon('Neon_Verde', 0x49ff9b);
   return mats;
 }
 
@@ -404,7 +457,7 @@ function crearMaterialesTerreno(tex) {
   const mats = {};
   mats.cesped = new THREE.MeshStandardMaterial({
     map: tex.cesped.map,
-    color: 0xcfdcc2,
+    color: 0xb8d2b6,
     normalMap: tex.cesped.normalMap,
     normalScale: new THREE.Vector2(0.7, 0.7),
     roughness: 0.94,
@@ -414,46 +467,46 @@ function crearMaterialesTerreno(tex) {
   mats.cespedPark = new THREE.MeshStandardMaterial({
     map: tex.cesped.map,
     normalMap: tex.cesped.normalMap,
-    color: 0xc6dfb4,
+    color: 0xb5d9b0,
     normalScale: new THREE.Vector2(0.55, 0.55),
     roughness: 0.95,
     metalness: 0.0,
     envMapIntensity: 0.4,
   });
   mats.asfalto = new THREE.MeshStandardMaterial({
-    color: 0x777b82,
-    roughness: 0.88,
-    metalness: 0.04,
-    envMapIntensity: 0.7,
+    color: 0x3c4658,
+    roughness: 0.78,
+    metalness: 0.12,
+    envMapIntensity: 0.8,
   });
   mats.acera = new THREE.MeshStandardMaterial({
-    color: 0xcfc9bd,
-    roughness: 0.9,
-    metalness: 0.02,
-    envMapIntensity: 0.55,
-  });
-  mats.camino = new THREE.MeshStandardMaterial({
-    color: 0xd8c9a8,
-    roughness: 0.86,
-    metalness: 0.02,
-    envMapIntensity: 0.55,
-  });
-  mats.plaza = new THREE.MeshStandardMaterial({
-    color: 0xcdbfa4,
-    roughness: 0.84,
-    metalness: 0.02,
+    color: 0xaebbc6,
+    roughness: 0.82,
+    metalness: 0.08,
     envMapIntensity: 0.6,
   });
+  mats.camino = new THREE.MeshStandardMaterial({
+    color: 0xb9c2c6,
+    roughness: 0.8,
+    metalness: 0.05,
+    envMapIntensity: 0.6,
+  });
+  mats.plaza = new THREE.MeshStandardMaterial({
+    color: 0x9fb0bd,
+    roughness: 0.74,
+    metalness: 0.1,
+    envMapIntensity: 0.7,
+  });
   mats.seto = new THREE.MeshStandardMaterial({
-    color: 0x3f8a36,
-    roughness: 0.92,
+    color: 0x2b7a58,
+    roughness: 0.9,
     metalness: 0.0,
     normalMap: tex.cesped.normalMap,
     normalScale: new THREE.Vector2(1.4, 1.4),
-    envMapIntensity: 0.45,
+    envMapIntensity: 0.4,
   });
   mats.setoAlto = mats.seto.clone();
-  mats.setoAlto.color.setHex(0x2f7130);
+  mats.setoAlto.color.setHex(0x1f5a4a);
   mats.valla = new THREE.MeshStandardMaterial({
     color: 0xf8f5ec,
     roughness: 0.58,
@@ -462,8 +515,10 @@ function crearMaterialesTerreno(tex) {
   });
   mats.valla.name = 'Valla';
   mats.linea = new THREE.MeshStandardMaterial({
-    color: 0xf2efe2,
-    roughness: 0.75,
+    color: 0xd8fbff,
+    emissive: 0x2ad4ff,
+    emissiveIntensity: 0.85,
+    roughness: 0.55,
     metalness: 0.0,
   });
   mats.tierra = new THREE.MeshStandardMaterial({
@@ -687,6 +742,75 @@ export function crearVecindario({ calidad = 'media' } = {}) {
     terreno.add(lote);
   }
 
+  // --- Horizonte futurista: torres lejanas con bandas de neón ----------------
+  const construirHorizonte = () => {
+    const rnd = azar(4242);
+    const matricesCuerpo = [];
+    const matricesBanda = [];
+    const coloresBanda = [];
+    const matricesAguja = [];
+    const dummy = new THREE.Object3D();
+    const paletaLuz = [0x35e4ff, 0xffa23d, 0xff4f9f, 0x49ff9b];
+    for (let i = 0; i < 36; i++) {
+      const ang = (i / 36) * Math.PI * 2 + (rnd() - 0.5) * 0.14;
+      const r = 98 + rnd() * 38;
+      const x = Math.cos(ang) * r;
+      const z = Math.sin(ang) * r;
+      if (Math.abs(x) < 80 && Math.abs(z) < 80) continue;
+      const h = 18 + rnd() * 28;
+      const w = 5 + rnd() * 6;
+      const d = 5 + rnd() * 6;
+      const giro = rnd() * Math.PI;
+      dummy.position.set(x, h / 2 - 1.5, z);
+      dummy.rotation.set(0, giro, 0);
+      dummy.scale.set(w, h, d);
+      dummy.updateMatrix();
+      matricesCuerpo.push(dummy.matrix.clone());
+      for (let k = 0; k < 3; k++) {
+        if (rnd() < 0.22) continue;
+        dummy.position.set(x, h * (0.32 + k * 0.21) - 1.5, z);
+        dummy.rotation.set(0, giro, 0);
+        dummy.scale.set(w * 1.04, 0.35 + rnd() * 0.25, d * 1.04);
+        dummy.updateMatrix();
+        matricesBanda.push(dummy.matrix.clone());
+        coloresBanda.push(new THREE.Color(paletaLuz[Math.floor(rnd() * paletaLuz.length)]));
+      }
+      dummy.position.set(x, h * 0.96 - 1.5, z);
+      dummy.rotation.set(0, giro, 0);
+      dummy.scale.set(0.55, 2.2, 0.55);
+      dummy.updateMatrix();
+      matricesAguja.push(dummy.matrix.clone());
+    }
+    const geo = new THREE.BoxGeometry(1, 1, 1);
+    const matCuerpo = new THREE.MeshStandardMaterial({
+      color: 0x2b3d5c,
+      roughness: 0.48,
+      metalness: 0.5,
+      envMapIntensity: 1.0,
+      emissive: 0x0a1628,
+      emissiveIntensity: 0.5,
+    });
+    const loteCuerpo = new THREE.InstancedMesh(geo, matCuerpo, matricesCuerpo.length);
+    matricesCuerpo.forEach((m, i) => loteCuerpo.setMatrixAt(i, m));
+    loteCuerpo.frustumCulled = false;
+    grupo.add(loteCuerpo);
+    const matBanda = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    const loteBanda = new THREE.InstancedMesh(geo, matBanda, matricesBanda.length);
+    matricesBanda.forEach((m, i) => {
+      loteBanda.setMatrixAt(i, m);
+      loteBanda.setColorAt(i, coloresBanda[i]);
+    });
+    if (loteBanda.instanceColor) loteBanda.instanceColor.needsUpdate = true;
+    loteBanda.frustumCulled = false;
+    grupo.add(loteBanda);
+    const matAguja = new THREE.MeshBasicMaterial({ color: 0x9fe8ff, toneMapped: false });
+    const loteAguja = new THREE.InstancedMesh(geo, matAguja, matricesAguja.length);
+    matricesAguja.forEach((m, i) => loteAguja.setMatrixAt(i, m));
+    loteAguja.frustumCulled = false;
+    grupo.add(loteAguja);
+  };
+  construirHorizonte();
+
   // --- Setos, límites y vallas (instancing inmediato) -----------------------
   const construirSetosYVallas = () => {
     const dummy = new THREE.Object3D();
@@ -887,9 +1011,10 @@ export function crearVecindario({ calidad = 'media' } = {}) {
     const rndP = azar(2407);
     const paleta = [
       new THREE.Color(0xffffff),
-      new THREE.Color(0xffe6a8),
+      new THREE.Color(0x9fe8ff),
       new THREE.Color(0xffc4d6),
-      new THREE.Color(0xd8f5a8),
+      new THREE.Color(0xc8a8ff),
+      new THREE.Color(0x8fffd0),
     ];
     for (let i = 0; i < nP; i++) {
       const enParque = i < 190;
@@ -1041,7 +1166,7 @@ export function crearVecindario({ calidad = 'media' } = {}) {
     const matrizFlor = [];
     const colorFlor = [];
     const paletaFlor = [
-      0xffffff, 0xffe066, 0xff9ec4, 0xff6f61, 0xc7a0ff, 0xffb347, 0x9fe3ff,
+      0xffffff, 0xffe066, 0xff9ec4, 0xff6f61, 0xc7a0ff, 0xffb347, 0x9fe3ff, 0x8fffd0,
     ];
     const colocarFlor = (x, z, esc = 1) => {
       const h = (0.26 + rnd() * 0.22) * esc;
@@ -1154,6 +1279,7 @@ export function crearVecindario({ calidad = 'media' } = {}) {
       if (!m) continue;
       if (nombre === 'Pared' || nombre === 'Tejado' || nombre === 'Coche_Pintura') continue;
       if (nombre === 'Madera' || nombre === 'Madera_Oscura' || nombre === 'Tronco' || nombre === 'Piedra' || nombre === 'Metal') continue;
+      if (nombre === 'Panel_Solar' || nombre === 'Metal_Tech' || nombre === 'Holograma' || nombre.startsWith('Neon_')) continue;
       if (m.color) m.color.copy(color);
     }
     return plantillas;
@@ -1174,8 +1300,13 @@ export function crearVecindario({ calidad = 'media' } = {}) {
       });
       lote.instanceMatrix.needsUpdate = true;
       if (lote.instanceColor) lote.instanceColor.needsUpdate = true;
-      lote.castShadow = castShadow && nombreMat !== 'Cristal' && nombreMat !== 'Cristal_Calido';
-      lote.receiveShadow = receiveShadow;
+      const esLuz =
+        nombreMat === 'Cristal' ||
+        nombreMat === 'Cristal_Calido' ||
+        nombreMat === 'Holograma' ||
+        nombreMat.startsWith('Neon_');
+      lote.castShadow = castShadow && !esLuz;
+      lote.receiveShadow = receiveShadow && !esLuz;
       lote.frustumCulled = false;
       grupo.add(lote);
       animados.lotesBaja.push({ lote, total: matrices.length, fraccion: 1 });
@@ -1272,6 +1403,37 @@ export function crearVecindario({ calidad = 'media' } = {}) {
         colores.push(new THREE.Color(c.color ?? 0xf25f5c));
       }
       instanciar('Coche', matrices, { coloresPorMaterial: { Coche_Pintura: colores } });
+    }
+
+    // Cápsulas técnicas, barreras, cajas, jardineras y kioscos futuristas.
+    {
+      const pods = VECINDARIO.filter((c) => c.tipo === 'pod');
+      instanciar(
+        'Pod',
+        pods.map((c) => matriz((c.min[0] + c.max[0]) / 2, 0, (c.min[2] + c.max[2]) / 2, c.giro ?? 0, 1))
+      );
+      const barreras = VECINDARIO.filter((c) => c.tipo === 'barrera');
+      instanciar(
+        'Barrera',
+        barreras.map((c) => matriz((c.min[0] + c.max[0]) / 2, 0, (c.min[2] + c.max[2]) / 2, c.giro ?? 0, 1))
+      );
+      const cajas = VECINDARIO.filter((c) => c.tipo === 'cajas');
+      instanciar(
+        'Cajas',
+        cajas.map((c, i) =>
+          matriz((c.min[0] + c.max[0]) / 2, 0, (c.min[2] + c.max[2]) / 2, (i % 2) * (Math.PI / 2), 1)
+        )
+      );
+      const jardineras = VECINDARIO.filter((c) => c.tipo === 'jardinera');
+      instanciar(
+        'Jardinera',
+        jardineras.map((c) => matriz((c.min[0] + c.max[0]) / 2, 0, (c.min[2] + c.max[2]) / 2, c.giro ?? 0, 1))
+      );
+      const kioskos = VECINDARIO.filter((c) => c.tipo === 'kiosko');
+      instanciar(
+        'Kiosko',
+        kioskos.map((c) => matriz((c.min[0] + c.max[0]) / 2, 0, (c.min[2] + c.max[2]) / 2, c.giro ?? 0, 1))
+      );
     }
 
     // Buzones y arbustos decorativos junto a las casas.

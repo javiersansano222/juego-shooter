@@ -79,8 +79,8 @@ try {
     'la portada da paso al menú principal de IRON VEIL con el botón Jugar'
   );
   afirmar(
-    titulo.version === versionPaquete && versionPaquete === '1.5.0' &&
-      titulo.pie.includes('v1.5.0') && titulo.versionMenu.includes('v1.5.0'),
+    titulo.version === versionPaquete && versionPaquete === '1.6.0' &&
+      titulo.pie.includes('v1.6.0') && titulo.versionMenu.includes('v1.6.0'),
     `la versión de publicación coincide en paquete, API y menú (v${titulo.version})`
   );
   await pagina.screenshot({ path: 'capturas/sesion-06-titulo.png' });
@@ -848,7 +848,8 @@ try {
     mod.dispararPersonaje(g);
     mod.animarPersonaje(g, 0.016, 0, null);
     const disparo = snap();
-    for (let i = 0; i < 30; i++) mod.animarPersonaje(g, 0.016, 0, null);
+    // La pose encarada al hombro dura 1,15 s: se espera a que vuelva al reposo.
+    for (let i = 0; i < 140; i++) mod.animarPersonaje(g, 0.016, 0, null);
     const final = snap();
     const mag = (a, b) => Math.hypot(...a.map((v, i) => v - b[i]));
     return {
@@ -1029,6 +1030,41 @@ try {
     'misión 5: el rival empieza con 3, se juega a 15 y con luces bajas'
   );
   await pagina.screenshot({ path: 'capturas/sesion-04-final.png' });
+
+  // Ejecución cuerpo a cuerpo: el bot queda a tiro de F y sentenciado.
+  await pagina.evaluate(`(() => {
+    const e = juego.estado;
+    const b = juego.bots[0];
+    b.estado.x = e.x; b.estado.y = e.y; b.estado.z = e.z - 1.3;
+    b.estado.yaw = 0; b.estado.vx = 0; b.estado.vz = 0;
+    b.vida = Math.min(b.vida, 40); b.vidaMax = 140;
+    juego.jugador.vida = 100000; juego.jugador.vidaMax = 100000;
+    juego.saltarA(e.x, e.y, e.z, 0, 0);
+    juego.ejecutar();
+  })()`);
+  await esperar(180);
+  const ejecInicio = await pagina.evaluate(`({
+    activa: juego.ejecucionActiva,
+    tipo: juego.ejecucionTipo,
+    victima: juego.ejecucionVictima,
+    cartel: document.getElementById('hud-ejecucion').classList.contains('visible'),
+  })`);
+  afirmar(
+    ejecInicio.activa && ejecInicio.tipo === 'campana' && ejecInicio.victima === 'bot0' && ejecInicio.cartel,
+    `la tecla F inicia una ejecución estilo Titanfall con cartel y cámara (${JSON.stringify(ejecInicio)})`
+  );
+  await pagina.screenshot({ path: 'capturas/sesion-13-ejecucion.png' });
+  await esperar(1750);
+  const ejecFin = await pagina.evaluate(`({
+    activa: juego.ejecucionActiva,
+    vivo: juego.bots[0].vivo,
+    vida: juego.bots[0].vida,
+    bajas: juego.mision.bajas,
+  })`);
+  afirmar(
+    !ejecFin.activa && ejecFin.vivo === false && ejecFin.vida === 0 && ejecFin.bajas >= 1,
+    `la ejecución remata al bot y suma la baja (${JSON.stringify(ejecFin)})`
+  );
 
   await pagina.evaluate('juego.anotarPuntos(15)');
   await esperar(400);
@@ -1462,6 +1498,9 @@ try {
     podioPuestos: document.querySelectorAll('.resultado .podio .podio-puesto').length,
     podioPrimero: document.querySelector('.resultado .podio .podio-puesto[data-puesto="1"] .podio-nombre')?.textContent ?? null,
     ganador: juego.snapshotRed?.ganador?.nombre ?? null,
+    podioVisible: juego.podioVisible,
+    podioPersonajes: juego.podioPersonajes,
+    conPodio: document.querySelector('.capa.resultado')?.classList.contains('con-podio') ?? false,
   })`);
   const resultadoB = await paginaB.evaluate(`({
     pantalla: juego.pantalla,
@@ -1472,6 +1511,8 @@ try {
     podioPuestos: document.querySelectorAll('.resultado .podio .podio-puesto').length,
     podioPrimero: document.querySelector('.resultado .podio .podio-puesto[data-puesto="1"] .podio-nombre')?.textContent ?? null,
     ganador: juego.snapshotRed?.ganador?.nombre ?? null,
+    podioVisible: juego.podioVisible,
+    podioPersonajes: juego.podioPersonajes,
   })`);
   afirmar(
     resultadoA.pantalla === 'resultadoRed' && resultadoA.visible && resultadoA.titulo === 'Victoria' &&
@@ -1484,8 +1525,11 @@ try {
   afirmar(
     resultadoA.podioPuestos === 2 && resultadoB.podioPuestos === 2 &&
       !!resultadoA.podioPrimero && resultadoA.podioPrimero === resultadoA.ganador &&
-      resultadoB.podioPrimero === resultadoB.ganador,
-    `el podio de la partida corona al ganador en el primer puesto (${resultadoA.podioPrimero})`
+      resultadoB.podioPrimero === resultadoB.ganador &&
+      resultadoA.podioVisible && resultadoB.podioVisible &&
+      resultadoA.podioPersonajes === 2 && resultadoB.podioPersonajes === 2 &&
+      resultadoA.conPodio,
+    `el podio de la partida muestra a los personajes y corona al ganador en el primer puesto (${resultadoA.podioPrimero})`
   );
   await pagina.screenshot({ path: 'capturas/sesion-06-resultado.png' });
 
@@ -1668,6 +1712,8 @@ try {
     filas: document.querySelectorAll('.resultado .ranking .fila').length,
     equipos: [...document.querySelectorAll('.resultado .ranking .equipo')].map((e) => e.textContent),
     podio: document.querySelectorAll('.resultado .podio .podio-puesto').length,
+    podioPersonajes: juego.podioPersonajes,
+    podioVisible: juego.podioVisible,
   })`);
   const resultadoEquiposB = await paginaB.evaluate(`({
     pantalla: juego.pantalla,
@@ -1682,7 +1728,8 @@ try {
       resultadoEquiposB.pantalla === 'resultadoRed' && resultadoEquiposB.titulo === 'Derrota' &&
       resultadoEquiposA.datos.includes('CIAN 20') && resultadoEquiposA.datos.includes('EQUIPO CIAN') &&
       resultadoEquiposA.filas === 2 && resultadoEquiposA.equipos.includes('CIAN') &&
-      resultadoEquiposA.equipos.includes('ÁMBAR') && resultadoEquiposA.podio === 2,
+      resultadoEquiposA.equipos.includes('ÁMBAR') && resultadoEquiposA.podio === 2 &&
+      resultadoEquiposA.podioVisible && resultadoEquiposA.podioPersonajes === 2,
     'la victoria de equipo decide la partida por 20 con clasificación por bandos y podio'
   );
   await pagina.screenshot({ path: 'capturas/sesion-09-resultado-equipos.png' });

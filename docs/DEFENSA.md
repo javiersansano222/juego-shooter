@@ -1,12 +1,12 @@
-# IRON VEIL 1.5.0 — guía de publicación y defensa
+# IRON VEIL 1.6.0 - guía de publicación y defensa
 
 Documento de apoyo para presentar, evaluar y defender el proyecto. Resume qué se entrega, cómo se
-demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué límites mantiene la versión 1.5.0.
+demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué límites mantiene la versión 1.6.0.
 
 - **Juego:** IRON VEIL (antes *Vatio*)
-- **Versión:** 1.5.0 · 2 de enero de 2027
-- **Release:** https://github.com/javiersansano222/juego-shooter/releases/tag/v1.5.0
-- **Paquete publicado:** `iron-veil-1.5.0-web.zip` (build `dist/` + lanzador `Vatio` + `LEEME.txt` + créditos)
+- **Versión:** 1.6.0 · 2 de enero de 2027
+- **Release:** https://github.com/javiersansano222/juego-shooter/releases/tag/v1.6.0
+- **Paquete publicado:** `iron-veil-1.6.0-web.zip` (build `dist/` + lanzador `Vatio` + `LEEME.txt` + créditos)
 - **Código:** https://github.com/javiersansano222/juego-shooter
 - **Manual de juego:** [MANUAL.md](MANUAL.md) · **Historial:** [../CHANGELOG.md](../CHANGELOG.md)
 
@@ -17,16 +17,18 @@ demuestra en vivo, cómo está construido, qué evidencia lo respalda y qué lí
 IRON VEIL es un FPS 3D de arena con **wall-run con apoyo de mano, doble salto y slide** hecho con
 Three.js/WebGL2 y Vite, con lógica de juego en JavaScript puro. Incluye una **campaña de cinco misiones**
 con historia, prólogo y epílogo; **multijugador local** entre pestañas con sala por código, host
-autoritativo y ranking, **Distrito 09 ampliado a 280×280 m para 30 operativos** y el **Vecindario** (barrio
-residencial de 120 × 120 m con casas, parque, fuente, juegos, nubes volumétricas e instancing modelado con
-Blender), y dos modos: **todos contra todos** (a 10 bajas) y **duelo por equipos** CIAN vs ÁMBAR (a 20 bajas
-de equipo, sin fuego amigo) con **podio de los tres mejores** al terminar; **tres
+autoritativo y ranking, **Distrito 09 ampliado a 280×280 m para 30 operativos** y el **Vecindario
+futurista** (colonia de 120 × 120 m con casas con paneles solares y neón, pods, barreras de energía, kioscos
+holográficos, horizonte de torres, nubes volumétricas e instancing modelado con Blender), dos modos:
+**todos contra todos** (a 10 bajas) y **duelo por equipos** CIAN vs ÁMBAR (a 20 bajas de equipo, sin fuego
+amigo) con **podio 3D con los personajes de los tres mejores** al terminar y **ejecuciones cuerpo a cuerpo
+estilo Titanfall con F**; **tres
 clases** con habilidades y contrajuego (Impulso, Escudo cinético frontal y Paso aéreo + pulso de rastreo),
 **diez camuflajes**, **seis armas** con modelos de alta fidelidad (geometría biselada y torneada, ópticas
 funcionales con retícula, materiales PBR y rótulos grabados) y **bots tácticos** que usan coberturas, se asoman
 a disparar, se repliegan y flanquean; el acabado visual suma equipo táctico detallado, gore realista con lotes
 instanciados y un preset gráfico AUTO con escalado adaptativo. Todo se valida con pruebas puras, simulación de
-balance, 116 comprobaciones de humo en navegador y rendimiento medido muy por encima de 60 fps a 1080p.
+balance, 118 comprobaciones de humo en navegador y rendimiento medido muy por encima de 60 fps a 1080p.
 
 ## 2. Cómo preparar la demo
 
@@ -40,12 +42,12 @@ balance, 116 comprobaciones de humo en navegador y rendimiento medido muy por en
 
 ```bash
 npm ci
-npm run pruebas      # 8 suites puras, 111 comprobaciones
+npm run pruebas      # 8 suites puras, 113 comprobaciones
 npm run build        # build de producción en dist/
 npm run preview      # sirve dist/ en http://localhost:4173
 ```
 
-- Alternativa empaquetada: descomprimir `iron-veil-1.5.0-web.zip` y ejecutar `python Vatio`.
+- Alternativa empaquetada: descomprimir `iron-veil-1.6.0-web.zip` y ejecutar `python Vatio`.
 - Abrir Chrome/Edge en la URL indicada, ventana maximizada y zoom 100 %.
 - Opcional: en la consola del navegador, borrar claves (`localStorage.clear()`) para enseñar la portada y
   el perfil desde nivel 1; si se quiere enseñar una clase o camuflaje bloqueado, se puede jugar la misión 1
@@ -57,7 +59,7 @@ npm run preview      # sirve dist/ en http://localhost:4173
 
 | Minuto | Qué hacer | Qué señalar |
 |---|---|---|
-| 0:00–0:45 | Abrir la URL. Dejar pasar la **portada** y pulsar **Jugar** (o esperar su cierre; lo hace 5,2 s después del primer fotograma). | Portada animada, versión 1.5.0 en el pie y en el menú, vitrina 3D con el operativo GLB equipado, perfil con nivel/XP y calidad AUTO disponible. |
+| 0:00–0:45 | Abrir la URL. Dejar pasar la **portada** y pulsar **Jugar** (o esperar su cierre; lo hace 5,2 s después del primer fotograma). | Portada animada, versión 1.6.0 en el pie y en el menú, vitrina 3D con el operativo GLB equipado, perfil con nivel/XP y calidad AUTO disponible. |
 | 0:45–1:30 | En el menú, cambiar a **Pesada** y a **Bosque**; volver a **Asalto/Chispa**; probar **Explorador**. | El operativo cambia en vivo: tinte sRGB del camuflaje apagado hacia base táctica, equipo detallado por clase atado a huesos (casco con NVG, portaplacas, radio, mochila, pistolera, rodilleras; Pesada con placas y mochila de energía; Explorador con monocular, capucha y cuerda), arma reconstruida y anillo. El perfil persiste en `localStorage` (`vatio:perfil:v1`). |
 | 1:30–2:30 | Abrir **AJUSTES**: mover volumen, sensibilidad y FOV; activar *Invertir eje Y*; cambiar a **Baja**, **Media** y **Auto**; pulsar **Restablecer**. Volver y abrir **AYUDA**. | Ajustes en caliente y persistidos (`vatio:ajustes:v1`), calidad sincronizada con `vatio:graficos:v1` (AUTO con escalado adaptativo), manual de campo con controles, movimiento, modos y clases (habilidades con contrajuego). |
 | 2:30–3:15 | **CAMPAÑA**: leer el **briefing del prólogo** y entrar en la ciudad; ver el **briefing de misión 1** (expediente). Pulsar **Empezar**, ver la entrada y el despliegue. | Estados claros: briefing → entrada cinematográfica → ceremonia de despliegue → cuenta atrás/control. Ficha con objetivo, lugar, modalidad, dotación y consejo. |
@@ -66,7 +68,7 @@ npm run preview      # sirve dist/ en http://localhost:4173
 | 5:15–6:15 | Completar la misión 1 (o pulsar `juego.irAMision(3)` en consola para ir al torneo) y enseñar el **resultado** con barra de XP y desbloqueo de **Ceniza**. | Progresión, niveles, recompensas y pantalla final. |
 | 6:15–7:15 | En la misión 2, cambiar a la secundaria con `X`, apuntar con clic derecho para mirar por el punto rojo, disparar, recargar con `R` y eliminar al bot; o ir al torneo y anotar bajas. Probar las habilidades con `E`: Asalto (**Impulso**), Pesada (**Escudo cinético**, absorber un disparo frontal y notar la lentitud) y Explorador (**Paso aéreo + pulso**, ver ondas y marcadores). | Seis armas realistas con ópticas funcionales; habilidades con contrajuego (escudo frontal limitado, espalda descubierta, pulso de rastreo de 20 m/4 s); bots tácticos que se cubren tras los contenedores, se asoman y flanquean. |
 | 7:15–8:45 | **MULTIJUGADOR**: crear sala en la pestaña A (aforo `x / 30`), copiar el código, abrir la pestaña B en la misma URL, unirse con el código, cambiar a **DUELO POR EQUIPOS** (CIAN vs ÁMBAR, primero a 20, sin fuego amigo), iniciar desde el anfitrión, intercambiar disparos y terminar la partida. Si sobra tiempo, volver a **TODOS CONTRA TODOS** (a 10) o cerrar la pestaña del anfitrión para ver la herencia. | Distrito 09 ampliado (280×280 m, anillo exterior), salas por código, vestíbulo con selector de modo, equipos alternos, marcador/tabla por bandos, host autoritativo, validación de disparos, ranking local, clasificación y revancha. |
-| 8:45–9:30 | Cierre: pulsar `F3` durante una partida para enseñar fps, llamadas y triángulos en el mapa ampliado; mencionar `npm run pruebas`, `npm run humo` y `npm run build`. | Evidencia reproducible: 8 suites puras (111 checks), 116 comprobaciones de humo y rendimiento medido (75 fps con vsync; 90–137 fps sin límite a 1080p; ~310–360 llamadas con 3 bots y gore). |
+| 8:45–9:30 | Cierre: pulsar `F3` durante una partida para enseñar fps, llamadas y triángulos en el mapa ampliado; mencionar `npm run pruebas`, `npm run humo` y `npm run build`. | Evidencia reproducible: 8 suites puras (113 checks), 118 comprobaciones de humo y rendimiento medido (75 fps con vsync; 90–137 fps sin límite a 1080p; ~310–360 llamadas con 3 bots y gore). |
 
 **Atajos útiles para la demo (consola, API `window.juego`)**
 
@@ -102,7 +104,7 @@ src/
 tools/
   prueba-*.mjs    8 suites puras (movimiento, combate, salas, progresión,
                   arsenal, red, ajustes, release)
-  humo-navegador.mjs  116 comprobaciones en navegador real con Puppeteer
+  humo-navegador.mjs  118 comprobaciones en navegador real con Puppeteer
   simular.mjs     450 partidas por misión para balance
   captura.mjs     captura headless para revisión visual
   exportar-armas.mjs  exportador de los seis GLB de armas (funde por material,
@@ -151,14 +153,14 @@ campaña y el Distrito 09; `crearArma` y `crearPersonaje` cargan GLB con respald
 
 **Pruebas automáticas**
 
-- `npm run pruebas`: **8 suites, 111 comprobaciones** en Node: movimiento (incluido apoyo de mano y
+- `npm run pruebas`: **8 suites, 113 comprobaciones** en Node: movimiento (incluido apoyo de mano y
   encadenado), combate y bots (incluida la IA táctica: coberturas, asomos, flancos, perfiles y determinismo),
   habilidades de clase con contrajuego (escudo frontal/espalda/rotura/lentitud, pulso, impulsos), salas,
   progresión/clases/camuflajes, arsenal y recarga, partida en red (incluidos 30 jugadores, 15/15 equipos, tope
   31, fuego amigo desactivado, victoria/respawn de equipo, snapshots, sincronización de modo y absorción del
   escudo en el host), ajustes y calidad adaptativa (AUTO, escalones e histéresis) y publicación (versión,
   scripts, documentación, recursos, lanzador y limpieza).
-- `npm run humo`: **116 comprobaciones** en navegador real con Puppeteer: portada, versión, menú, ajustes
+- `npm run humo`: **118 comprobaciones** en navegador real con Puppeteer: portada, versión, menú, ajustes
   aplicados/persistidos/restablecidos, ayuda, briefing de expediente, entrada cinematográfica, ceremonia
   de despliegue, movimiento, slide, gestos, mira, pausa con tiempo congelado y ajustes/ayuda anidados,
   reanudación, campaña completa de las cinco misiones, disparo animado de los operativos (brazos, manos,
@@ -292,20 +294,29 @@ campaña y el Distrito 09; `crearArma` y `crearPersonaje` cargan GLB con respald
     retroceden con `dispararPersonaje`/`fuegoBot`, con el fogonazo en la boca real del VK-7. En la 1.5.0 el
     fusil en tercera persona va encarado al hombro derecho, con la culata en el hombro y las manos en la
     empuñadura y el guardamanos.
-17. **¿Qué trae la 1.5.0?** El mapa **Vecindario** (barrio de 120 × 120 m con 10 casas, parque central con
-    fuente, gazebo y juegos, coches, bancos, farolas, 24 árboles, césped y flores), modelado con Blender
-    (`tools/blender_vecindario.py` → `vecindario.glb`) y renderizado con `InstancedMesh`, sombras propias,
-    partículas de agua y pétalos, nubes volumétricas raymarched en el cielo y materiales PBR. El anfitrión
-    elige Distrito 09 o Vecindario en el vestíbulo y el mapa se sincroniza en la sala y la partida. La
-    pantalla de resultado incorpora un podio con el top 3 de la partida (oro, plata y bronce) y el fusil en
-    tercera persona pasa a ir al hombro derecho. En el Vecindario se miden ~145–152 llamadas de dibujo,
-    ~133 k triángulos y 75 fps a 1280×720.
+17. **¿Qué trae la 1.6.0?** El **Vecindario futurista** (120 × 120 m): las 10 casas estrenan paneles
+    solares con bordes de neón, antena con baliza y radomo, caja de energía, conductos y terminal holográfico;
+    se añaden 10 pods técnicos, 12 barreras de energía, 8 pilas de cajas, 8 jardineras con flores de neón y
+    4 kioscos holográficos (155 cajas de colisión frente a 113), coches de suspensión, farolas LED y un
+    horizonte de torres con bandas de neón. Las **ejecuciones cuerpo a cuerpo estilo Titanfall** se activan
+    con `F` sobre un enemigo a ≤ 2,7 m sorprendido por la espalda o herido (≤ 45 % de vida): 1,35 s de
+    cinemática en tercera persona con avatar y víctima animados, cartel, sonido y gore, en campaña y en red
+    (autoridad del anfitrión, recarga de 2,2 s). El **podio del resultado** monta a los personajes 3D reales
+    de los tres mejores (clase y camuflaje) sobre bloques de oro, plata y bronce, con cartelas y confeti.
+    El fusil en tercera persona descansa en diagonal baja entre ambas manos y sube al hombro al disparar,
+    con retroceso. En el Vecindario se mantienen ~150–210 llamadas de dibujo y 75 fps a 1280×720.
+18. **¿Cómo se valida una ejecución en red?** El cliente envía `solicitarEjecucion` con el id objetivo; el
+    anfitrión aplica `ejecutarJugadorRed` (`src/logic/partidaRed.js`), que comprueba alcance, espalda o vida
+    ≤ 45 %, protección de reaparición, bando (sin compañeros en equipos) y recarga de 2,2 s, y responde con
+    `ejecucion` + `baja` (marcada con `ejecucion: true`). El atacante reproduce la cinemática con el remoto
+    congelado y lanza el gore al terminar; el resto de clientes ve la baja de inmediato. La lógica pura vive
+    en `src/logic/ejecuciones.js` y `partidaRed.js`, cubierta por pruebas de node y de humo.
 17. **¿Qué contrajuego tienen las habilidades?** El Impulso del Asalto es lineal y tiene 8,5 s de recarga; el
     Escudo cinético de la Pesada solo cubre un cono frontal de ~109°, absorbe como máximo 55 de daño, dura 2,6 s,
     la ralentiza un 35 % y se rompe al agotarse (espalda y laterales quedan descubiertos); el Paso aéreo del
     Explorador es un impulso de 16 m/s con 7,5 s de recarga y su pulso de rastreo solo da información (20 m / 4 s).
     El escudo se sincroniza en red y lo aplica el host; los efectos visuales y sonoros telegrafían cada uso.
-18. **¿Qué queda fuera y por qué?** Gancho, más mapas, ramas de diálogo, voces grabadas, controles táctiles
+19. **¿Qué queda fuera y por qué?** Gancho, más mapas, ramas de diálogo, voces grabadas, controles táctiles
     y gamepad; el multijugador por Internet sigue pendiente de backend, aunque el adaptador Supabase está listo.
     El filtro de alcance estaba en `diseno.md` desde el día 1 y se respetó.
 
@@ -343,6 +354,7 @@ assets 3D en lugar de descubrirlo al integrarlos.
 
 ## 12. Enlaces
 
+- Release 1.6.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.6.0
 - Release 1.5.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.5.0
 - Release 1.4.1: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.4.1
 - Release 1.4.0: https://github.com/javiersansano222/juego-shooter/releases/tag/v1.4.0

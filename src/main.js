@@ -64,6 +64,7 @@ import {
   normalizarMapaRed,
   normalizarModoRed,
 } from './logic/modosRed.js';
+import { EJECUCION, elegirObjetivoEjecucion } from './logic/ejecuciones.js';
 import { crearSalaLocal } from './red/salaLocal.js';
 import {
   LIMITE_RED,
@@ -72,6 +73,7 @@ import {
   serializarPartidaRed,
   partidaDesdeSnapshotRed,
   registrarDisparoRed,
+  ejecutarJugadorRed,
   pasoPartidaRed,
   agregarJugadorRed,
   quitarJugadorRed,
@@ -132,6 +134,7 @@ const {
   avatarJugador,
   aplicarAspecto,
   vitrina,
+  podio,
 } = crearEscena({ entornos: entornosIniciales, calidad: calidadGrafica });
 const vista = crearPrimeraPersona(lienzo, {
   sensibilidad: ajustes.sensibilidad,
@@ -230,6 +233,9 @@ let ratonDerechoAbajo = false;
 let apuntando = false;
 let emote = null;
 let emoteTiempo = 0;
+// Ejecución cuerpo a cuerpo activa (campaña o red) y petición pendiente de F.
+let ejecucion = null;
+let ejecucionPendiente = false;
 let enfriamientoDisparo = 0;
 // Arsenal del jugador: ranura activa y munición/recarga independiente por arma.
 let ranuraActiva = 'primaria';
@@ -483,6 +489,7 @@ window.addEventListener('keydown', (e) => {
     else if (jugando) recargarArma();
   }
   if (e.code === 'KeyX' && !e.repeat && jugando) cambiarArma();
+  if (e.code === 'KeyF' && !e.repeat && jugando) ejecucionPendiente = true;
   if (e.code === 'Escape' && emote) terminarEmote();
   else if (e.code === 'Escape' && !e.repeat && jugando && modo === 'campana') {
     e.preventDefault();
@@ -540,9 +547,10 @@ window.addEventListener('mouseup', (e) => {
 });
 
 function leerInput() {
-  if (controlesBloqueados()) {
+  if (controlesBloqueados() || (ejecucion && ejecucion.activa)) {
     saltarPendiente = false;
-    return { x: 0, z: 0, yaw: vista.control.yaw, saltar: false, agacharse: false };
+    habilidadPendiente = false;
+    return { x: 0, z: 0, yaw: vista.control.yaw, saltar: false, agacharse: false, habilidad: false };
   }
   let x = 0;
   let z = 0;
@@ -740,6 +748,7 @@ function colocarEnArena() {
   cancelarEntrada();
   cancelarDespliegue();
   terminarEmote();
+  limpiarEjecucion();
   const a = APARICION_ARENA;
   enPrologo = false;
   estado = crearEstado(a.x, a.y, a.z, a.yaw);
@@ -784,6 +793,7 @@ function colocarEnArenaRed() {
   cancelarEntrada();
   cancelarDespliegue();
   terminarEmote();
+  limpiarEjecucion();
   const a = spawnDeJugador();
   enPrologo = false;
   estado = crearEstado(a.x, a.y, a.z, a.yaw);
@@ -895,7 +905,7 @@ function aplicarSnapshotRed(snapshot) {
   for (const j of snapshot.jugadores) {
     if (String(j.id) === String(sala?.id)) continue;
     const remoto = remotosInfo.get(String(j.id));
-    if (remoto) remoto.vivo = j.vivo !== false;
+    if (remoto && !remoto.enEjecucion) remoto.vivo = j.vivo !== false;
   }
   const yo = snapshot.jugadores.find((j) => String(j.id) === String(sala?.id)) ?? null;
   actualizarHudRed(snapshot);
@@ -908,6 +918,19 @@ function aplicarSnapshotRed(snapshot) {
 
 function manejarEventoRed(evento) {
   if (!evento) return;
+  if (evento.tipo === 'ejecucion') {
+    const ex = evento.ejecucion;
+    if (!ex) return;
+    if (String(ex.atacante) === String(sala?.id)) {
+      iniciarEjecucionRedLocal(ex);
+    } else if (String(ex.victima) === String(sala?.id)) {
+      traumaCamara = Math.min(1, traumaCamara + 0.5);
+      hud.avisar(`${ex.nombreAtacante} te ejecutó`, 1800);
+    } else {
+      hud.avisar(`${ex.nombreAtacante} ejecutó a ${ex.nombreVictima}`, 1500);
+    }
+    return;
+  }
   if (evento.tipo === 'golpe') {
     const golpe = evento.golpe;
     if (!golpe) return;
@@ -952,6 +975,16 @@ function manejarEventoRed(evento) {
   if (evento.tipo === 'baja') {
     const baja = evento.baja;
     if (!baja) return;
+    // Si soy el atacante de una ejecución local, la muerte visual y el gore se
+    // reproducen al terminar la animación (no aquí).
+    if (
+      baja.ejecucion &&
+      String(baja.atacante) === String(sala?.id) &&
+      ejecucion?.activa &&
+      String(ejecucion.victimaId) === String(baja.victima)
+    ) {
+      return;
+    }
     if (String(baja.victima) !== String(sala?.id)) {
       const remoto = remotosInfo.get(String(baja.victima));
       if (remoto?.estado) {
@@ -974,7 +1007,7 @@ function manejarEventoRed(evento) {
     }
     if (String(baja.victima) === String(sala?.id)) {
       traumaCamara = Math.min(1, traumaCamara + 0.7);
-      hud.avisar(`Te derribó ${baja.nombreAtacante}`, 1700);
+      hud.avisar(`${baja.ejecucion ? 'Te ejecutó' : 'Te derribó'} ${baja.nombreAtacante}`, 1700);
     } else if (normalizarModoRed(baja.modo) === 'equipos') {
       const miEquipo = equipoEnSala(sala?.id);
       const mio = baja.equipoAtacante === miEquipo;
@@ -1114,6 +1147,11 @@ function alEventoSala(datos) {
     if (datos.id === anfitrionActual) refrescarVestibulo();
     return;
   }
+  if (datos.tipo === 'ejecucion') {
+    // Petición de ejecución de un cliente: la valida y aplica el anfitrión.
+    if (sala.esAnfitrion) procesarSolicitudEjecucion(datos.id, datos);
+    return;
+  }
   if (datos.tipo === 'partida') {
     if (datos.id !== anfitrionActual) return;
     aplicarSnapshotRed(datos.snapshot);
@@ -1230,6 +1268,7 @@ function terminarPartidaRed(fuente) {
   if (redFinMostrado) return;
   cancelarEntrada();
   cancelarDespliegue();
+  limpiarEjecucion();
   const snapshot = fuente && Array.isArray(fuente.jugadores) ? fuente : snapshotRed;
   if (!snapshot) return;
   redFinMostrado = true;
@@ -1237,6 +1276,9 @@ function terminarPartidaRed(fuente) {
   pantalla = 'resultadoRed';
   modo = 'red';
   liberarRaton();
+  hud.ocultarPartida();
+  hud.ocultarTablaRed();
+  hud.ocultarMarcador();
 
   const resumen = resumenJugadorRed(snapshot, sala?.id);
   const modoPartida = normalizarModoRed(snapshot.modo ?? modoRedActual);
@@ -1286,6 +1328,24 @@ function terminarPartidaRed(fuente) {
       equipo: esEquipos ? j.equipo ?? null : null,
     }));
 
+  const podioTop = [...snapshot.jugadores]
+    .sort(
+      (a, b) =>
+        (b.puntos ?? 0) - (a.puntos ?? 0) ||
+        (a.muertes ?? 0) - (b.muertes ?? 0) ||
+        String(a.nombre).localeCompare(String(b.nombre))
+    )
+    .slice(0, 3)
+    .map((j) => ({
+      id: j.id,
+      nombre: j.nombre,
+      puntos: j.puntos ?? 0,
+      clase: j.clase ?? 'asalto',
+      camuflaje: j.camuflaje ?? 'chispa',
+      equipo: esEquipos ? j.equipo ?? null : null,
+    }));
+  podio.mostrar(podioTop, { idPropio: sala?.id });
+
   const eqPts = Array.isArray(snapshot.puntosEquipo) ? snapshot.puntosEquipo : [0, 0];
   const datosResultado = esEquipos
     ? [
@@ -1310,6 +1370,8 @@ function terminarPartidaRed(fuente) {
       titulo: gano ? 'Victoria' : 'Derrota',
       clase: gano ? 'victoria' : 'derrota',
       clasificacion,
+      podio: podioTop,
+      conPodio: true,
       datos: datosResultado,
       progreso: progresoResultado(premio),
       boton: 'Volver al vestíbulo',
@@ -1319,6 +1381,7 @@ function terminarPartidaRed(fuente) {
 }
 
 function volverAlVestibuloRed() {
+  podio.ocultar();
   liberarRaton();
   jugando = false;
   pantalla = 'sala';
@@ -1376,6 +1439,7 @@ function empezarPartidaRed() {
 }
 
 function cerrarSalaSilenciosa() {
+  podio?.ocultar();
   if (sala) {
     sala.salir();
     sala = null;
@@ -1816,11 +1880,13 @@ function actualizarRemotos(dt) {
       remoto.camuflaje = jugadorRed.camuflaje ?? 'chispa';
       remoto.equipo = equipo;
       remoto.acentoEquipo = equipo === EQUIPO_CIAN ? 0x29e6ff : equipo === EQUIPO_AMBAR ? 0xff9a52 : null;
-      remoto.gesto = jugadorRed.pos.gesto ?? null;
-      remoto.objetivo.x = jugadorRed.pos.x;
-      remoto.objetivo.y = jugadorRed.pos.y;
-      remoto.objetivo.z = jugadorRed.pos.z;
-      remoto.objetivo.yaw = jugadorRed.pos.yaw ?? 0;
+      if (!remoto.enEjecucion) {
+        remoto.gesto = jugadorRed.pos.gesto ?? null;
+        remoto.objetivo.x = jugadorRed.pos.x;
+        remoto.objetivo.y = jugadorRed.pos.y;
+        remoto.objetivo.z = jugadorRed.pos.z;
+        remoto.objetivo.yaw = jugadorRed.pos.yaw ?? 0;
+      }
     }
   }
   for (const id of [...remotosInfo.keys()]) {
@@ -1828,6 +1894,7 @@ function actualizarRemotos(dt) {
   }
   const k = Math.min(1, dt * 16);
   for (const remoto of remotosInfo.values()) {
+    if (remoto.enEjecucion) continue;
     remoto.estado.x += (remoto.objetivo.x - remoto.estado.x) * k;
     remoto.estado.y += (remoto.objetivo.y - remoto.estado.y) * k;
     remoto.estado.z += (remoto.objetivo.z - remoto.estado.z) * k;
@@ -2392,6 +2459,332 @@ function alMorirBot(bot) {
   }
 }
 
+// --- Ejecuciones cuerpo a cuerpo (estilo Titanfall) ------------------------
+function limpiarEjecucion() {
+  if (ejecucion?.tipo === 'red') {
+    const remoto = remotosInfo.get(String(ejecucion.victimaId));
+    if (remoto) {
+      remoto.enEjecucion = false;
+      if (ejecucion.activa) remoto.gesto = null;
+    }
+  }
+  ejecucion = null;
+  ejecucionPendiente = false;
+  hud.ocultarEjecucion();
+  if (avatarJugador) avatarJugador.visible = false;
+}
+
+function iniciarEjecucion({ tipo, victimaId, victimaNombre, x, y, z, dx, dz }) {
+  terminarEmote();
+  ratonAbajo = false;
+  ratonDerechoAbajo = false;
+  apuntando = false;
+  disparoPendiente = false;
+  const yawVictima = Math.atan2(dx, dz);
+  const yawAtacante = Math.atan2(-dx, -dz);
+  const atacanteX = x - dx * 0.95;
+  const atacanteZ = z - dz * 0.95;
+  ejecucion = {
+    activa: true,
+    tipo,
+    tiempo: 0,
+    duracion: EJECUCION.duracion,
+    victimaId,
+    victimaNombre: victimaNombre || 'OBJETIVO',
+    xVictima: x,
+    yVictima: y,
+    zVictima: z,
+    dirX: dx,
+    dirZ: dz,
+    atacanteX,
+    atacanteZ,
+    yawVictima,
+    yawAtacante,
+    impacto: false,
+  };
+  hud.mostrarCruceta(false);
+  hud.ponerMira(false);
+  hud.mostrarEjecucion(victimaNombre || 'OBJETIVO');
+  if (estado) {
+    estado.x = atacanteX;
+    estado.z = atacanteZ;
+    estado.y = y;
+    estado.vx = 0;
+    estado.vz = 0;
+    estado.vy = 0;
+    vista.control.yaw = yawAtacante;
+    vista.control.pitch = 0;
+  }
+  jugador.invulnerable = Math.max(jugador.invulnerable || 0, EJECUCION.duracion + 0.5);
+  if (avatarJugador) {
+    avatarJugador.visible = true;
+    avatarJugador.position.set(atacanteX, y, atacanteZ);
+    avatarJugador.rotation.y = yawAtacante + Math.PI;
+    avatarJugador.userData.t = 0;
+  }
+  if (tipo === 'campana') {
+    const bot = bots.find((b) => b.id === victimaId);
+    if (bot) {
+      bot.estado.yaw = yawVictima;
+      bot.estado.vx = 0;
+      bot.estado.vy = 0;
+      bot.estado.vz = 0;
+      bot.gesto = { nombre: 'ejecutado', t: 0 };
+    }
+  } else {
+    const remoto = remotosInfo.get(String(victimaId));
+    if (remoto) {
+      remoto.enEjecucion = true;
+      remoto.estado.x = x;
+      remoto.estado.y = y;
+      remoto.estado.z = z;
+      remoto.estado.yaw = yawVictima;
+      remoto.objetivo.x = x;
+      remoto.objetivo.y = y;
+      remoto.objetivo.z = z;
+      remoto.objetivo.yaw = yawVictima;
+      remoto.gesto = { nombre: 'ejecutado', t: 0 };
+    }
+  }
+}
+
+function intentarEjecucionCampana() {
+  if (!estado || !jugando || modo !== 'campana') return false;
+  const atacante = { id: 'jugador', x: estado.x, y: estado.y, z: estado.z, yaw: vista.control.yaw, vivo: true };
+  const candidatos = bots
+    .filter((b) => b.vivo)
+    .map((b) => ({
+      id: b.id,
+      x: b.estado.x,
+      y: b.estado.y,
+      z: b.estado.z,
+      yaw: b.estado.yaw ?? 0,
+      vida: b.vida,
+      vidaMax: b.vidaMax,
+      vivo: b.vivo,
+    }));
+  const objetivo = elegirObjetivoEjecucion(atacante, candidatos);
+  if (!objetivo) return false;
+  const bot = bots.find((b) => b.id === objetivo.id);
+  if (!bot) return false;
+  const dx = bot.estado.x - estado.x;
+  const dz = bot.estado.z - estado.z;
+  const largo = Math.hypot(dx, dz) || 1;
+  iniciarEjecucion({
+    tipo: 'campana',
+    victimaId: bot.id,
+    victimaNombre: bot.nombre,
+    x: bot.estado.x,
+    y: bot.estado.y,
+    z: bot.estado.z,
+    dx: dx / largo,
+    dz: dz / largo,
+  });
+  return true;
+}
+
+function avanzarEjecucion(dt) {
+  if (!ejecucion?.activa) return;
+  ejecucion.tiempo += dt;
+  const t = ejecucion.tiempo;
+  if (ejecucion.tipo === 'campana') {
+    const bot = bots.find((b) => b.id === ejecucion.victimaId);
+    if (bot) {
+      bot.gesto = { nombre: 'ejecutado', t };
+      bot.estado.yaw = ejecucion.yawVictima;
+      bot.estado.vx = 0;
+      bot.estado.vz = 0;
+    }
+  } else {
+    const remoto = remotosInfo.get(String(ejecucion.victimaId));
+    if (remoto) {
+      remoto.gesto = { nombre: 'ejecutado', t };
+      remoto.estado.yaw = ejecucion.yawVictima;
+    }
+  }
+  if (!ejecucion.impacto && t >= 0.58) {
+    ejecucion.impacto = true;
+    traumaCamara = Math.min(1, traumaCamara + 0.45);
+    audio.ejecucion();
+  }
+  if (t >= ejecucion.duracion) finalizarEjecucion();
+}
+
+function finalizarEjecucion() {
+  const ex = ejecucion;
+  if (!ex) return;
+  ejecucion = null;
+  const { xVictima: x, yVictima: y, zVictima: z, dirX: dx, dirZ: dz, yawVictima } = ex;
+  const muerteOpts = {
+    x,
+    y,
+    z,
+    vx: dx * 1.8,
+    vy: 1.1,
+    vz: dz * 1.8,
+    sueloY: y + 0.03,
+    golpeX: x,
+    golpeY: y + 1.15,
+    golpeZ: z,
+    zona: 'torso',
+    yaw: yawVictima,
+  };
+  if (ex.tipo === 'campana') {
+    const bot = bots.find((b) => b.id === ex.victimaId);
+    if (bot) {
+      bot.gesto = null;
+      bot.vida = 0;
+      combate.muerteBot(bot, muerteOpts);
+      hud.marcarGolpe(true);
+      alMorirBot(bot);
+    }
+  } else {
+    const remoto = remotosInfo.get(String(ex.victimaId));
+    if (remoto) {
+      remoto.gesto = null;
+      remoto.enEjecucion = false;
+      remoto.vivo = false;
+      combate.muerteBot(
+        {
+          id: remoto.id,
+          estado: remoto.estado,
+          nombre: remoto.nombre,
+          camuflaje: remoto.camuflaje,
+          clase: remoto.clase,
+          color: remoto.color,
+        },
+        muerteOpts
+      );
+    }
+  }
+  if (avatarJugador) avatarJugador.visible = false;
+  hud.mostrarEjecucion(ex.victimaNombre);
+  hud.mostrarCruceta(jugando);
+  vista.control.yaw = ex.yawAtacante;
+  vista.control.pitch = 0;
+}
+
+function colocarCamaraEjecucion(camara) {
+  const ex = ejecucion;
+  const sx = ex.dirZ;
+  const sz = -ex.dirX;
+  const avance = Math.min(1, ex.tiempo / 0.25);
+  camara.position.set(
+    ex.xVictima + ex.dirX * 1.55 + sx * 2.25 * avance,
+    ex.yVictima + 1.62,
+    ex.zVictima + ex.dirZ * 1.55 + sz * 2.25 * avance
+  );
+  camara.lookAt(ex.xVictima - ex.dirX * 0.35, ex.yVictima + 1.08, ex.zVictima - ex.dirZ * 0.35);
+  if (ex.impacto && ex.tiempo < 0.84) {
+    camara.position.x += (Math.random() - 0.5) * 0.07;
+    camara.position.y += (Math.random() - 0.5) * 0.06;
+  }
+}
+
+function datosJugadorRed(id) {
+  if (partidaRed?.jugadores?.[String(id)]) return partidaRed.jugadores[String(id)];
+  return (snapshotRed?.jugadores ?? []).find((j) => String(j.id) === String(id)) ?? null;
+}
+
+function intentarEjecucionRed() {
+  if (!sala || !estado || !jugando || ejecucion?.activa) return false;
+  const candidatos = [];
+  for (const remoto of remotos) {
+    if (!remoto || remoto.vivo === false || remoto.enEjecucion) continue;
+    const rawId = String(remoto.id).replace(/^remoto-/, '');
+    if (rawId === String(sala.id)) continue;
+    const info = datosJugadorRed(rawId);
+    candidatos.push({
+      id: rawId,
+      x: remoto.estado.x,
+      y: remoto.estado.y,
+      z: remoto.estado.z,
+      yaw: remoto.estado.yaw ?? 0,
+      vida: info?.vida ?? 100,
+      vidaMax: info?.vidaMax ?? 100,
+      vivo: true,
+      proteccion: info?.proteccion ?? 0,
+    });
+  }
+  const atacante = {
+    id: sala.id,
+    x: estado.x,
+    y: estado.y,
+    z: estado.z,
+    yaw: vista.control.yaw,
+    vivo: true,
+  };
+  const objetivo = elegirObjetivoEjecucion(atacante, candidatos);
+  if (!objetivo) return false;
+  if (sala.esAnfitrion) {
+    procesarSolicitudEjecucion(sala.id, { victimaId: objetivo.id });
+  } else {
+    sala.solicitarEjecucion(objetivo.id, { x: estado.x, y: estado.y, z: estado.z, yaw: vista.control.yaw });
+  }
+  return true;
+}
+
+function iniciarEjecucionRedLocal(ex) {
+  if (ejecucion?.activa) return;
+  const dx = Number(ex.dx) || 0;
+  const dz = Number(ex.dz) || 1;
+  const largo = Math.hypot(dx, dz) || 1;
+  iniciarEjecucion({
+    tipo: 'red',
+    victimaId: String(ex.victima),
+    victimaNombre: ex.nombreVictima || 'OPERATIVO',
+    x: Number(ex.x) || 0,
+    y: Number(ex.y) || 0,
+    z: Number(ex.z) || 0,
+    dx: dx / largo,
+    dz: dz / largo,
+  });
+}
+
+function procesarSolicitudEjecucion(atacanteId, datos) {
+  if (!sala?.esAnfitrion || !partidaRed || !datos || datos.victimaId == null) return false;
+  const res = ejecutarJugadorRed(partidaRed, atacanteId, datos.victimaId, { ahora: Date.now() });
+  if (!res.ok) return false;
+  const atacante = partidaRed.jugadores[String(atacanteId)];
+  const victima = partidaRed.jugadores[String(datos.victimaId)];
+  const pA = atacante?.ultimaPos;
+  const pV = victima?.ultimaPos;
+  if (!pA || !pV) return true;
+  const dx = pV.x - pA.x;
+  const dz = pV.z - pA.z;
+  const largo = Math.hypot(dx, dz) || 1;
+  const ev = {
+    tipo: 'ejecucion',
+    ejecucion: {
+      atacante: atacanteId,
+      victima: String(datos.victimaId),
+      nombreAtacante: atacante.nombre,
+      nombreVictima: victima.nombre,
+      x: pV.x,
+      y: pV.y,
+      z: pV.z,
+      dx: dx / largo,
+      dz: dz / largo,
+    },
+  };
+  sala.enviarEvento(ev);
+  manejarEventoRed(ev);
+  for (const baja of res.eventos?.bajas ?? []) {
+    const evb = { tipo: 'baja', baja };
+    sala.enviarEvento(evb);
+    manejarEventoRed(evb);
+  }
+  if (res.eventos?.fin) {
+    const snapshot = serializarPartidaRed(partidaRed);
+    snapshotRed = snapshot;
+    sala.enviarPartida(snapshot);
+    const evf = { tipo: 'fin', fin: res.eventos.fin };
+    sala.enviarEvento(evf);
+    manejarEventoRed(evf);
+  }
+  return true;
+}
+
 // --- Bucle --------------------------------------------------------------
 const reloj = new THREE.Clock();
 let frames = 0;
@@ -2408,6 +2801,14 @@ window.addEventListener('resize', redimensionar);
 redimensionar();
 
 function pasoLogica(dt) {
+  if (ejecucion && ejecucion.activa) {
+    avanzarEjecucion(FIXED);
+    return;
+  }
+  if (ejecucionPendiente) {
+    ejecucionPendiente = false;
+    if (intentarEjecucionCampana()) return;
+  }
   estado = paso(estado, leerInput(), mapa, FIXED, {
     velocidad: obtenerClase(perfil.clase).velocidad,
     clase: perfil.clase,
@@ -2602,8 +3003,13 @@ function pasoLogica(dt) {
 }
 
 function pasoLogicaRed() {
+  if (ejecucion && ejecucion.activa) avanzarEjecucion(FIXED);
+  if (ejecucionPendiente) {
+    ejecucionPendiente = false;
+    if (!ejecucion?.activa) intentarEjecucionRed();
+  }
   const propio = estadoPropioRed();
-  const puedeJugar = redCuentaAtras <= 0 && (!propio || propio.vivo);
+  const puedeJugar = redCuentaAtras <= 0 && (!propio || propio.vivo) && !(ejecucion && ejecucion.activa);
   if (puedeJugar) {
     estado = paso(estado, leerInput(), mapaRedDeJuego(), FIXED, {
       velocidad: obtenerClase(perfil.clase).velocidad,
@@ -2760,7 +3166,7 @@ function bucle() {
   // Efectos de cámara (solo presentación): cabeceo al caminar y absorción al
   // aterrizar. No alteran la posición simulada del jugador ni la lógica.
   const enPrimeraPersona =
-    jugando && estado && !entradaActiva && !emote && !(despliegue.activo && despliegue.fase < 2);
+    jugando && estado && !entradaActiva && !emote && !(ejecucion && ejecucion.activa) && !(despliegue.activo && despliegue.fase < 2);
   const velPlano = estado ? Math.hypot(estado.vx ?? 0, estado.vz ?? 0) : 0;
   const enSueloAhora = !estado || !!estado.enSuelo;
   if (estado && enSueloAhora && !estabaEnSuelo && velVerticalAnterior < -2.5 && ajustes.sacudidaCamara) {
@@ -2781,12 +3187,17 @@ function bucle() {
   const bobRoll = Math.sin(faseCabeceo * 0.5) * 0.0038 * bobEscala;
 
   if (avatarJugador) {
-    if (emote && estado && !enMenu) {
+    if (ejecucion && ejecucion.activa && estado) {
+      avatarJugador.visible = true;
+      avatarJugador.position.set(ejecucion.atacanteX, ejecucion.yVictima, ejecucion.atacanteZ);
+      avatarJugador.rotation.y = ejecucion.yawAtacante + Math.PI;
+      animarPersonaje(avatarJugador, dt, 0, { nombre: 'ejecucion', t: ejecucion.tiempo });
+    } else if (emote && estado && !enMenu) {
       avatarJugador.visible = true;
       avatarJugador.position.set(estado.x, estado.y, estado.z);
       avatarJugador.rotation.y = vista.control.yaw + Math.PI;
       animarPersonaje(avatarJugador, dt, 0, emote);
-    } else {
+    } else if (!ejecucion || !ejecucion.activa) {
       avatarJugador.visible = false;
     }
   }
@@ -2815,6 +3226,12 @@ function bucle() {
       camara.position.set(Math.sin(ang) * 4.5, 8.6, 33);
       camara.lookAt(0, 4.2, -6);
     }
+  } else if (podio.visible) {
+    // Podio 3D con los personajes destacados de la partida.
+    podio.colocarCamara(camara, tiempo);
+  } else if (ejecucion && ejecucion.activa) {
+    // Cámara cinematográfica de la ejecución cuerpo a cuerpo.
+    colocarCamaraEjecucion(camara);
   } else if (entradaActiva && entradaDatos) {
     camaraEntrada.aplicar(entradaTiempo / (entradaDatos.duracion || 1), tiempo);
   } else if (emote && estado) {
@@ -2901,7 +3318,9 @@ function bucle() {
     duenoLocal: modo === 'red' ? sala?.id : 'jugador',
   });
 
-  const armaVisible = jugando && jugador.vida > 0 && (modo !== 'red' || redPropioVivo) && !emote;
+  const armaVisible =
+    jugando && jugador.vida > 0 && (modo !== 'red' || redPropioVivo) && !emote &&
+    !(ejecucion && ejecucion.activa);
   arma.mostrar(armaVisible);
   arma.ponerEntorno(
     entornosActivos[entorno] ?? entornosActivos.arena,
@@ -3143,6 +3562,12 @@ window.juego = {
   get modoSala() { return sala?.modo ?? null; },
   get mapaSala() { return sala?.mapa ?? null; },
   get entornoVisible() { return ultimoEntorno; },
+  get podioVisible() { return podio.visible; },
+  get podioPersonajes() { return podio.cantidad; },
+  get ejecucionActiva() { return !!(ejecucion && ejecucion.activa); },
+  get ejecucionTiempo() { return ejecucion?.tiempo ?? 0; },
+  get ejecucionVictima() { return ejecucion?.victimaId ?? null; },
+  get ejecucionTipo() { return ejecucion?.tipo ?? null; },
   get modoRed() { return normalizarModoRed(snapshotRed?.modo ?? partidaRed?.modo ?? modoRedActual); },
   get mapaRed() { return normalizarMapaRed(snapshotRed?.mapa ?? partidaRed?.mapa ?? mapaRedActual); },
   get puntosEquipoRed() { return snapshotRed?.puntosEquipo ?? partidaRed?.puntosEquipo ?? null; },
@@ -3333,6 +3758,9 @@ window.juego = {
   saltarEntrada: () => saltarEntrada(),
   disparar() {
     disparoPendiente = true;
+  },
+  ejecutar() {
+    ejecucionPendiente = true;
   },
   anotarPuntos(n = 1) {
     if (!mision || mision.tipo !== 'puntos') return;

@@ -420,6 +420,11 @@ export function crearAudio() {
     cambioArma,
     habilidad,
     escudoGolpe,
+    ejecucion() {
+      ruido(0.34, 'lowpass', 900, 160, 0.35);
+      tono(110, 0.32, 0.16, 'sawtooth');
+      tono(52, 0.4, 0.22, 'sine');
+    },
     entrada,
     musicaMenu,
     desbloquear,

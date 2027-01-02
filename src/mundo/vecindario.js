@@ -177,6 +177,70 @@ const ARBOLES = [
   })
 );
 
+// Cápsulas técnicas (garajes/pods) en el jardín de cada casa.
+const PODS = [
+  caja('pod-nw', 'pod', [-56, 0, -38], [-52, 2.8, -35], { giro: 0 }),
+  caja('pod-ne', 'pod', [52, 0, -38], [56, 2.8, -35], { giro: 0 }),
+  caja('pod-sw', 'pod', [-56, 0, 35], [-52, 2.8, 38], { giro: Math.PI }),
+  caja('pod-se', 'pod', [52, 0, 35], [56, 2.8, 38], { giro: Math.PI }),
+  caja('pod-oeste', 'pod', [-56, 0, 11.5], [-52, 2.8, 14.5], { giro: 0 }),
+  caja('pod-este', 'pod', [52, 0, 11.5], [56, 2.8, 14.5], { giro: Math.PI }),
+  caja('pod-nw-peq', 'pod', [-8.5, 0, -53], [-4.5, 2.8, -50], { giro: 0 }),
+  caja('pod-ne-peq', 'pod', [4.5, 0, -53], [8.5, 2.8, -50], { giro: 0 }),
+  caja('pod-sw-peq', 'pod', [-8.5, 0, 50], [-4.5, 2.8, 53], { giro: Math.PI }),
+  caja('pod-se-peq', 'pod', [4.5, 0, 50], [8.5, 2.8, 53], { giro: Math.PI }),
+];
+
+// Barreras de energía (cobertura baja) repartidas por el parque y las calles.
+const barrera = (nombre, x, z, giro = 0) => {
+  const hx = Math.abs(Math.sin(giro)) > 0.7 ? 0.22 : 1.2;
+  const hz = Math.abs(Math.sin(giro)) > 0.7 ? 1.2 : 0.22;
+  return caja(nombre, 'barrera', [x - hx, 0, z - hz], [x + hx, 1.4, z + hz], { x, z, giro });
+};
+const BARRERAS = [
+  barrera('barrera-parque-no', -10, -5, 0),
+  barrera('barrera-parque-ne', 10, -5, 0),
+  barrera('barrera-parque-so', -10, 6, 0),
+  barrera('barrera-parque-se', 10, 6, 0),
+  barrera('barrera-calle-n-o', -10, -29.5, 0),
+  barrera('barrera-calle-n-e', 10, -29.5, 0),
+  barrera('barrera-calle-s-o', -10, 29.5, 0),
+  barrera('barrera-calle-s-e', 10, 29.5, 0),
+  barrera('barrera-calle-o-n', -29.5, -10, Math.PI / 2),
+  barrera('barrera-calle-o-s', -29.5, 10, Math.PI / 2),
+  barrera('barrera-calle-e-n', 29.5, -10, Math.PI / 2),
+  barrera('barrera-calle-e-s', 29.5, 10, Math.PI / 2),
+];
+
+// Pilas de cajas técnicas como cobertura.
+const CAJAS_TECH = [
+  [-32, -38], [32, -38], [-10, -34], [10, -34],
+  [-32, 38], [32, 38], [-10, 34], [10, 34],
+].map(([x, z], i) => caja(`cajas-${i}`, 'cajas', [x - 0.78, 0, z - 0.78], [x + 0.78, 1.7, z + 0.78], { x, z }));
+
+// Jardineras futuristas flanqueando las cuatro entradas del parque.
+const JARDINERAS = [];
+for (const [cx, cz, giro] of [
+  [-4.35, -22.25, 0], [4.35, -22.25, 0],
+  [-4.35, 22.25, 0], [4.35, 22.25, 0],
+  [-22.25, -4.35, Math.PI / 2], [-22.25, 4.35, Math.PI / 2],
+  [22.25, -4.35, Math.PI / 2], [22.25, 4.35, Math.PI / 2],
+]) {
+  const hx = Math.abs(Math.sin(giro)) > 0.7 ? 0.45 : 1.0;
+  const hz = Math.abs(Math.sin(giro)) > 0.7 ? 1.0 : 0.45;
+  JARDINERAS.push(
+    caja(`jardinera-${JARDINERAS.length}`, 'jardinera', [cx - hx, 0, cz - hz], [cx + hx, 1.15, cz + hz], { x: cx, z: cz, giro })
+  );
+}
+
+// Kioscos holográficos en las esquinas interiores del anillo.
+const KIOSKOS = [
+  caja('kiosko-no', 'kiosko', [-31.8, 0, -14.4], [-30.2, 2.6, -13.6], { x: -31, z: -14, giro: 0 }),
+  caja('kiosko-ne', 'kiosko', [30.2, 0, -14.4], [31.8, 2.6, -13.6], { x: 31, z: -14, giro: 0 }),
+  caja('kiosko-so', 'kiosko', [-31.8, 0, 13.6], [-30.2, 2.6, 14.4], { x: -31, z: 14, giro: Math.PI }),
+  caja('kiosko-se', 'kiosko', [30.2, 0, 13.6], [31.8, 2.6, 14.4], { x: 31, z: 14, giro: Math.PI }),
+];
+
 const LIMITES = [
   caja('limite-norte', 'limite', [-60, 0, -60], [60, 5.2, -58]),
   caja('limite-sur', 'limite', [-60, 0, 58], [60, 5.2, 60]),
@@ -192,6 +256,11 @@ export const VECINDARIO = [
   ...SETOS,
   ...VALLAS,
   ...COCHES,
+  ...PODS,
+  ...BARRERAS,
+  ...CAJAS_TECH,
+  ...JARDINERAS,
+  ...KIOSKOS,
   ...PARQUE,
   ...BANCOS,
   ...FAROLAS,

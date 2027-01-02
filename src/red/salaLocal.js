@@ -178,6 +178,11 @@ export function crearSalaLocal({
 
     if (datos.tipo === 'disparo') {
       if (alEvento) alEvento(datos);
+      return;
+    }
+
+    if (datos.tipo === 'ejecucion') {
+      if (alEvento) alEvento(datos);
     }
   }
 
@@ -270,6 +275,9 @@ export function crearSalaLocal({
     },
     enviarDisparo(disparo) {
       enviar('disparo', { disparo });
+    },
+    solicitarEjecucion(victimaId, datos = {}) {
+      enviar('ejecucion', { victimaId, ...datos });
     },
     cambiarAspecto(aspecto = {}) {
       if (cerrada) return;

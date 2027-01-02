@@ -1,4 +1,4 @@
-# Manual de IRON VEIL 1.5.0
+# Manual de IRON VEIL 1.6.0
 
 Guía para jugar, configurar y solucionar problemas. Para el detalle técnico y de diseño consulta el
 [README](../README.md), la [guía de defensa](DEFENSA.md) y el [historial de cambios](../CHANGELOG.md).
@@ -14,8 +14,8 @@ Guía para jugar, configurar y solucionar problemas. Para el detalle técnico y 
 
 **Opción A — paquete publicado (recomendada)**
 
-1. Descarga `iron-veil-1.5.0-web.zip` desde la release:
-   https://github.com/javiersansano222/juego-shooter/releases/tag/v1.5.0
+1. Descarga `iron-veil-1.6.0-web.zip` desde la release:
+   https://github.com/javiersansano222/juego-shooter/releases/tag/v1.6.0
 2. Descomprímelo y, desde esa carpeta, ejecuta `python Vatio` (Python 3). El lanzador sirve `dist/` en
    `127.0.0.1` y abre el juego en una ventana del navegador.
 3. Alternativa sin lanzador: sirve la carpeta `dist/` con cualquier servidor estático, por ejemplo
@@ -58,6 +58,7 @@ Si el puerto 5173 está ocupado por un servidor anterior, ciérralo antes de vol
 | `Espacio` | Saltar; otra vez en el aire para doble salto; contra una pared, salto de pared |
 | `Shift`, `Q` o `C` | Deslizarse (slide) mientras corres |
 | `E` | Habilidad de la clase |
+| `F` | Ejecución cuerpo a cuerpo estilo Titanfall (enemigo por la espalda o herido a ≤ 2,7 m) |
 | Clic izquierdo | Disparar |
 | Clic derecho | Apuntar con la mira: menos dispersión y FOV reducido |
 | `R` | Recargar; si la misión ya está completada, repetirla desde su briefing |
@@ -164,12 +165,26 @@ placa pectoral en Pesada, mochila con antena y brazalete en Explorador, cargador
 - **Distrito 09 (280 × 280 m):** ciudad neón de noche con casco antiguo, anillo exterior, dos pasarelas, dos
   escalerillas a azoteas, contenedores y coches de cobertura, y 30 puntos de aparición repartidos entre ambos
   bandos.
-- **Vecindario (120 × 120 m, desde la 1.5.0):** barrio residencial diurno con 10 casas con porche, parque
-  central con fuente, gazebo octogonal y torre de juegos con escalera y tobogán, 24 árboles, 4 coches, bancos,
-  farolas, setos y vallas blancas, césped y flores, partículas de agua y pétalos y nubes volumétricas. Tiene su
-  propio sol con sombras dinámicas y 30 apariciones libres (15 por equipo). El anfitrión lo elige en el
-  vestíbulo y el cambio se sincroniza al instante con toda la sala; el fondo del vestíbulo muestra el mapa
-  elegido.
+- **Vecindario (120 × 120 m, desde la 1.5.0; futurista desde la 1.6.0):** colonia residencial diurna con 10 casas
+  (paneles solares con neón, antenas, radomo, terminales holográficos y tiras LED), parque central con fuente
+  luminosa, gazebo octogonal y torre de juegos con tobogán, 10 pods técnicos, 12 barreras de energía, 8 pilas de
+  cajas, 8 jardineras con flores de neón, 4 kioscos holográficos, 4 coches de suspensión, 25 árboles con aro
+  luminoso, bancos, farolas LED, setos y vallas blancas, horizonte de torres con bandas de neón, partículas de agua
+  y pétalos y nubes volumétricas. Tiene su propio sol con sombras dinámicas y 30 apariciones libres (15 por
+  equipo). El anfitrión lo elige en el vestíbulo y el cambio se sincroniza al instante con toda la sala; el fondo
+  del vestíbulo muestra el mapa elegido.
+- **Ejecuciones cuerpo a cuerpo (tecla `F`, desde la 1.6.0):** si tienes a un enemigo a menos de 2,7 m y lo
+  sorprendes por la espalda, o está herido por debajo del 45 % de su vida (sin protección de reaparición), pulsa
+  **F** para ejecutarlo al estilo de Titanfall: tu personaje y la víctima protagonizan una animación en tercera
+  persona de 1,35 s con cartel «EJECUCIÓN», golpe de cámara y remate con gore. Durante la ejecución tu personaje
+  es invulnerable y no puede moverse ni disparar. En red la valida el anfitrión (recarga de 2,2 s, no se ejecuta a
+  compañeros en duelo por equipos). El botón `MENÚ`/`Esc` no interrumpe la animación.
+- **Postura del arma:** en tercera persona los operativos portan el fusil en diagonal baja mientras esperan y lo
+  suben al hombro derecho durante 1,15 s al disparar, con retroceso de brazos, manos y arma.
+- **Fin de partida:** al terminar una partida multijugador el panel de resultado se coloca a la izquierda y a la
+  derecha aparece el **podio 3D con los personajes reales de los tres mejores** (ganador celebrando en el bloque
+  dorado, segundo en plata y tercero en bronce) con cartelas de nombre, bajas, clase y equipo; debajo del panel
+  se mantiene la clasificación completa.
 - El marcador del HUD muestra CIAN a la izquierda y ÁMBAR a la derecha, con `· TÚ` en el bando propio y el
   objetivo «PRIMERO A 20»; la tabla lateral lista hasta 30 jugadores ordenados por bando y el resultado
   declara el equipo ganador, la clasificación con distintivos y el podio de los tres mejores.
@@ -248,7 +263,7 @@ al instante y se guardan en `localStorage` (`vatio:ajustes:v1`); los gráficos u
 
 ## 11. Créditos y licencias
 
-- **IRON VEIL** es un proyecto propio (código y diseño). Versión 1.5.0.
+- **IRON VEIL** es un proyecto propio (código y diseño). Versión 1.6.0.
 - **Poly Haven (CC0):** HDRI 2K, asfalto y props GLB (banco, papelera, aire acondicionado).
 - **ambientCG (CC0):** fachadas, hormigón y texturas de armas (`Metal009`, `Plastic006`).
 - **Grab3D (CC0):** *Sci-Fi Soldier* riggeado, base del operativo GLB.

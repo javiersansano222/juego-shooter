@@ -4,6 +4,38 @@ Todas las versiones relevantes del proyecto. El detalle de sesiones y fases vive
 [README.md](README.md) y [diseno.md](diseno.md); el manual de juego está en
 [docs/MANUAL.md](docs/MANUAL.md) y la guía de exposición en [docs/DEFENSA.md](docs/DEFENSA.md).
 
+## [1.6.0] — 2027-01-02 — «Vecindario futurista, ejecuciones y podio con personajes»
+
+El Vecindario da el salto a colonia residencial futurista, se añaden ejecuciones cuerpo a cuerpo al estilo de Titanfall 2 y el podio final muestra a los personajes reales de los tres mejores.
+
+### Vecindario futurista
+
+- **Casas (`tools/blender_vecindario.py`, `vecindario.glb`):** paneles solares inclinados con marcos y tiras de neón, antena con baliza y aro luminoso, radomo, caja de energía en el tejado, unidades y conductos laterales, terminal holográfico de pared, tiras de neón en fachada, esquinas y porche. Plantillas nuevas de pod técnico, barrera de energía, cajas, jardinera, kiosco y coche de suspensión; fuente, gazebo, juegos, árboles, banco, farola y buzón con neón.
+- **Obstáculos y cobertura (`src/mundo/vecindario.js`, `src/render/vecindario.js`):** 155 cajas de colisión (antes 113): 10 pods (4 × 3 × 2,8 m), 12 barreras de energía, 8 pilas de cajas, 8 jardineras en las entradas del parque, 4 kioscos holográficos, 4 coches de suspensión, 25 árboles, 16 vallas, 8 setos, 12 farolas y 8 bancos. Todos los elementos nuevos se dibujan con `InstancedMesh`; los hologramas usan material físico cian translúcido.
+- **Horizonte y ambiente:** 30 torres lejanas con bandas de neón (cian, ámbar, rosa, verde), luna lejana con halo en el shader del cielo, suelo y setos más fríos, líneas viales luminosas, flores y pétalos cian/violeta. Medido en navegador a 1280×720: ~150–210 llamadas y 75 fps con vsync.
+
+### Ejecuciones estilo Titanfall 2
+
+- **Lógica pura (`src/logic/ejecuciones.js`):** `EJECUCION` (alcance 2,7 m, duración 1,35 s, recarga 2,2 s, umbral de vida 45 %), `esPorDetras`, `victimaEjecutable`, `elegirObjetivoEjecucion` y `faseEjecucion` (acercar, agarrar, golpear, derribar, recuperar). Se puede ejecutar por la espalda o a un enemigo herido y sin protección de reaparición.
+- **Campaña (`src/main.js`, `src/render/personaje.js`):** tecla **F**. Al ejecutar se bloquea el control, el avatar del jugador y la víctima se animan por claves (`ejecucion` / `ejecutado`), una cámara cinematográfica en tercera persona sigue la acción, suena un golpe, tiembla la cámara y al terminar el bot muere con el gore y suma la baja. Cartel `EJECUCIÓN · nombre` y sonido propio `audio.ejecucion()`.
+- **Multijugador (`src/logic/partidaRed.js`, `src/red/salaLocal.js`, `src/main.js`):** el cliente envía la petición al anfitrión; `ejecutarJugadorRed` valida distancia, espalda/vida baja, protección, bando y recarga, remata al objetivo y emite `baja.ejecucion`. El anfitrión difunde el evento `ejecucion` y el atacante reproduce la cinemática local con el remoto congelado; el gore y la muerte visual se lanzan al acabar la animación.
+- **Pruebas:** 2 comprobaciones puras nuevas (reglas/fases y ejecución en red con recarga, bando y baja) y 2 de humo (inicio con F y cartel en campaña; remate del bot y baja).
+
+### Podio 3D con personajes
+
+- **`src/render/podio.js`:** escenario 3D sobre fondo holográfico con tres bloques metálicos (oro, plata, bronce), focos, anillos y confeti; sobre ellos se montan los operativos reales de los tres mejores con su clase y camuflaje. El ganador celebra, los demás posan con el arma en reposo; cada uno lleva cartela con puesto, nombre, bajas, clase, equipo y marca `TÚ`.
+- **Resultado (`src/ui/hud.js`, `src/main.js`):** en multijugador el panel se alinea a la izquierda y deja ver el podio 3D a la derecha; la lista de clasificación se conserva. El podio DOM se mantiene en el documento para accesibilidad y pruebas.
+
+### Postura del fusil en tercera persona
+
+- **`src/render/personaje.js`:** dos posturas con transición suave: **reposo** (fusil portado en diagonal baja entre ambas manos, lejos del pecho) y **hombro** (al disparar durante 1,15 s, con retroceso). `POSE_OBJETIVO` y `POSE_REPOSO` sustituyen a la antigua pose única; se conserva la animación de disparo de bots y remotos.
+
+### Pruebas y publicación
+
+- `npm run pruebas`: 8 suites, **113 comprobaciones**; `npm run humo`: **118 comprobaciones**; `npm run build` verificado.
+- Capturas nuevas `sesion-14-vecindario-futurista.png` y `sesion-13-ejecucion.png`; `sesion-13-vecindario*.png` y `sesion-06-resultado.png` actualizadas.
+- Versión **1.6.0** en paquete, lockfile, `src/version.js`, HTML, `Vatio`, API y menú; documentación y `prueba-release` actualizadas; tag `v1.6.0` y release de GitHub con `iron-veil-1.6.0-web.zip`.
+
 ## [1.5.0] — 2027-01-02 — «Vecindario, podio y arma al hombro»
 
 Nuevo mapa multijugador modelado con Blender, podio con el top 3 de la partida y corrección del arma en tercera persona.

@@ -13,6 +13,7 @@ import { crearPersonaje, animarPersonaje } from './personaje.js';
 import { obtenerCamuflaje } from '../logic/progresion.js';
 import { crearCiudad } from './ciudad.js';
 import { crearVecindario } from './vecindario.js';
+import { crearPodio } from './podio.js';
 import { cajaRedondeada, toroSuave } from './geometria.js';
 import { metalPBR, aplicarPBR } from './pbr.js';
 import { presetCalidad } from './calidad.js';
@@ -77,6 +78,8 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
   escena.add(ciudad.grupo);
   const vecindario = crearVecindario({ calidad });
   escena.add(vecindario.grupo);
+  const podio = crearPodio();
+  escena.add(podio.grupo);
 
   // --- Cielo ilustrado: degradado de atardecer espacial -------------------
   const cieloMat = new THREE.ShaderMaterial({
@@ -131,7 +134,12 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
         if (modoVecindario > 0.5) {
           // Cielo diurno limpio con degradado azul (valores contenidos para
           // que el bloom no lave la escena).
-          vec3 cielo = mix(vec3(0.58, 0.77, 0.93), vec3(0.15, 0.39, 0.80), smoothstep(0.0, 0.72, h));
+          vec3 cielo = mix(vec3(0.58, 0.77, 0.93), vec3(0.13, 0.36, 0.80), smoothstep(0.0, 0.72, h));
+          // Luna/planeta lejano con halo: toque de colonia futurista.
+          vec3 dLuna = normalize(vec3(0.56, 0.4, -0.72));
+          float dl = max(dot(d, dLuna), 0.0);
+          cielo += vec3(0.3, 0.5, 0.92) * pow(dl, 140.0) * 0.42;
+          cielo += vec3(0.78, 0.88, 1.0) * smoothstep(0.9972, 0.9982, dl) * 0.85;
           float sDia = max(dot(d, normalize(vec3(0.42, 0.62, 0.32))), 0.0);
           cielo += vec3(1.0, 0.94, 0.80) * (pow(sDia, 48.0) * 0.28 + smoothstep(0.9992, 0.9998, sDia) * 1.4);
           // Nubes volumétricas: marcha por una capa de 0.24..0.62 de altura
@@ -1081,6 +1089,7 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
 
     if (ciudad.grupo.visible) ciudad.actualizar(dt);
     if (vecindario.grupo.visible) vecindario.actualizar(dt);
+    podio.actualizar(dt);
 
     if (!grupoArena.visible) return;
 
@@ -1187,5 +1196,6 @@ export function crearEscena({ entornos = null, calidad = 'media' } = {}) {
     avatarJugador,
     aplicarAspecto,
     vitrina,
+    podio,
   };
 }

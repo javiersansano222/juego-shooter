@@ -37,7 +37,7 @@ for candidato in ("google-chrome", "chromium", "chromium-browser", "brave-browse
         navegador = ruta
         break
 
-print(f"IRON VEIL 1.5.0 sirviéndose en {url}", flush=True)
+print(f"IRON VEIL 1.6.0 sirviéndose en {url}", flush=True)
 print("Pulsa Ctrl+C para cerrar el servidor.", flush=True)
 
 if navegador:
